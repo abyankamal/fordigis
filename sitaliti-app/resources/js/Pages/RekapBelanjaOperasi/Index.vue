@@ -208,12 +208,12 @@ onMounted(() => {
           </button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <select
             v-if="isSkpdWide"
             v-model="filters.unit_kerja_id"
             aria-label="Unit Kerja"
-            class="px-3 py-2 text-sm border border-hairline rounded-lg bg-surface"
+            class="h-10 w-full sm:w-auto sm:min-w-[180px] lg:flex-1 px-3 text-sm border border-hairline rounded-lg bg-surface"
             @change="fetchReport"
           >
             <option value="">Semua Unit Kerja</option>
@@ -223,7 +223,7 @@ onMounted(() => {
           <select
             v-model="filters.master_rekap_id"
             aria-label="Pos Rekap"
-            class="px-3 py-2 text-sm border border-hairline rounded-lg bg-surface"
+            class="h-10 w-full sm:w-auto sm:min-w-[180px] lg:flex-1 px-3 text-sm border border-hairline rounded-lg bg-surface"
             @change="fetchReport"
           >
             <option value="">Semua Pos Rekap</option>
@@ -233,40 +233,40 @@ onMounted(() => {
             <option value="unmapped">Belum Dipetakan</option>
           </select>
 
-          <div class="flex items-center gap-2 border border-hairline rounded-lg bg-surface px-3 py-1.5">
-            <span class="text-xs text-ink-muted shrink-0">Dari</span>
+          <div class="h-10 w-full sm:w-auto flex items-center gap-2 border border-hairline rounded-lg bg-surface px-3">
+            <span class="text-xs font-medium text-ink-muted shrink-0">Dari</span>
             <input
               v-model="filters.tanggal_dari"
               type="date"
               aria-label="Dari Tanggal"
-              class="w-full text-sm bg-transparent focus:outline-none"
+              class="border-0 p-0 text-sm bg-transparent focus:ring-0 focus:outline-none"
               @change="fetchReport"
             />
           </div>
 
-          <div class="flex items-center gap-2 border border-hairline rounded-lg bg-surface px-3 py-1.5">
-            <span class="text-xs text-ink-muted shrink-0">Sampai</span>
+          <div class="h-10 w-full sm:w-auto flex items-center gap-2 border border-hairline rounded-lg bg-surface px-3">
+            <span class="text-xs font-medium text-ink-muted shrink-0">Sampai</span>
             <input
               v-model="filters.tanggal_sampai"
               type="date"
               aria-label="Sampai Tanggal"
-              class="w-full text-sm bg-transparent focus:outline-none"
+              class="border-0 p-0 text-sm bg-transparent focus:ring-0 focus:outline-none"
               @change="fetchReport"
             />
           </div>
 
-          <div class="relative lg:col-span-2 flex gap-2">
+          <div class="w-full lg:w-auto lg:flex-[1.4] min-w-[240px] flex items-center gap-2">
             <div class="relative flex-1">
               <Search class="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 v-model="filters.search"
                 type="text"
                 placeholder="Cari pos / kode rekening..."
-                class="w-full pl-9 pr-3 py-2 text-sm border border-hairline rounded-lg"
+                class="h-10 w-full pl-9 pr-3 text-sm border border-hairline rounded-lg bg-surface"
                 @keyup.enter="fetchReport"
               />
             </div>
-            <GovButton variant="secondary" @click="fetchReport">Terapkan</GovButton>
+            <GovButton variant="secondary" class="h-10 shrink-0" @click="fetchReport">Terapkan</GovButton>
           </div>
         </div>
       </div>
