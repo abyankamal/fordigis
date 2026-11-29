@@ -62,6 +62,27 @@ function isPresetActive(dariBulan, sampaiBulan) {
   );
 }
 
+const hasActiveFilters = computed(() => {
+  return (
+    filters.value.unit_kerja_id !== '' ||
+    filters.value.master_rekap_id !== '' ||
+    filters.value.tanggal_dari !== `${activeYear}-01-01` ||
+    filters.value.tanggal_sampai !== `${activeYear}-12-31` ||
+    filters.value.search.trim() !== ''
+  );
+});
+
+function resetFilters() {
+  filters.value = {
+    unit_kerja_id: '',
+    master_rekap_id: '',
+    tanggal_dari: `${activeYear}-01-01`,
+    tanggal_sampai: `${activeYear}-12-31`,
+    search: '',
+  };
+  fetchReport();
+}
+
 function buildFilterParams() {
   const params = {};
   if (isSkpdWide.value && filters.value.unit_kerja_id) params.unit_kerja_id = filters.value.unit_kerja_id;
@@ -267,6 +288,14 @@ onMounted(() => {
               />
             </div>
             <GovButton variant="secondary" class="h-10 shrink-0" @click="fetchReport">Terapkan</GovButton>
+            <GovButton
+              v-if="hasActiveFilters"
+              variant="ghost"
+              class="h-10 shrink-0 text-ink-muted hover:text-ink"
+              @click="resetFilters"
+            >
+              Reset
+            </GovButton>
           </div>
         </div>
       </div>
