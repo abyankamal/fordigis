@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Response as HttpResponse;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -53,7 +54,7 @@ class RekapBelanjaOperasiExportService
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Rekap Belanja Operasi');
 
-        $periodeLabel = $this->formatPeriodeLabel((int) $summary['bulan_dari'], (int) $summary['bulan_sampai']);
+        $periodeLabel = $this->formatPeriodeLabel($summary);
 
         $sheet->setCellValueExplicit('A1', 'REKAPITULASI BELANJA OPERASI (5.1)', DataType::TYPE_STRING);
         $sheet->setCellValueExplicit('A2', "Periode: {$periodeLabel}", DataType::TYPE_STRING);
@@ -136,7 +137,7 @@ class RekapBelanjaOperasiExportService
         $pdf = Pdf::loadView('pdf.rekap-belanja-operasi', [
             'summary' => $summary,
             'rows' => $report['rows'],
-            'periodeLabel' => $this->formatPeriodeLabel((int) $summary['bulan_dari'], (int) $summary['bulan_sampai']),
+            'periodeLabel' => $this->formatPeriodeLabel($summary),
             'generatedAt' => now()->format('d/m/Y H:i'),
             'printedBy' => $user->name ?? $user->username ?? 'Pengguna',
         ])->setPaper('a4', 'landscape');
@@ -153,8 +154,23 @@ class RekapBelanjaOperasiExportService
         return $value;
     }
 
-    private function formatPeriodeLabel(int $bulanDari, int $bulanSampai): string
+    /**
+     * @param  array<string, mixed>  $summary
+     */
+    private function formatPeriodeLabel(array $summary): string
     {
+        $tanggalDari = $summary['tanggal_dari'] ?? null;
+        $tanggalSampai = $summary['tanggal_sampai'] ?? null;
+
+        if ($tanggalDari !== null || $tanggalSampai !== null) {
+            $dariLabel = $tanggalDari !== null ? Carbon::parse((string) $tanggalDari)->format('d/m/Y') : '...';
+            $sampaiLabel = $tanggalSampai !== null ? Carbon::parse((string) $tanggalSampai)->format('d/m/Y') : '...';
+
+            return $dariLabel === $sampaiLabel ? $dariLabel : "{$dariLabel} s.d. {$sampaiLabel}";
+        }
+
+        $bulanDari = (int) ($summary['bulan_dari'] ?? 1);
+        $bulanSampai = (int) ($summary['bulan_sampai'] ?? 12);
         $dari = self::MONTH_NAMES[$bulanDari] ?? (string) $bulanDari;
         $sampai = self::MONTH_NAMES[$bulanSampai] ?? (string) $bulanSampai;
 

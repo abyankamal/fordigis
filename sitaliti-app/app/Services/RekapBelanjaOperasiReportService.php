@@ -8,6 +8,7 @@ use App\Models\Kuitansi;
 use App\Models\MasterRekapBelanjaOperasi;
 use App\Models\UnitKerja;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -21,7 +22,9 @@ class RekapBelanjaOperasiReportService
      */
     public function getReport(User $user, array $filters = []): array
     {
-        [$bulanDari, $bulanSampai] = $this->resolveMonthRange($filters);
+        $period = $this->resolvePeriodRange($filters);
+        $bulanDari = $period['bulan_dari'];
+        $bulanSampai = $period['bulan_sampai'];
 
         $rekeningQuery = $this->buildScopedRekeningQuery($user, $filters);
 
@@ -52,10 +55,12 @@ class RekapBelanjaOperasiReportService
 
         $realisasiByRekening = empty($rekeningIds)
             ? collect()
-            : Kuitansi::query()
-                ->whereIn('anggaran_rekening_id', $rekeningIds)
-                ->where('status', 'SELESAI_SP2D')
-                ->whereBetween('bulan_anggaran', [$bulanDari, $bulanSampai])
+            : $this->applyKuitansiPeriodFilter(
+                Kuitansi::query()
+                    ->whereIn('anggaran_rekening_id', $rekeningIds)
+                    ->where('status', 'SELESAI_SP2D'),
+                $period
+            )
                 ->selectRaw('anggaran_rekening_id, COALESCE(SUM(nominal_bruto), 0) as total_realisasi')
                 ->groupBy('anggaran_rekening_id')
                 ->pluck('total_realisasi', 'anggaran_rekening_id');
@@ -125,6 +130,8 @@ class RekapBelanjaOperasiReportService
                 'persentase_realisasi' => $persenTotal,
                 'bulan_dari' => $bulanDari,
                 'bulan_sampai' => $bulanSampai,
+                'tanggal_dari' => $period['tanggal_dari'],
+                'tanggal_sampai' => $period['tanggal_sampai'],
             ],
             'rows' => $rows,
             'filters' => [
@@ -148,7 +155,9 @@ class RekapBelanjaOperasiReportService
      */
     public function getDrilldown(User $user, array $filters, string $posKey): array
     {
-        [$bulanDari, $bulanSampai] = $this->resolveMonthRange($filters);
+        $period = $this->resolvePeriodRange($filters);
+        $bulanDari = $period['bulan_dari'];
+        $bulanSampai = $period['bulan_sampai'];
 
         $filters['master_rekap_id'] = $posKey;
         $rekeningQuery = $this->buildScopedRekeningQuery($user, $filters)
@@ -173,10 +182,12 @@ class RekapBelanjaOperasiReportService
 
         $realisasiByRekening = empty($rekeningIds)
             ? collect()
-            : Kuitansi::query()
-                ->whereIn('anggaran_rekening_id', $rekeningIds)
-                ->where('status', 'SELESAI_SP2D')
-                ->whereBetween('bulan_anggaran', [$bulanDari, $bulanSampai])
+            : $this->applyKuitansiPeriodFilter(
+                Kuitansi::query()
+                    ->whereIn('anggaran_rekening_id', $rekeningIds)
+                    ->where('status', 'SELESAI_SP2D'),
+                $period
+            )
                 ->selectRaw('anggaran_rekening_id, COALESCE(SUM(nominal_bruto), 0) as total_realisasi')
                 ->groupBy('anggaran_rekening_id')
                 ->pluck('total_realisasi', 'anggaran_rekening_id');
@@ -201,11 +212,13 @@ class RekapBelanjaOperasiReportService
 
         $kuitansiDetails = empty($rekeningIds)
             ? []
-            : Kuitansi::query()
-                ->with(['rekening:id,kode_rekening,nama_rekening', 'unitKerja:id,nama_unit'])
-                ->whereIn('anggaran_rekening_id', $rekeningIds)
-                ->where('status', 'SELESAI_SP2D')
-                ->whereBetween('bulan_anggaran', [$bulanDari, $bulanSampai])
+            : $this->applyKuitansiPeriodFilter(
+                Kuitansi::query()
+                    ->with(['rekening:id,kode_rekening,nama_rekening', 'unitKerja:id,nama_unit'])
+                    ->whereIn('anggaran_rekening_id', $rekeningIds)
+                    ->where('status', 'SELESAI_SP2D'),
+                $period
+            )
                 ->orderByDesc('tanggal_transaksi')
                 ->limit(200)
                 ->get()
@@ -283,6 +296,69 @@ class RekapBelanjaOperasiReportService
     private function likeOperator(): string
     {
         return DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{bulan_dari: int, bulan_sampai: int, tanggal_dari: ?string, tanggal_sampai: ?string}
+     */
+    private function resolvePeriodRange(array $filters): array
+    {
+        $rawDari = isset($filters['tanggal_dari']) && trim((string) $filters['tanggal_dari']) !== ''
+            ? Carbon::parse((string) $filters['tanggal_dari'])->format('Y-m-d')
+            : null;
+        $rawSampai = isset($filters['tanggal_sampai']) && trim((string) $filters['tanggal_sampai']) !== ''
+            ? Carbon::parse((string) $filters['tanggal_sampai'])->format('Y-m-d')
+            : null;
+
+        if ($rawDari !== null || $rawSampai !== null) {
+            if ($rawDari !== null && $rawSampai !== null && $rawDari > $rawSampai) {
+                [$rawDari, $rawSampai] = [$rawSampai, $rawDari];
+            }
+
+            $bulanDari = $rawDari !== null ? Carbon::parse($rawDari)->month : 1;
+            $bulanSampai = $rawSampai !== null ? Carbon::parse($rawSampai)->month : 12;
+
+            if ($bulanDari > $bulanSampai) {
+                [$bulanDari, $bulanSampai] = [$bulanSampai, $bulanDari];
+            }
+
+            return [
+                'bulan_dari' => $bulanDari,
+                'bulan_sampai' => $bulanSampai,
+                'tanggal_dari' => $rawDari,
+                'tanggal_sampai' => $rawSampai,
+            ];
+        }
+
+        [$bulanDari, $bulanSampai] = $this->resolveMonthRange($filters);
+
+        return [
+            'bulan_dari' => $bulanDari,
+            'bulan_sampai' => $bulanSampai,
+            'tanggal_dari' => null,
+            'tanggal_sampai' => null,
+        ];
+    }
+
+    /**
+     * @param  array{bulan_dari: int, bulan_sampai: int, tanggal_dari: ?string, tanggal_sampai: ?string}  $period
+     */
+    private function applyKuitansiPeriodFilter(Builder $query, array $period): Builder
+    {
+        if ($period['tanggal_dari'] !== null && $period['tanggal_sampai'] !== null) {
+            return $query->whereBetween('tanggal_transaksi', [$period['tanggal_dari'], $period['tanggal_sampai']]);
+        }
+
+        if ($period['tanggal_dari'] !== null) {
+            return $query->whereDate('tanggal_transaksi', '>=', $period['tanggal_dari']);
+        }
+
+        if ($period['tanggal_sampai'] !== null) {
+            return $query->whereDate('tanggal_transaksi', '<=', $period['tanggal_sampai']);
+        }
+
+        return $query->whereBetween('bulan_anggaran', [$period['bulan_dari'], $period['bulan_sampai']]);
     }
 
     /**

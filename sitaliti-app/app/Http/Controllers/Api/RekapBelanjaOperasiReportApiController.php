@@ -75,6 +75,8 @@ class RekapBelanjaOperasiReportApiController extends Controller
             'unit_kerja_id' => ['nullable', 'integer', 'exists:master_unit_kerja,id'],
             'bulan_dari' => ['nullable', 'integer', 'min:1', 'max:12'],
             'bulan_sampai' => ['nullable', 'integer', 'min:1', 'max:12'],
+            'tanggal_dari' => ['nullable', 'date'],
+            'tanggal_sampai' => ['nullable', 'date'],
             'search' => ['nullable', 'string', 'max:150'],
         ];
 
@@ -89,6 +91,8 @@ class RekapBelanjaOperasiReportApiController extends Controller
             'unit_kerja_id',
             'bulan_dari',
             'bulan_sampai',
+            'tanggal_dari',
+            'tanggal_sampai',
             'search',
         ]);
     }

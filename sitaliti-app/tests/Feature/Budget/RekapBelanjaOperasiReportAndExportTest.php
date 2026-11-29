@@ -188,4 +188,91 @@ class RekapBelanjaOperasiReportAndExportTest extends TestCase
         $res->assertOk()
             ->assertJsonPath('data.summary.total_pagu_tahunan', 3000000);
     }
+
+    public function test_date_range_filters_realisasi_and_drilldown_accurately(): void
+    {
+        $bp = User::factory()->create(['role' => 'BP', 'unit_kerja_id' => $this->kecamatan->id]);
+
+        $pos = MasterRekapBelanjaOperasi::create([
+            'kode' => 'OP-02',
+            'nama' => 'Belanja Bahan',
+            'urutan' => 1,
+        ]);
+
+        RekapBelanjaOperasiRekening::create([
+            'master_rekap_id' => $pos->id,
+            'kode_rekening' => '5.1.02.01.01.0012',
+        ]);
+
+        $rek = AnggaranRekening::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.01',
+            'nama_sub_kegiatan' => 'Sub Kegiatan A',
+            'kode_rekening' => '5.1.02.01.01.0012',
+            'nama_rekening' => 'Belanja Bahan',
+            'pagu_murni' => 10000000,
+            'pagu_perubahan' => 10000000,
+            'kategori_belanja' => 'B.1',
+            'is_leaf' => true,
+        ]);
+
+        Kuitansi::create([
+            'nomor_kuitansi' => 'KWT-JAN',
+            'unit_kerja_id' => $this->kecamatan->id,
+            'anggaran_rekening_id' => $rek->id,
+            'user_id' => $bp->id,
+            'pptk_id' => $bp->id,
+            'created_by' => $bp->id,
+            'tanggal_transaksi' => '2026-01-10',
+            'bulan_anggaran' => 1,
+            'uraian' => 'Transaksi Awal Januari',
+            'nama_penerima' => 'Toko A',
+            'nominal_bruto' => 1000000,
+            'nominal_neto' => 1000000,
+            'status' => 'SELESAI_SP2D',
+        ]);
+
+        Kuitansi::create([
+            'nomor_kuitansi' => 'KWT-MID',
+            'unit_kerja_id' => $this->kecamatan->id,
+            'anggaran_rekening_id' => $rek->id,
+            'user_id' => $bp->id,
+            'pptk_id' => $bp->id,
+            'created_by' => $bp->id,
+            'tanggal_transaksi' => '2026-02-15',
+            'bulan_anggaran' => 2,
+            'uraian' => 'Transaksi Pertengahan Februari',
+            'nama_penerima' => 'Toko B',
+            'nominal_bruto' => 3000000,
+            'nominal_neto' => 3000000,
+            'status' => 'SELESAI_SP2D',
+        ]);
+
+        Kuitansi::create([
+            'nomor_kuitansi' => 'KWT-LATE',
+            'unit_kerja_id' => $this->kecamatan->id,
+            'anggaran_rekening_id' => $rek->id,
+            'user_id' => $bp->id,
+            'pptk_id' => $bp->id,
+            'created_by' => $bp->id,
+            'tanggal_transaksi' => '2026-02-28',
+            'bulan_anggaran' => 2,
+            'uraian' => 'Transaksi Akhir Februari',
+            'nama_penerima' => 'Toko C',
+            'nominal_bruto' => 2000000,
+            'nominal_neto' => 2000000,
+            'status' => 'SELESAI_SP2D',
+        ]);
+
+        $res = $this->actingAs($bp)->getJson('/api/v1/rekap-belanja-operasi?tanggal_dari=2026-02-01&tanggal_sampai=2026-02-20');
+        $res->assertOk()
+            ->assertJsonPath('data.summary.total_realisasi_sp2d', 3000000)
+            ->assertJsonPath('data.summary.tanggal_dari', '2026-02-01')
+            ->assertJsonPath('data.summary.tanggal_sampai', '2026-02-20');
+
+        $drillRes = $this->actingAs($bp)->getJson("/api/v1/rekap-belanja-operasi/drilldown?pos_key={$pos->id}&tanggal_dari=2026-02-01&tanggal_sampai=2026-02-20");
+        $drillRes->assertOk()
+            ->assertJsonCount(1, 'data.kuitansi')
+            ->assertJsonPath('data.kuitansi.0.nomor_kuitansi', 'KWT-MID');
+    }
 }

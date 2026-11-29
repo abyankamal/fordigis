@@ -13,20 +13,10 @@ const page = usePage();
 const currentUser = computed(() => page.props.auth?.user || {});
 const isSkpdWide = computed(() => ['VERIFIKATOR', 'KPA', 'BP'].includes(currentUser.value?.role));
 
-const MONTH_OPTIONS = [
-  { value: 1, label: 'Januari' },
-  { value: 2, label: 'Februari' },
-  { value: 3, label: 'Maret' },
-  { value: 4, label: 'April' },
-  { value: 5, label: 'Mei' },
-  { value: 6, label: 'Juni' },
-  { value: 7, label: 'Juli' },
-  { value: 8, label: 'Agustus' },
-  { value: 9, label: 'September' },
-  { value: 10, label: 'Oktober' },
-  { value: 11, label: 'November' },
-  { value: 12, label: 'Desember' },
-];
+const activeYear = new Date().getFullYear();
+
+const toDateStr = (year, month, day) =>
+  `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
 const loading = ref(false);
 const summary = ref({
@@ -41,10 +31,10 @@ const posOptions = ref([]);
 const unitOptions = ref([]);
 
 const filters = ref({
-  master_rekap_id: '',
   unit_kerja_id: '',
-  bulan_dari: 1,
-  bulan_sampai: 12,
+  master_rekap_id: '',
+  tanggal_dari: `${activeYear}-01-01`,
+  tanggal_sampai: `${activeYear}-12-31`,
   search: '',
 });
 
@@ -57,19 +47,27 @@ const drilldownData = ref({ rekenings: [], kuitansi: [] });
 const formatCurrency = (val) =>
   new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val || 0);
 
-function applyPeriodPreset(dari, sampai) {
-  filters.value.bulan_dari = dari;
-  filters.value.bulan_sampai = sampai;
+function applyPeriodPreset(dariBulan, sampaiBulan) {
+  const lastDay = new Date(activeYear, sampaiBulan, 0).getDate();
+  filters.value.tanggal_dari = toDateStr(activeYear, dariBulan, 1);
+  filters.value.tanggal_sampai = toDateStr(activeYear, sampaiBulan, lastDay);
   fetchReport();
 }
 
+function isPresetActive(dariBulan, sampaiBulan) {
+  const lastDay = new Date(activeYear, sampaiBulan, 0).getDate();
+  return (
+    filters.value.tanggal_dari === toDateStr(activeYear, dariBulan, 1) &&
+    filters.value.tanggal_sampai === toDateStr(activeYear, sampaiBulan, lastDay)
+  );
+}
+
 function buildFilterParams() {
-  const params = {
-    bulan_dari: filters.value.bulan_dari,
-    bulan_sampai: filters.value.bulan_sampai,
-  };
-  if (filters.value.master_rekap_id !== '') params.master_rekap_id = filters.value.master_rekap_id;
+  const params = {};
   if (isSkpdWide.value && filters.value.unit_kerja_id) params.unit_kerja_id = filters.value.unit_kerja_id;
+  if (filters.value.master_rekap_id !== '') params.master_rekap_id = filters.value.master_rekap_id;
+  if (filters.value.tanggal_dari) params.tanggal_dari = filters.value.tanggal_dari;
+  if (filters.value.tanggal_sampai) params.tanggal_sampai = filters.value.tanggal_sampai;
   if (filters.value.search.trim()) params.search = filters.value.search.trim();
   return params;
 }
@@ -188,16 +186,43 @@ onMounted(() => {
       <div class="bg-surface border border-hairline rounded-xl p-4 space-y-3">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs font-semibold text-ink-muted mr-1">Preset Periode:</span>
-          <button type="button" class="px-2.5 py-1 text-xs rounded-md border border-hairline hover:bg-canvas" @click="applyPeriodPreset(1, 12)">Setahun</button>
-          <button type="button" class="px-2.5 py-1 text-xs rounded-md border border-hairline hover:bg-canvas" @click="applyPeriodPreset(1, 3)">TW I</button>
-          <button type="button" class="px-2.5 py-1 text-xs rounded-md border border-hairline hover:bg-canvas" @click="applyPeriodPreset(4, 6)">TW II</button>
-          <button type="button" class="px-2.5 py-1 text-xs rounded-md border border-hairline hover:bg-canvas" @click="applyPeriodPreset(7, 9)">TW III</button>
-          <button type="button" class="px-2.5 py-1 text-xs rounded-md border border-hairline hover:bg-canvas" @click="applyPeriodPreset(10, 12)">TW IV</button>
+          <button
+            v-for="preset in [
+              { label: 'Setahun', dari: 1, sampai: 12 },
+              { label: 'TW I', dari: 1, sampai: 3 },
+              { label: 'TW II', dari: 4, sampai: 6 },
+              { label: 'TW III', dari: 7, sampai: 9 },
+              { label: 'TW IV', dari: 10, sampai: 12 },
+            ]"
+            :key="preset.label"
+            type="button"
+            class="px-2.5 py-1 text-xs rounded-md border transition-colors"
+            :class="
+              isPresetActive(preset.dari, preset.sampai)
+                ? 'bg-accent/10 border-accent text-accent font-semibold'
+                : 'border-hairline hover:bg-canvas'
+            "
+            @click="applyPeriodPreset(preset.dari, preset.sampai)"
+          >
+            {{ preset.label }}
+          </button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
           <select
+            v-if="isSkpdWide"
+            v-model="filters.unit_kerja_id"
+            aria-label="Unit Kerja"
+            class="px-3 py-2 text-sm border border-hairline rounded-lg bg-surface"
+            @change="fetchReport"
+          >
+            <option value="">Semua Unit Kerja</option>
+            <option v-for="u in unitOptions" :key="u.id" :value="u.id">{{ u.nama_unit }}</option>
+          </select>
+
+          <select
             v-model="filters.master_rekap_id"
+            aria-label="Pos Rekap"
             class="px-3 py-2 text-sm border border-hairline rounded-lg bg-surface"
             @change="fetchReport"
           >
@@ -208,23 +233,27 @@ onMounted(() => {
             <option value="unmapped">Belum Dipetakan</option>
           </select>
 
-          <select
-            v-if="isSkpdWide"
-            v-model="filters.unit_kerja_id"
-            class="px-3 py-2 text-sm border border-hairline rounded-lg bg-surface"
-            @change="fetchReport"
-          >
-            <option value="">Semua Unit Kerja</option>
-            <option v-for="u in unitOptions" :key="u.id" :value="u.id">{{ u.nama_unit }}</option>
-          </select>
+          <div class="flex items-center gap-2 border border-hairline rounded-lg bg-surface px-3 py-1.5">
+            <span class="text-xs text-ink-muted shrink-0">Dari</span>
+            <input
+              v-model="filters.tanggal_dari"
+              type="date"
+              aria-label="Dari Tanggal"
+              class="w-full text-sm bg-transparent focus:outline-none"
+              @change="fetchReport"
+            />
+          </div>
 
-          <select v-model.number="filters.bulan_dari" class="px-3 py-2 text-sm border border-hairline rounded-lg bg-surface" @change="fetchReport">
-            <option v-for="m in MONTH_OPTIONS" :key="m.value" :value="m.value">Dari: {{ m.label }}</option>
-          </select>
-
-          <select v-model.number="filters.bulan_sampai" class="px-3 py-2 text-sm border border-hairline rounded-lg bg-surface" @change="fetchReport">
-            <option v-for="m in MONTH_OPTIONS" :key="m.value" :value="m.value">Sampai: {{ m.label }}</option>
-          </select>
+          <div class="flex items-center gap-2 border border-hairline rounded-lg bg-surface px-3 py-1.5">
+            <span class="text-xs text-ink-muted shrink-0">Sampai</span>
+            <input
+              v-model="filters.tanggal_sampai"
+              type="date"
+              aria-label="Sampai Tanggal"
+              class="w-full text-sm bg-transparent focus:outline-none"
+              @change="fetchReport"
+            />
+          </div>
 
           <div class="relative lg:col-span-2 flex gap-2">
             <div class="relative flex-1">
