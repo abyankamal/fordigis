@@ -259,4 +259,47 @@ class ReceiptWebRouteTest extends TestCase
         $resKpa = $this->actingAs($kpa)->get("/receipts/{$draft->id}/edit");
         $resKpa->assertStatus(403);
     }
+
+    public function test_pptk_can_access_create_and_edit_while_sekmat_is_read_only_403(): void
+    {
+        $kecamatan = UnitKerja::where('tipe', 'KECAMATAN')->firstOrFail();
+
+        $pptk = User::factory()->create([
+            'unit_kerja_id' => $this->operator->unit_kerja_id,
+            'role' => 'PPTK',
+        ]);
+
+        $draftPptk = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-PPTK-EDIT-01',
+            'unit_kerja_id' => $pptk->unit_kerja_id,
+            'anggaran_rekening_id' => $this->kuitansi->anggaran_rekening_id,
+            'user_id' => $pptk->id,
+            'bulan_anggaran' => 2,
+            'tanggal_transaksi' => '2026-02-16',
+            'uraian' => 'Kuitansi PPTK Edit',
+            'nama_penerima' => 'Toko PPTK',
+            'nominal_bruto' => 500000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 500000.00,
+            'status' => 'DRAFT',
+            'qr_token' => 'qr-pptk-edit-01',
+        ]);
+
+        $this->actingAs($pptk)->get('/receipts/create')->assertOk();
+        $this->actingAs($pptk)->get("/receipts/{$draftPptk->id}/edit")->assertOk();
+
+        $sekmat = User::factory()->create([
+            'unit_kerja_id' => $kecamatan->id,
+            'role' => 'SEKMAT',
+        ]);
+
+        $this->actingAs($sekmat)->get('/receipts')->assertOk();
+        $this->actingAs($sekmat)->get('/bundles')->assertOk();
+        $this->actingAs($sekmat)->get('/receipts/create')->assertForbidden();
+        $this->actingAs($sekmat)->get("/receipts/{$draftPptk->id}/edit")->assertForbidden();
+        $this->actingAs($sekmat)->get('/verification')->assertForbidden();
+        $this->actingAs($sekmat)->get('/users')->assertForbidden();
+        $this->actingAs($sekmat)->get('/pegawai')->assertForbidden();
+        $this->actingAs($sekmat)->get('/budget-management')->assertForbidden();
+    }
 }

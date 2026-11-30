@@ -136,4 +136,28 @@ class InertiaUserContextTest extends TestCase
             ->where('auth.user.is_skpd_wide', true)
         );
     }
+
+    /**
+     * Test Sekmat Kecamatan receives SKPD-wide read-only shared context.
+     */
+    public function test_sekmat_kecamatan_receives_skpd_wide_readonly_context(): void
+    {
+        $sekmat = User::factory()->create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'role' => 'SEKMAT',
+        ]);
+
+        $response = $this->actingAs($sekmat)->get('/receipts');
+
+        $response->assertStatus(200);
+        $response->assertInertia(fn (Assert $page) => $page
+            ->where('auth.user.role', 'SEKMAT')
+            ->where('auth.user.is_kelurahan_scoped', false)
+            ->where('auth.user.is_kelurahan_bpp', false)
+            ->where('auth.user.is_skpd_wide', true)
+            ->where('auth.user.is_read_only', true)
+            ->where('auth.user.can_input_cross_unit', false)
+            ->where('auth.user.can_auto_finalize_receipt', false)
+        );
+    }
 }
