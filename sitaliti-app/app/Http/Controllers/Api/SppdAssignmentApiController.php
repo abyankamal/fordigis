@@ -8,6 +8,7 @@ use App\Http\Requests\StoreSppdAssignmentRequest;
 use App\Http\Requests\UpdateSppdAssignmentRequest;
 use App\Http\Resources\ApiResponseTrait;
 use App\Models\AnggaranRekening;
+use App\Models\Kuitansi;
 use App\Models\SppdAssignment;
 use App\Models\User;
 use App\Services\SppdAssignmentService;
@@ -48,8 +49,16 @@ class SppdAssignmentApiController extends Controller
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang membuat penugasan SPPD.', null, 403);
         }
 
+        $validated = $request->validated();
+        if (! empty($validated['anggaran_rekening_id'])) {
+            $rekening = AnggaranRekening::with('unitKerja')->find((int) $validated['anggaran_rekening_id']);
+            if (! $rekening || ! $user->canInputRekening($rekening)) {
+                return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memilih rekening anggaran tersebut.', null, 403);
+            }
+        }
+
         try {
-            $assignment = $this->assignmentService->create($user, $request->validated());
+            $assignment = $this->assignmentService->create($user, $validated);
 
             return $this->successResponse($assignment, 'Penugasan SPPD berhasil dibuat', 201);
         } catch (ValidationException $e) {
@@ -89,8 +98,16 @@ class SppdAssignmentApiController extends Controller
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang mengubah penugasan SPPD ini.', null, 403);
         }
 
+        $validated = $request->validated();
+        if (! empty($validated['anggaran_rekening_id'])) {
+            $rekening = AnggaranRekening::with('unitKerja')->find((int) $validated['anggaran_rekening_id']);
+            if (! $rekening || ! $request->user()?->canInputRekening($rekening)) {
+                return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memilih rekening anggaran tersebut.', null, 403);
+            }
+        }
+
         try {
-            $updated = $this->assignmentService->update($assignment, $request->validated());
+            $updated = $this->assignmentService->update($assignment, $validated);
 
             return $this->successResponse($updated, 'Penugasan SPPD berhasil diperbarui');
         } catch (ValidationException $e) {
@@ -183,6 +200,14 @@ class SppdAssignmentApiController extends Controller
             'kuitansi_id' => ['required', 'integer', 'exists:kuitansi,id'],
         ]);
 
+        $kuitansi = Kuitansi::with(['unitKerja', 'rekening.unitKerja'])->findOrFail((int) $validated['kuitansi_id']);
+        if (! $request->user()?->canMutateReceipt($kuitansi)) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menautkan kuitansi tersebut.', null, 403);
+        }
+        if ($kuitansi->status !== 'DRAFT') {
+            return $this->errorResponse('SPPD_LINK_REJECTED', 'Hanya kuitansi berstatus DRAFT yang dapat ditautkan ke penugasan SPPD.', null, 422);
+        }
+
         try {
             $linked = $this->assignmentService->linkExistingKuitansi($assignment, (int) $validated['kuitansi_id']);
 
@@ -198,7 +223,7 @@ class SppdAssignmentApiController extends Controller
             return false;
         }
 
-        if ($user->isSkpdWide()) {
+        if ($user->canInputCrossUnit()) {
             return true;
         }
 
@@ -212,7 +237,7 @@ class SppdAssignmentApiController extends Controller
             return false;
         }
 
-        if ($user->isSkpdWide()) {
+        if ($user->canInputCrossUnit()) {
             return true;
         }
 

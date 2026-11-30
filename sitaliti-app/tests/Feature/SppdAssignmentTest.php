@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\AnggaranRekening;
+use App\Models\Kuitansi;
 use App\Models\Pegawai;
 use App\Models\UnitKerja;
 use App\Models\User;
@@ -158,5 +160,131 @@ class SppdAssignmentTest extends TestCase
             'tanggal_kembali' => '2026-10-23',
             'peserta' => [['pegawai_id' => $pegawaiA->id]],
         ])->assertForbidden();
+    }
+
+    public function test_readonly_roles_bp_cross_unit_and_link_kuitansi_guards(): void
+    {
+        $kecamatan = UnitKerja::create([
+            'kode_unit' => '7.01.0.00.0.00.41.0000',
+            'nama_unit' => 'Kecamatan Tarogong Kidul',
+            'tipe' => 'KECAMATAN',
+            'is_active' => true,
+        ]);
+
+        $kelA = UnitKerja::create([
+            'kode_unit' => '7.01.0.00.0.00.41.1001',
+            'nama_unit' => 'Kelurahan Pataruman',
+            'tipe' => 'KELURAHAN',
+            'is_active' => true,
+        ]);
+
+        $kelB = UnitKerja::create([
+            'kode_unit' => '7.01.0.00.0.00.41.1002',
+            'nama_unit' => 'Kelurahan Jayawaras',
+            'tipe' => 'KELURAHAN',
+            'is_active' => true,
+        ]);
+
+        $bppA = User::factory()->create(['role' => 'BPP', 'unit_kerja_id' => $kelA->id]);
+        $bpKec = User::factory()->create(['role' => 'BP', 'unit_kerja_id' => $kecamatan->id]);
+        $sekmat = User::factory()->create(['role' => 'SEKMAT', 'unit_kerja_id' => $kecamatan->id]);
+        $kpa = User::factory()->create(['role' => 'KPA', 'unit_kerja_id' => $kecamatan->id]);
+        $lurahA = User::factory()->create(['role' => 'LURAH', 'unit_kerja_id' => $kelA->id]);
+
+        $pegawaiA = Pegawai::create([
+            'unit_kerja_id' => $kelA->id,
+            'status_kepegawaian' => 'NON_ASN',
+            'nip' => null,
+            'nama' => 'Pegawai A',
+            'is_active' => true,
+        ]);
+
+        $rekKelB = AnggaranRekening::create([
+            'unit_kerja_id' => $kelB->id,
+            'kode_sub_kegiatan' => '7.01.03.2.02.0001',
+            'nama_sub_kegiatan' => 'Sub Kel B',
+            'kode_rekening' => '5.1.02.04.01.0003',
+            'nama_rekening' => 'Belanja Perjadin Kel B',
+            'pagu_murni' => 10000000,
+            'pagu_perubahan' => 10000000,
+            'kategori_belanja' => 'B.4',
+            'is_leaf' => true,
+        ]);
+
+        $kuitansiKelB = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-KELB-001',
+            'unit_kerja_id' => $kelB->id,
+            'anggaran_rekening_id' => $rekKelB->id,
+            'user_id' => $bppA->id,
+            'bulan_anggaran' => 10,
+            'tanggal_transaksi' => '2026-10-20',
+            'uraian' => 'Perjadin Kel B',
+            'nama_penerima' => 'Pegawai Kel B',
+            'nominal_bruto' => 100000,
+            'total_pajak' => 0,
+            'nominal_neto' => 100000,
+            'status' => 'DRAFT',
+        ]);
+
+        $createRes = $this->actingAs($bppA)
+            ->postJson('/api/v1/sppd-assignments', [
+                'maksud_perjalanan' => 'Koordinasi',
+                'tempat_berangkat' => 'Pataruman',
+                'tempat_tujuan' => 'Kecamatan',
+                'tanggal_berangkat' => '2026-10-20',
+                'tanggal_kembali' => '2026-10-20',
+                'peserta' => [['pegawai_id' => $pegawaiA->id]],
+            ])
+            ->assertCreated();
+
+        $id = $createRes->json('data.id');
+
+        // 1. SEKMAT, KPA, LURAH mendapat 403 di create/edit web & semua mutasi API SPPD
+        foreach ([$sekmat, $kpa, $lurahA] as $readOnlyUser) {
+            $this->actingAs($readOnlyUser)->get('/sppd-assignments/create')->assertForbidden();
+            $this->actingAs($readOnlyUser)->get("/sppd-assignments/{$id}/edit")->assertForbidden();
+            $this->actingAs($readOnlyUser)->postJson('/api/v1/sppd-assignments', [
+                'maksud_perjalanan' => 'Test',
+                'tempat_berangkat' => 'A',
+                'tempat_tujuan' => 'B',
+                'tanggal_berangkat' => '2026-10-25',
+                'tanggal_kembali' => '2026-10-25',
+                'peserta' => [['pegawai_id' => $pegawaiA->id]],
+            ])->assertForbidden();
+            $this->actingAs($readOnlyUser)->putJson("/api/v1/sppd-assignments/{$id}", [
+                'maksud_perjalanan' => 'Ubah',
+                'tempat_berangkat' => 'A',
+                'tempat_tujuan' => 'B',
+                'tanggal_berangkat' => '2026-10-20',
+                'tanggal_kembali' => '2026-10-20',
+                'peserta' => [['pegawai_id' => $pegawaiA->id]],
+            ])->assertForbidden();
+            $this->actingAs($readOnlyUser)->deleteJson("/api/v1/sppd-assignments/{$id}")->assertForbidden();
+            $this->actingAs($readOnlyUser)->postJson("/api/v1/sppd-assignments/{$id}/convert-kuitansi", [
+                'anggaran_rekening_id' => $rekKelB->id,
+                'bulan_anggaran' => 10,
+            ])->assertForbidden();
+            $this->actingAs($readOnlyUser)->postJson("/api/v1/sppd-assignments/{$id}/link-kuitansi", [
+                'kuitansi_id' => $kuitansiKelB->id,
+            ])->assertForbidden();
+        }
+
+        // 2. BP Kecamatan ditolak 403 saat mencoba memutasi SppdAssignment milik Kelurahan
+        $this->actingAs($bpKec)->putJson("/api/v1/sppd-assignments/{$id}", [
+            'maksud_perjalanan' => 'Ubah oleh BP',
+            'tempat_berangkat' => 'A',
+            'tempat_tujuan' => 'B',
+            'tanggal_berangkat' => '2026-10-20',
+            'tanggal_kembali' => '2026-10-20',
+            'peserta' => [['pegawai_id' => $pegawaiA->id]],
+        ])->assertForbidden();
+        $this->actingAs($bpKec)->deleteJson("/api/v1/sppd-assignments/{$id}")->assertForbidden();
+
+        // 3. linkKuitansi menolak 403 jika kuitansi berada di luar scope canMutateReceipt()
+        $this->actingAs($bppA)
+            ->postJson("/api/v1/sppd-assignments/{$id}/link-kuitansi", [
+                'kuitansi_id' => $kuitansiKelB->id,
+            ])
+            ->assertForbidden();
     }
 }

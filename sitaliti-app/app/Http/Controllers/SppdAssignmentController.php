@@ -20,8 +20,11 @@ class SppdAssignmentController extends Controller
         return Inertia::render('SppdAssignments/Index');
     }
 
-    public function create(): InertiaResponse
+    public function create(Request $request): InertiaResponse
     {
+        $user = $request->user();
+        abort_if(! $user || $user->isReadOnlyRole(), 403, 'Role Anda hanya memiliki akses monitoring.');
+
         return Inertia::render('SppdAssignments/Form', [
             'assignmentId' => null,
         ]);
@@ -34,8 +37,11 @@ class SppdAssignmentController extends Controller
         ]);
     }
 
-    public function edit(int $id): InertiaResponse
+    public function edit(Request $request, int $id): InertiaResponse
     {
+        $user = $request->user();
+        abort_if(! $user || $user->isReadOnlyRole(), 403, 'Role Anda hanya memiliki akses monitoring.');
+
         return Inertia::render('SppdAssignments/Form', [
             'assignmentId' => $id,
         ]);

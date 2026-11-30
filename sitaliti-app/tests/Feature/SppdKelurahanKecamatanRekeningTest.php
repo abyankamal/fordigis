@@ -226,7 +226,7 @@ class SppdKelurahanKecamatanRekeningTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Rekening non-SPPD Kecamatan ditolak 422
+        // Rekening non-SPPD Kecamatan ditolak 403
         $this->actingAs($bppKelA)
             ->postJson('/api/v1/sppd-assignments', [
                 'anggaran_rekening_id' => $rekAtkKec->id,
@@ -237,9 +237,9 @@ class SppdKelurahanKecamatanRekeningTest extends TestCase
                 'tanggal_kembali' => '2026-10-21',
                 'peserta' => [['pegawai_id' => $pegawai->id]],
             ])
-            ->assertStatus(422);
+            ->assertForbidden();
 
-        // Rekening Kelurahan lain ditolak 422
+        // Rekening Kelurahan lain ditolak 403
         $this->actingAs($bppKelA)
             ->postJson('/api/v1/sppd-assignments', [
                 'anggaran_rekening_id' => $rekHibahKelB->id,
@@ -250,7 +250,7 @@ class SppdKelurahanKecamatanRekeningTest extends TestCase
                 'tanggal_kembali' => '2026-10-21',
                 'peserta' => [['pegawai_id' => $pegawai->id]],
             ])
-            ->assertStatus(422);
+            ->assertForbidden();
 
         // Rekening SPPD Kecamatan diterima 201
         $createRes = $this->actingAs($bppKelA)
@@ -275,16 +275,8 @@ class SppdKelurahanKecamatanRekeningTest extends TestCase
 
         $assignmentId = $createRes->json('data.id');
 
-        // PPTK ditolak 403 saat mencoba konversi
+        // PPTK Kelurahan dapat mengonversi penugasan SPPD Kelurahannya menjadi Kuitansi SPPD Kecamatan (200)
         $this->actingAs($pptkKelA)
-            ->postJson("/api/v1/sppd-assignments/{$assignmentId}/convert-kuitansi", [
-                'anggaran_rekening_id' => $rekSppdKec->id,
-                'bulan_anggaran' => 10,
-            ])
-            ->assertForbidden();
-
-        // BPP Kelurahan konversi -> Kuitansi unit_kerja_id Kelurahan A, rekening Kecamatan
-        $this->actingAs($bppKelA)
             ->postJson("/api/v1/sppd-assignments/{$assignmentId}/convert-kuitansi", [
                 'anggaran_rekening_id' => $rekSppdKec->id,
                 'bulan_anggaran' => 10,
