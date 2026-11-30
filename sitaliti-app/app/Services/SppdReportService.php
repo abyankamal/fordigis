@@ -176,10 +176,7 @@ class SppdReportService
     {
         $query = AnggaranRekening::query()
             ->select('unit_kerja_id', 'kode_sub_kegiatan', DB::raw('MIN(nama_sub_kegiatan) as nama_sub_kegiatan'))
-            ->where(function (Builder $q) {
-                $q->whereIn('kategori_belanja', ['B.4', 'B4', 'B4_PERJADIN'])
-                    ->orWhere('kode_rekening', 'like', '5.1.02.04%');
-            });
+            ->sppd();
 
         if (! $user->isSkpdWide()) {
             if ($user->unit_kerja_id === null) {

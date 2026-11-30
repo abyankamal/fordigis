@@ -375,11 +375,7 @@ class BudgetApiController extends Controller
                     });
                     if ($kecamatanIds->isNotEmpty()) {
                         $q->orWhere(function ($kq) use ($kecamatanIds) {
-                            $kq->whereIn('unit_kerja_id', $kecamatanIds)
-                                ->where(function ($sq) {
-                                    $sq->whereIn('kategori_belanja', ['B.4', 'B4', 'B4_PERJADIN'])
-                                        ->orWhere('kode_rekening', 'like', '5.1.02.04%');
-                                });
+                            $kq->whereIn('unit_kerja_id', $kecamatanIds)->sppd();
                         });
                     }
                 });
