@@ -9,6 +9,7 @@ use App\Models\Kuitansi;
 use App\Models\KuitansiItem;
 use App\Models\KuitansiLampiran;
 use App\Models\KuitansiPajak;
+use App\Models\SppdAssignment;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
@@ -406,6 +407,66 @@ class ReceiptService
                     Storage::disk('local')->delete($filePath);
                 }
             });
+        });
+    }
+
+    /**
+     * Menghapus virgin draft kuitansi yang belum pernah masuk alur verifikasi/bundel (kepatuhan ADR-007).
+     */
+    public function deleteReceipt(int|string $kuitansiId, ?User $actor = null): void
+    {
+        DB::transaction(function () use ($kuitansiId) {
+            $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($kuitansiId, lockForUpdate: true);
+
+            if ($kuitansi->status !== 'DRAFT') {
+                throw new InvalidArgumentException("Hanya kuitansi berstatus DRAFT yang dapat dihapus. Status saat ini: {$kuitansi->status}.");
+            }
+
+            if ($kuitansi->spjItems()->exists() || ! empty($kuitansi->qr_token)) {
+                throw new InvalidArgumentException('Kuitansi yang pernah masuk bundel SPJ atau memiliki QR Code tidak dapat dihapus.');
+            }
+
+            if (
+                $kuitansi->pptk_user_id !== null
+                || $kuitansi->lurah_user_id !== null
+                || $kuitansi->verifikator_id !== null
+                || $kuitansi->tanggal_verifikasi !== null
+                || $kuitansi->tenggat_sla !== null
+                || $kuitansi->checklistVerifikasi()->exists()
+                || $kuitansi->riwayat()->whereNotIn('action', ['DRAFT_CREATED', 'RECEIPT_UPDATED', 'ATTACHMENT_DELETED'])->exists()
+            ) {
+                throw new InvalidArgumentException('Kuitansi yang pernah diajukan atau diproses dalam alur verifikasi tidak dapat dihapus demi keutuhan jejak audit.');
+            }
+
+            $paths = array_merge(
+                $kuitansi->lampiran()->pluck('file_path')->all(),
+                $kuitansi->pajak()->whereNotNull('bukti_setor_path')->pluck('bukti_setor_path')->all(),
+                $kuitansi->sppdPeserta()->whereNotNull('foto_path')->pluck('foto_path')->all(),
+                $kuitansi->sppd_foto_path ? [$kuitansi->sppd_foto_path] : []
+            );
+
+            SppdAssignment::where('kuitansi_id', $kuitansi->id)
+                ->lockForUpdate()
+                ->get()
+                ->each(function (SppdAssignment $assignment): void {
+                    $assignment->update([
+                        'kuitansi_id' => null,
+                        'status' => filled($assignment->nomor_surat_tugas) ? 'TERBIT' : 'DRAFT',
+                    ]);
+                });
+
+            $kuitansi->delete();
+
+            $paths = array_values(array_unique(array_filter($paths)));
+            if ($paths !== []) {
+                DB::afterCommit(function () use ($paths): void {
+                    foreach ($paths as $path) {
+                        if (Storage::disk('local')->exists($path)) {
+                            Storage::disk('local')->delete($path);
+                        }
+                    }
+                });
+            }
         });
     }
 

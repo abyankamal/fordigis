@@ -6,6 +6,7 @@ use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\KuitansiLampiran;
+use App\Models\SppdAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
 use App\Services\ReceiptWorkflowService;
@@ -356,5 +357,82 @@ class ReceiptApiTest extends TestCase
 
         $response = $this->actingAs($operator)->postJson('/api/v1/receipts', $payload);
         $response->assertStatus(403);
+    }
+
+    public function test_virgin_draft_delete_cleans_files_resets_sppd_assignment_and_blocks_recalled_drafts(): void
+    {
+        $createRes = $this->actingAs($this->user)->post('/api/v1/receipts', [
+            'anggaran_rekening_id' => $this->rekening->id,
+            'bulan_anggaran' => 2,
+            'tanggal_transaksi' => '2026-02-10',
+            'uraian' => 'Draft untuk dihapus',
+            'nama_penerima' => 'Toko Test',
+            'items' => [
+                ['nama_barang' => 'Kertas', 'volume' => 1, 'satuan' => 'Rim', 'harga_satuan' => 100000],
+            ],
+            'files' => [UploadedFile::fake()->create('nota-hapus.pdf', 20, 'application/pdf')],
+        ])->assertCreated();
+
+        $kuitansiId = $createRes->json('data.id');
+        $lampiranPath = KuitansiLampiran::where('kuitansi_id', $kuitansiId)->value('file_path');
+        Storage::disk('local')->assertExists($lampiranPath);
+
+        $assignmentDraft = SppdAssignment::create([
+            'unit_kerja_id' => $this->unit->id,
+            'user_id' => $this->user->id,
+            'kuitansi_id' => $kuitansiId,
+            'nomor_surat_tugas' => null,
+            'maksud_perjalanan' => 'Tugas Tanpa ST',
+            'tempat_berangkat' => 'Kelurahan',
+            'tempat_tujuan' => 'Kecamatan',
+            'tanggal_berangkat' => '2026-02-10',
+            'tanggal_kembali' => '2026-02-10',
+            'pemberi_perintah_nama' => 'Lurah',
+            'pemberi_perintah_jabatan' => 'Lurah',
+            'status' => 'SELESAI',
+        ]);
+
+        // Rekan satu unit (non-pembuat, non-verifikator) ditolak 403 menghapus draft orang lain
+        $otherBpp = User::factory()->create(['unit_kerja_id' => $this->unit->id, 'role' => 'BPP']);
+        $this->actingAs($otherBpp)->getJson("/api/v1/receipts/{$kuitansiId}")
+            ->assertOk()
+            ->assertJsonPath('data.can_mutate', true)
+            ->assertJsonPath('data.can_delete', false);
+        $this->actingAs($otherBpp)->deleteJson("/api/v1/receipts/{$kuitansiId}")->assertForbidden();
+
+        // Pembuat asli mendapat can_delete = true dan berhasil menghapus virgin draft
+        $this->actingAs($this->user)->getJson("/api/v1/receipts/{$kuitansiId}")
+            ->assertOk()
+            ->assertJsonPath('data.can_delete', true);
+        $this->actingAs($this->user)->deleteJson("/api/v1/receipts/{$kuitansiId}")->assertOk();
+
+        $this->assertDatabaseMissing('kuitansi', ['id' => $kuitansiId]);
+        Storage::disk('local')->assertMissing($lampiranPath);
+        $this->assertDatabaseHas('sppd_assignments', [
+            'id' => $assignmentDraft->id,
+            'kuitansi_id' => null,
+            'status' => 'DRAFT',
+        ]);
+
+        // Draft yang pernah di-submit lalu di-recall tidak boleh dihapus permanen (422 ADR-007)
+        $submittedRes = $this->actingAs($this->user)->post('/api/v1/receipts', [
+            'anggaran_rekening_id' => $this->rekening->id,
+            'bulan_anggaran' => 2,
+            'tanggal_transaksi' => '2026-02-11',
+            'uraian' => 'Draft disubmit lalu recall',
+            'nama_penerima' => 'Toko Recall',
+            'items' => [
+                ['nama_barang' => 'Tinta', 'volume' => 1, 'satuan' => 'Botol', 'harga_satuan' => 150000],
+            ],
+            'files' => [UploadedFile::fake()->create('nota-recall.pdf', 20, 'application/pdf')],
+        ])->assertCreated();
+
+        $recalledId = $submittedRes->json('data.id');
+        $this->actingAs($this->user)->postJson("/api/v1/receipts/{$recalledId}/submit")->assertOk();
+        $this->actingAs($this->user)->postJson("/api/v1/receipts/{$recalledId}/recall", ['alasan' => 'Perbaiki nominal'])->assertOk();
+
+        $this->actingAs($this->user)->deleteJson("/api/v1/receipts/{$recalledId}")
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'INVALID_RECEIPT_STATE');
     }
 }

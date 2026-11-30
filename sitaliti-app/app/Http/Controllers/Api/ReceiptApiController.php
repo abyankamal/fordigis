@@ -250,6 +250,9 @@ class ReceiptApiController extends Controller
             return $this->errorResponse('FORBIDDEN', 'Anda tidak memiliki hak akses untuk kuitansi ini.', null, 403);
         }
 
+        $kuitansi->setAttribute('can_mutate', $user?->canMutateReceipt($kuitansi) ?? false);
+        $kuitansi->setAttribute('can_delete', $user?->canDeleteReceipt($kuitansi) ?? false);
+
         return $this->successResponse($kuitansi, 'Detail kuitansi berhasil diambil');
     }
 
@@ -413,6 +416,33 @@ class ReceiptApiController extends Controller
             return $this->errorResponse('INVALID_RECEIPT_STATE', $e->getMessage(), null, 422);
         } catch (Throwable $e) {
             return $this->serverErrorResponse('DELETE_ATTACHMENT_FAILED', $e);
+        }
+    }
+
+    /**
+     * Endpoint hapus virgin draft kuitansi (DELETE /api/v1/receipts/{id}).
+     */
+    public function destroy(Request $request, int|string $id): JsonResponse
+    {
+        $resolved = $this->findAuthorizedOperatorReceipt($request, $id);
+        if ($resolved instanceof JsonResponse) {
+            return $resolved;
+        }
+        $kuitansi = $resolved;
+
+        $user = $request->user();
+        if ($user && ! $user->canDeleteReceipt($kuitansi)) {
+            return $this->errorResponse('FORBIDDEN', 'Hanya pembuat asli atau Verifikator yang berwenang menghapus draft kuitansi ini.', null, 403);
+        }
+
+        try {
+            $this->receiptService->deleteReceipt($kuitansi->id, $user);
+
+            return $this->successResponse(null, 'Draft kuitansi berhasil dihapus');
+        } catch (InvalidArgumentException $e) {
+            return $this->errorResponse('INVALID_RECEIPT_STATE', $e->getMessage(), null, 422);
+        } catch (Throwable $e) {
+            return $this->serverErrorResponse('DELETE_RECEIPT_FAILED', $e);
         }
     }
 
