@@ -11,7 +11,7 @@ const toast = useToast();
 
 const page = usePage();
 const currentUser = computed(() => page.props.auth?.user || {});
-const isSkpdWide = computed(() => ['VERIFIKATOR', 'KPA', 'BP'].includes(currentUser.value?.role));
+const isSkpdWide = computed(() => Boolean(currentUser.value?.is_skpd_wide) || ['VERIFIKATOR', 'KPA', 'SEKMAT', 'BP'].includes(currentUser.value?.role));
 
 const activeYear = new Date().getFullYear();
 

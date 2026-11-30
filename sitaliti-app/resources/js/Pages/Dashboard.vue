@@ -18,9 +18,9 @@ const page = usePage();
 const currentUser = computed(() => page.props.auth?.user);
 const userRole = computed(() => currentUser.value?.role || 'BPP');
 const isKelurahan = computed(() => currentUser.value?.is_kelurahan_scoped);
-const canCreateReceipt = computed(() => ['BPP', 'BP', 'VERIFIKATOR'].includes(userRole.value));
-const isVerifierOrPptk = computed(() => ['PPTK', 'VERIFIKATOR'].includes(userRole.value));
-const isMonitoring = computed(() => ['KPA', 'LURAH'].includes(userRole.value));
+const canCreateReceipt = computed(() => ['BPP', 'BP', 'PPTK', 'VERIFIKATOR'].includes(userRole.value));
+const isVerifier = computed(() => userRole.value === 'VERIFIKATOR');
+const isMonitoring = computed(() => Boolean(currentUser.value?.is_read_only) || ['KPA', 'SEKMAT', 'LURAH'].includes(userRole.value));
 
 const loading = ref(true);
 const errorMessage = ref('');
@@ -151,7 +151,7 @@ function handleGatekeeperSelected(context) {
             <div class="bg-surface rounded-xl px-4 py-3.5 border border-hairline shadow-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5 text-xs text-ink-secondary">
                     <span class="w-2 h-2 rounded-[50%] bg-semantic-success shrink-0"></span>
-                    <template v-if="isVerifierOrPptk">
+                    <template v-if="isVerifier">
                         <span>
                             <strong class="font-semibold text-ink tabular-nums">{{ dashboardData.summary.pending_verification_count }} berkas</strong>
                             menunggu pemeriksaan pada antrean verifikasi.
@@ -172,7 +172,7 @@ function handleGatekeeperSelected(context) {
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                     <Link
-                        v-if="isVerifierOrPptk"
+                        v-if="isVerifier"
                         :href="route('verification.index')"
                         class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-medium bg-accent text-white hover:bg-accent-hover transition-colors duration-150 ease-unslop focus-visible:ring-2 focus-visible:ring-accent"
                     >

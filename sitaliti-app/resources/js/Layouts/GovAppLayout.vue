@@ -36,6 +36,7 @@ const isSidebarOpen = ref(typeof window !== 'undefined' ? window.innerWidth >= 1
 
 const roleDisplayName = computed(() => {
     if (user.value?.role === 'LURAH') return 'Lurah (Monitoring)';
+    if (user.value?.role === 'SEKMAT') return 'Sekretaris Camat (Monitoring)';
     if (user.value?.role === 'BPP') return 'Bendahara Pengeluaran Pembantu (BPP)';
     if (user.value?.role === 'BP') return 'Bendahara Pengeluaran (BP)';
     if (user.value?.role === 'PPTK') return 'Pejabat Pelaksana Teknis (PPTK)';
@@ -54,21 +55,21 @@ const rawNavGroups = [
                 route: 'dashboard',
                 activeRoutes: ['dashboard'],
                 iconComponent: LayoutGrid,
-                roles: ['BPP', 'BP', 'PPTK', 'VERIFIKATOR', 'KPA', 'LURAH'],
+                roles: ['BPP', 'BP', 'PPTK', 'VERIFIKATOR', 'KPA', 'SEKMAT', 'LURAH'],
             },
             {
                 name: 'Input Kuitansi',
                 route: 'receipts.create',
                 activeRoutes: ['receipts.create'],
                 iconComponent: FilePlus2,
-                roles: ['BPP', 'BP', 'VERIFIKATOR'],
+                roles: ['BPP', 'BP', 'PPTK', 'VERIFIKATOR'],
             },
             {
                 name: 'Daftar Kuitansi',
                 route: 'receipts.index',
                 activeRoutes: ['receipts.index', 'receipts.edit', 'control-sheet.show'],
                 iconComponent: Receipt,
-                roles: ['BPP', 'BP', 'PPTK', 'VERIFIKATOR', 'KPA', 'LURAH'],
+                roles: ['BPP', 'BP', 'PPTK', 'VERIFIKATOR', 'KPA', 'SEKMAT', 'LURAH'],
             },
             {
                 name: 'Workspace Verifikasi',
@@ -82,7 +83,7 @@ const rawNavGroups = [
                 route: 'bundles.index',
                 activeRoutes: ['bundles.index'],
                 iconComponent: FolderKanban,
-                roles: ['BPP', 'BP', 'KPA', 'VERIFIKATOR', 'LURAH'],
+                roles: ['BPP', 'BP', 'KPA', 'SEKMAT', 'VERIFIKATOR', 'LURAH'],
             },
         ],
     },
@@ -94,21 +95,21 @@ const rawNavGroups = [
                 route: 'sppd-assignments.index',
                 activeRoutes: ['sppd-assignments.*'],
                 iconComponent: Route,
-                roles: ['BPP', 'BP', 'PPTK', 'VERIFIKATOR', 'KPA', 'LURAH'],
+                roles: ['BPP', 'BP', 'PPTK', 'VERIFIKATOR', 'KPA', 'SEKMAT', 'LURAH'],
             },
             {
                 name: 'Laporan SPPD',
                 route: 'sppd.report.index',
                 activeRoutes: ['sppd.report.index'],
                 iconComponent: Route,
-                roles: ['BPP', 'BP', 'PPTK', 'VERIFIKATOR', 'KPA', 'LURAH'],
+                roles: ['BPP', 'BP', 'PPTK', 'VERIFIKATOR', 'KPA', 'SEKMAT', 'LURAH'],
             },
             {
                 name: 'Rekap Belanja Operasi',
                 route: 'rekap-belanja-operasi.index',
                 activeRoutes: ['rekap-belanja-operasi.index'],
                 iconComponent: BarChart3,
-                roles: ['BPP', 'BP', 'PPTK', 'VERIFIKATOR', 'KPA', 'LURAH'],
+                roles: ['BPP', 'BP', 'PPTK', 'VERIFIKATOR', 'KPA', 'SEKMAT', 'LURAH'],
             },
         ],
     },

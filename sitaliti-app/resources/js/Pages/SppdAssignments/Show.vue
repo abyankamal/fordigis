@@ -15,7 +15,7 @@ const props = defineProps({
 
 const page = usePage();
 const currentUser = computed(() => page.props.auth?.user || {});
-const isReadOnly = computed(() => ['LURAH', 'KPA'].includes(currentUser.value?.role));
+const isReadOnly = computed(() => Boolean(currentUser.value?.is_read_only) || ['LURAH', 'KPA', 'SEKMAT'].includes(currentUser.value?.role));
 
 const toast = useToast();
 const loading = ref(true);

@@ -22,25 +22,25 @@ const isKelurahanScoped = computed(() => !!currentUser.value?.is_kelurahan_scope
 const isKelurahanBpp = computed(() => !!currentUser.value?.is_kelurahan_bpp || (userRole.value === 'BPP' && isKelurahanScoped.value));
 const isLurah = computed(() => userRole.value === 'LURAH');
 const isKpa = computed(() => userRole.value === 'KPA');
-const isReadOnly = computed(() => Boolean(currentUser.value?.is_read_only) || isLurah.value || isKpa.value);
+const isReadOnly = computed(() => Boolean(currentUser.value?.is_read_only) || isLurah.value || isKpa.value || userRole.value === 'SEKMAT');
 const isVerifikator = computed(() => userRole.value === 'VERIFIKATOR');
 const isBp = computed(() => userRole.value === 'BP');
 const isBpp = computed(() => userRole.value === 'BPP' && isKelurahanScoped.value);
 
 const canCreateBundle = computed(() => {
-    if (isLurah.value || isKpa.value) return false;
+    if (isReadOnly.value) return false;
     return isBp.value || isBpp.value;
 });
 
 const canApprovePpk = computed(() => isVerifikator.value);
 
 const canRecordSp2d = computed(() => {
-    if (isKelurahanScoped.value || isKpa.value) return false;
+    if (isKelurahanScoped.value || isReadOnly.value) return false;
     return isBp.value;
 });
 
 const canUnbundle = computed(() => {
-    if (isLurah.value || isKpa.value) return false;
+    if (isReadOnly.value) return false;
     return isBp.value || isBpp.value;
 });
 
@@ -530,8 +530,8 @@ const BUNDLE_STATUS_LABELS = {
                             <span v-else-if="isKelurahanScoped" class="text-xs text-ink-muted italic">
                                 Pencatatan SP2D dilakukan oleh BP Kecamatan
                             </span>
-                            <span v-else-if="isLurah" class="text-xs text-ink-muted italic">
-                                Pengawasan Lurah (Read-Only)
+                            <span v-else-if="isReadOnly" class="text-xs text-ink-muted italic">
+                                Mode Monitoring (Read-Only)
                             </span>
                         </template>
                         <span

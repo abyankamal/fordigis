@@ -30,6 +30,7 @@ const ROLES = [
     { value: 'BP', label: 'Bendahara Pengeluaran (BP Kecamatan)' },
     { value: 'PPTK', label: 'PPTK' },
     { value: 'LURAH', label: 'Lurah (Monitoring)' },
+    { value: 'SEKMAT', label: 'Sekretaris Camat / Sekmat (Monitoring)' },
     { value: 'VERIFIKATOR', label: 'Kasubag Keuangan (Verifikator)' },
     { value: 'KPA', label: 'Camat / KPA (Monitoring)' },
 ];
@@ -39,6 +40,7 @@ const ROLE_BADGE_MAP = {
     BP: 'success',
     PPTK: 'info',
     LURAH: 'warning',
+    SEKMAT: 'primary',
     VERIFIKATOR: 'primary',
     KPA: 'primary',
 };

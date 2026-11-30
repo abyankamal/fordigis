@@ -11,7 +11,7 @@ import { FileSpreadsheet, FileText, Download, Search, Camera, X, CalendarRange, 
 
 const page = usePage();
 const currentUser = computed(() => page.props.auth?.user || {});
-const isSkpdWide = computed(() => ['VERIFIKATOR', 'KPA', 'BP'].includes(currentUser.value?.role));
+const isSkpdWide = computed(() => Boolean(currentUser.value?.is_skpd_wide) || ['VERIFIKATOR', 'KPA', 'SEKMAT', 'BP'].includes(currentUser.value?.role));
 
 // State Data
 const rows = ref([]);
