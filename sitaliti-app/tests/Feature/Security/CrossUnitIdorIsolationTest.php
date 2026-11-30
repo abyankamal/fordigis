@@ -6,6 +6,8 @@ use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\KuitansiLampiran;
+use App\Models\KuitansiSppdPeserta;
+use App\Models\Pegawai;
 use App\Models\PptkSubkegiatanAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
@@ -513,5 +515,131 @@ class CrossUnitIdorIsolationTest extends TestCase
         $this->actingAs($this->operatorPataruman->fresh())
             ->getJson("/api/v1/receipts/{$draftMilikPataruman->id}")
             ->assertStatus(403);
+    }
+
+    public function test_kelurahan_pptk_sees_own_sppd_and_kecamatan_pptk_stays_isolated(): void
+    {
+        $rekSppdKec = AnggaranRekening::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0099',
+            'nama_sub_kegiatan' => 'Koordinasi Kecamatan',
+            'kode_rekening' => '5.1.02.04.01.0003',
+            'nama_rekening' => 'Belanja Perjadin Dalam Kota',
+            'pagu_murni' => 50000000,
+            'pagu_perubahan' => 50000000,
+            'kategori_belanja' => 'B.4',
+            'is_leaf' => true,
+        ]);
+
+        AnggaranRekening::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0088',
+            'nama_sub_kegiatan' => 'Operasional Kecamatan',
+            'kode_rekening' => '5.1.02.01.01.0024',
+            'nama_rekening' => 'Belanja ATK Kecamatan',
+            'pagu_murni' => 20000000,
+            'pagu_perubahan' => 20000000,
+            'kategori_belanja' => 'B.1',
+            'is_leaf' => true,
+        ]);
+
+        $pegawaiKel = Pegawai::create([
+            'unit_kerja_id' => $this->kelurahanPataruman->id,
+            'status_kepegawaian' => 'NON_ASN',
+            'nip' => null,
+            'nama' => 'Pegawai Pataruman',
+            'jabatan' => 'Pelaksana',
+            'is_active' => true,
+        ]);
+
+        $kwSppdPat = Kuitansi::create([
+            'nomor_kuitansi' => 'KWT/PTR/SPPD/01',
+            'unit_kerja_id' => $this->kelurahanPataruman->id,
+            'anggaran_rekening_id' => $rekSppdKec->id,
+            'user_id' => $this->operatorPataruman->id,
+            'bulan_anggaran' => 1,
+            'tanggal_transaksi' => '2026-01-20',
+            'uraian' => 'Perjadin Kelurahan Pataruman',
+            'nama_penerima' => 'Pegawai Pataruman',
+            'metode_pembayaran' => 'TRANSFER',
+            'nominal_bruto' => 150000,
+            'total_pajak' => 0,
+            'nominal_neto' => 150000,
+            'status' => 'MENUNGGU_VERIFIKASI',
+        ]);
+
+        KuitansiSppdPeserta::create([
+            'kuitansi_id' => $kwSppdPat->id,
+            'pegawai_id' => $pegawaiKel->id,
+            'tanggal_berangkat' => '2026-01-20',
+            'tanggal_pulang' => '2026-01-20',
+            'tujuan' => 'Garut Kota',
+        ]);
+
+        $kwSppdKec = Kuitansi::create([
+            'nomor_kuitansi' => 'KWT/KEC/SPPD/01',
+            'unit_kerja_id' => $this->kecamatan->id,
+            'anggaran_rekening_id' => $rekSppdKec->id,
+            'user_id' => $this->verifikatorKecamatan->id,
+            'bulan_anggaran' => 1,
+            'tanggal_transaksi' => '2026-01-21',
+            'uraian' => 'Perjadin Kecamatan',
+            'nama_penerima' => 'Pegawai Kecamatan',
+            'metode_pembayaran' => 'TRANSFER',
+            'nominal_bruto' => 200000,
+            'total_pajak' => 0,
+            'nominal_neto' => 200000,
+            'status' => 'MENUNGGU_VERIFIKASI',
+        ]);
+
+        KuitansiSppdPeserta::create([
+            'kuitansi_id' => $kwSppdKec->id,
+            'pegawai_id' => $pegawaiKel->id,
+            'tanggal_berangkat' => '2026-01-21',
+            'tanggal_pulang' => '2026-01-21',
+            'tujuan' => 'Bandung',
+        ]);
+
+        // 1. PPTK Kelurahan melihat SPPD Pataruman + Sarpras Pataruman, tetap terisolasi dari Pemberdayaan & SPPD Kecamatan
+        $receiptsRes = $this->actingAs($this->pptkSarprasPataruman)->getJson('/api/v1/receipts')->assertOk();
+        $nomors = collect($receiptsRes->json('data.data'))->pluck('nomor_kuitansi')->all();
+        $this->assertContains('KWT/PTR/SPPD/01', $nomors);
+        $this->assertContains('KWT/PTR/2026/01/SARPRAS', $nomors);
+        $this->assertNotContains('KWT/PTR/2026/01/PEMBERDAYAAN', $nomors);
+        $this->assertNotContains('KWT/KEC/SPPD/01', $nomors);
+
+        // Filter web /receipts menyertakan subkegiatan SPPD Kecamatan dan Sarpras saja
+        $webRes = $this->actingAs($this->pptkSarprasPataruman)->get('/receipts')->assertOk();
+        $subCodes = collect($webRes->original->getData()['page']['props']['subKegiatanList'])->pluck('kode_sub_kegiatan')->all();
+        $this->assertContains('7.01.01.2.01.0099', $subCodes);
+        $this->assertContains('7.01.03.2.02.0002', $subCodes);
+        $this->assertNotContains('7.01.03.2.02.0003', $subCodes);
+        $this->assertNotContains('7.01.01.2.01.0088', $subCodes);
+
+        // Laporan SPPD menampilkan SPPD Pataruman, tidak membocorkan SPPD Kecamatan
+        $reportRes = $this->actingAs($this->pptkSarprasPataruman)->getJson('/api/v1/sppd/report')->assertOk();
+        $reportNomors = collect($reportRes->json('data.report.data'))->pluck('nomor_kuitansi')->all();
+        $this->assertContains('KWT/PTR/SPPD/01', $reportNomors);
+        $this->assertNotContains('KWT/KEC/SPPD/01', $reportNomors);
+
+        // 2. PPTK Kecamatan tetap terisolasi ketat antar-subkegiatan (termasuk SPPD Kecamatan)
+        $pptkKec = User::factory()->create([
+            'role' => 'PPTK',
+            'unit_kerja_id' => $this->kecamatan->id,
+        ]);
+        PptkSubkegiatanAssignment::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'user_id' => $pptkKec->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0088',
+            'tahun_anggaran' => (int) date('Y'),
+        ]);
+
+        $kecReceipts = $this->actingAs($pptkKec)->getJson('/api/v1/receipts')->assertOk();
+        $kecNomors = collect($kecReceipts->json('data.data'))->pluck('nomor_kuitansi')->all();
+        $this->assertNotContains('KWT/KEC/SPPD/01', $kecNomors);
+
+        $kecReport = $this->actingAs($pptkKec)->getJson('/api/v1/sppd/report')->assertOk();
+        $kecReportNomors = collect($kecReport->json('data.report.data'))->pluck('nomor_kuitansi')->all();
+        $this->assertNotContains('KWT/KEC/SPPD/01', $kecReportNomors);
     }
 }

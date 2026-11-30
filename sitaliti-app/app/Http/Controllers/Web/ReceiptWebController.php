@@ -87,7 +87,7 @@ class ReceiptWebController extends Controller
             if ($user->hasRole('PPTK') || $user->role === 'PPTK') {
                 $assignedCodes = $user->assignedSubkegiatanCodes();
                 if (! empty($assignedCodes)) {
-                    $rekeningBaseQuery->whereIn('kode_sub_kegiatan', $assignedCodes);
+                    $rekeningBaseQuery->visibleToPptk($user, $assignedCodes);
                 }
             }
         }

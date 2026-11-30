@@ -198,7 +198,7 @@ class SppdReportService
             if ($user->hasRole('PPTK') || $user->role === 'PPTK') {
                 $assignedCodes = $user->assignedSubkegiatanCodes();
                 if (! empty($assignedCodes)) {
-                    $query->whereIn('kode_sub_kegiatan', $assignedCodes);
+                    $query->visibleToPptk($user, $assignedCodes);
                 }
             }
         }
@@ -235,12 +235,10 @@ class SppdReportService
 
         if ($user->hasRole('PPTK') || $user->role === 'PPTK') {
             $assignedCodes = $user->assignedSubkegiatanCodes();
-            $query->whereHas('kuitansi', function (Builder $q) use ($unitId, $assignedCodes) {
+            $query->whereHas('kuitansi', function (Builder $q) use ($unitId, $user, $assignedCodes) {
                 $q->where('unit_kerja_id', $unitId);
                 if (! empty($assignedCodes)) {
-                    $q->whereHas('rekening', function (Builder $rq) use ($assignedCodes) {
-                        $rq->whereIn('kode_sub_kegiatan', $assignedCodes);
-                    });
+                    $q->whereHas('rekening', fn (Builder $rq) => $rq->visibleToPptk($user, $assignedCodes));
                 }
             });
 

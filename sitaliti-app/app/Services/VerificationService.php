@@ -81,9 +81,7 @@ class VerificationService implements VerificationServiceInterface
                 }
                 $assignedCodes = $user->assignedSubkegiatanCodes();
                 if (! empty($assignedCodes)) {
-                    $query->whereHas('rekening', function (Builder $q) use ($assignedCodes) {
-                        $q->whereIn('kode_sub_kegiatan', $assignedCodes);
-                    });
+                    $query->whereHas('rekening', fn (Builder $q) => $q->visibleToPptk($user, $assignedCodes));
                 }
             }
         } else {
