@@ -47,13 +47,17 @@ class SppdPdfService
         $candidates = [
             public_path('images/logo-garut.png'),
             public_path('images/garut-logo.png'),
+            public_path('Lambang_Kabupaten_Garut.jpg'),
         ];
 
         foreach ($candidates as $path) {
             if (is_file($path) && is_readable($path)) {
                 $content = file_get_contents($path);
                 if ($content !== false) {
-                    return 'data:image/png;base64,'.base64_encode($content);
+                    $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+                    $mime = $ext === 'jpg' || $ext === 'jpeg' ? 'image/jpeg' : 'image/png';
+
+                    return 'data:'.$mime.';base64,'.base64_encode($content);
                 }
             }
         }
