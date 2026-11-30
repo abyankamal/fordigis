@@ -30,6 +30,7 @@ class BudgetApiTest extends TestCase
 
         $this->user = User::factory()->create([
             'unit_kerja_id' => $this->unit->id,
+            'role' => 'VERIFIKATOR',
         ]);
 
         $this->rekening = AnggaranRekening::create([

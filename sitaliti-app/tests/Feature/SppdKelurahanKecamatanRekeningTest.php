@@ -340,6 +340,34 @@ class SppdKelurahanKecamatanRekeningTest extends TestCase
         $this->actingAs($bppKelA)
             ->getJson("/api/v1/budget/rak-context/{$rekAtkKec->id}?month=10")
             ->assertForbidden();
+
+        // PPTK Kelurahan ber-assignment tetap menerima B.4 Kecamatan pada include_kecamatan_sppd=1 & rakContext, namun 403 untuk B.1 Kecamatan
+        $pptkKelA = User::factory()->create(['role' => 'PPTK', 'unit_kerja_id' => $kelurahanA->id]);
+        PptkSubkegiatanAssignment::create([
+            'unit_kerja_id' => $kelurahanA->id,
+            'user_id' => $pptkKelA->id,
+            'kode_sub_kegiatan' => '7.01.03.2.02.0001',
+            'tahun_anggaran' => (int) date('Y'),
+        ]);
+
+        $pptkSubRes = $this->actingAs($pptkKelA)
+            ->getJson('/api/v1/budget/sub-activities?include_kecamatan_sppd=1')
+            ->assertOk();
+
+        $pptkCodes = collect($pptkSubRes->json('data'))
+            ->flatMap(fn ($sub) => collect($sub['rekening'] ?? [])->pluck('code'))
+            ->all();
+
+        $this->assertContains('5.1.02.04.01.0003', $pptkCodes);
+        $this->assertNotContains('5.1.02.01.01.0024', $pptkCodes);
+
+        $this->actingAs($pptkKelA)
+            ->getJson("/api/v1/budget/rak-context/{$rekSppdKec->id}?month=10")
+            ->assertOk();
+
+        $this->actingAs($pptkKelA)
+            ->getJson("/api/v1/budget/rak-context/{$rekAtkKec->id}?month=10")
+            ->assertForbidden();
     }
 
     public function test_end_to_end_kelurahan_sppd_using_kecamatan_rekening_flows_through_lurah_and_reserves_kecamatan_pagu(): void

@@ -291,6 +291,54 @@ class KelurahanBudgetDashboardScopeTest extends TestCase
     }
 
     /**
+     * Test PPTK Kecamatan is isolated to Kecamatan unit and assigned subkegiatan in units() and summary().
+     */
+    public function test_pptk_kecamatan_units_and_summary_are_isolated_to_own_unit_and_assigned_subkegiatan(): void
+    {
+        AnggaranRekening::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0002',
+            'nama_sub_kegiatan' => 'Subkegiatan Lain Kecamatan',
+            'kode_rekening' => '5.1.02.01.01.0025',
+            'nama_rekening' => 'Belanja ATK Lain Kecamatan',
+            'pagu_murni' => 25000000.00,
+            'pagu_perubahan' => 25000000.00,
+            'kategori_belanja' => 'B.1',
+            'is_leaf' => true,
+        ]);
+
+        $pptkKec = User::factory()->create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'role' => 'PPTK',
+        ]);
+        $pptkKec->assignRole('PPTK');
+
+        PptkSubkegiatanAssignment::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'user_id' => $pptkKec->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0001',
+            'tahun_anggaran' => (int) date('Y'),
+        ]);
+
+        $unitsRes = $this->actingAs($pptkKec)->getJson('/api/v1/budget/units');
+        $unitsRes->assertStatus(200)->assertJson(['success' => true]);
+        $this->assertCount(1, $unitsRes->json('data'));
+        $this->assertEquals($this->kecamatan->id, $unitsRes->json('data.0.id'));
+
+        $summaryRes = $this->actingAs($pptkKec)->getJson('/api/v1/budget/summary');
+        $summaryRes->assertStatus(200)->assertJson(['success' => true]);
+
+        $data = $summaryRes->json('data');
+        $this->assertEquals(50000000.00, (float) $data['total_pagu']);
+        $this->assertCount(1, $data['units']);
+        $this->assertEquals($this->kecamatan->id, $data['units'][0]['id']);
+        $this->assertEquals(50000000.00, (float) $data['units'][0]['pagu']);
+        $this->assertCount(1, $data['sub_activities']);
+        $this->assertEquals('7.01.01.2.01.0001', $data['sub_activities'][0]['code']);
+        $this->assertEquals(1, $data['meta']['unit_count']);
+    }
+
+    /**
      * Test PPTK subActivities respects assigned subkegiatan.
      */
     public function test_pptk_subactivities_respects_assigned_subkegiatan(): void

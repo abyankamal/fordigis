@@ -28,20 +28,26 @@ class BudgetApiController extends Controller
     public function summary(Request $request): JsonResponse
     {
         $user = $request->user();
-        $isKelurahan = $user && $user->isKelurahanScoped();
-        $targetUnitId = $isKelurahan ? $user->unit_kerja_id : null;
+        $isScopedToOwnUnit = $user && ! $user->isSkpdWide();
+        $targetUnitId = $isScopedToOwnUnit ? $user->unit_kerja_id : null;
+        $isPptk = $user && ($user->hasRole('PPTK') || $user->role === 'PPTK');
+        $assignedSubkegiatanCodes = $isPptk ? $user->assignedSubkegiatanCodes() : [];
+        $filterByAssignedSubkegiatan = $isPptk && $assignedSubkegiatanCodes !== [];
 
-        // 0. Base Queries scoped by Unit jika Kelurahan
+        // 0. Base Queries scoped by Unit & Subkegiatan PPTK bila non-SKPD-wide
         $rekeningQuery = AnggaranRekening::query();
-        if ($isKelurahan) {
+        if ($isScopedToOwnUnit) {
             $rekeningQuery->where('unit_kerja_id', $targetUnitId);
+        }
+        if ($filterByAssignedSubkegiatan) {
+            $rekeningQuery->whereIn('kode_sub_kegiatan', $assignedSubkegiatanCodes);
         }
         $rekeningIds = $rekeningQuery->pluck('id');
 
         $totalPagu = (float) (clone $rekeningQuery)->sum('pagu_perubahan');
 
         $kasQuery = AnggaranKasBulanan::query();
-        if ($isKelurahan) {
+        if ($isScopedToOwnUnit || $filterByAssignedSubkegiatan) {
             $kasQuery->whereIn('anggaran_rekening_id', $rekeningIds);
         }
         $kasTotals = (clone $kasQuery)
@@ -53,8 +59,11 @@ class BudgetApiController extends Controller
         $persentaseRealisasi = $totalPagu > 0 ? round(($totalRealisasi / $totalPagu) * 100, 2) : 0;
 
         $kuitansiQuery = Kuitansi::query();
-        if ($isKelurahan) {
+        if ($isScopedToOwnUnit) {
             $kuitansiQuery->where('unit_kerja_id', $targetUnitId);
+        }
+        if ($filterByAssignedSubkegiatan) {
+            $kuitansiQuery->whereHas('rekening', fn ($q) => $q->whereIn('kode_sub_kegiatan', $assignedSubkegiatanCodes));
         }
 
         $statusCounts = (clone $kuitansiQuery)
@@ -111,7 +120,7 @@ class BudgetApiController extends Controller
             SUM(terkunci_bulan) as terkunci
         ')->groupBy('bulan');
 
-        if ($isKelurahan) {
+        if ($isScopedToOwnUnit || $filterByAssignedSubkegiatan) {
             $monthlySumsQuery->whereIn('anggaran_rekening_id', $rekeningIds);
         }
 
@@ -154,7 +163,12 @@ class BudgetApiController extends Controller
         // 2. Agregasi Realisasi Unit Kerja (1 query agregasi SQL)
         $unitsQuery = UnitKerja::query()
             ->where('master_unit_kerja.is_active', true)
-            ->leftJoin('anggaran_rekening', 'anggaran_rekening.unit_kerja_id', '=', 'master_unit_kerja.id')
+            ->leftJoin('anggaran_rekening', function ($join) use ($filterByAssignedSubkegiatan, $assignedSubkegiatanCodes) {
+                $join->on('anggaran_rekening.unit_kerja_id', '=', 'master_unit_kerja.id');
+                if ($filterByAssignedSubkegiatan) {
+                    $join->whereIn('anggaran_rekening.kode_sub_kegiatan', $assignedSubkegiatanCodes);
+                }
+            })
             ->leftJoinSub($kasPerRekeningSub, 'kas_agg', function ($join) {
                 $join->on('kas_agg.anggaran_rekening_id', '=', 'anggaran_rekening.id');
             })
@@ -169,7 +183,7 @@ class BudgetApiController extends Controller
             ->groupBy('master_unit_kerja.id', 'master_unit_kerja.kode_unit', 'master_unit_kerja.nama_unit')
             ->orderBy('master_unit_kerja.id');
 
-        if ($isKelurahan) {
+        if ($isScopedToOwnUnit) {
             $unitsQuery->where('master_unit_kerja.id', $targetUnitId);
         }
 
@@ -205,8 +219,11 @@ class BudgetApiController extends Controller
             ->groupBy('anggaran_rekening.kode_sub_kegiatan')
             ->orderBy('anggaran_rekening.kode_sub_kegiatan');
 
-        if ($isKelurahan) {
+        if ($isScopedToOwnUnit) {
             $subKegiatanQuery->where('anggaran_rekening.unit_kerja_id', $targetUnitId);
+        }
+        if ($filterByAssignedSubkegiatan) {
+            $subKegiatanQuery->whereIn('anggaran_rekening.kode_sub_kegiatan', $assignedSubkegiatanCodes);
         }
 
         $subActivities = $subKegiatanQuery->get()->map(function ($row) {
@@ -229,9 +246,14 @@ class BudgetApiController extends Controller
         $recentQuery = KuitansiRiwayat::with(['kuitansi.unitKerja', 'kuitansi.rekening', 'user'])
             ->latest('id');
 
-        if ($isKelurahan) {
-            $recentQuery->whereHas('kuitansi', function ($q) use ($targetUnitId) {
-                $q->where('unit_kerja_id', $targetUnitId);
+        if ($isScopedToOwnUnit || $filterByAssignedSubkegiatan) {
+            $recentQuery->whereHas('kuitansi', function ($q) use ($isScopedToOwnUnit, $targetUnitId, $filterByAssignedSubkegiatan, $assignedSubkegiatanCodes) {
+                if ($isScopedToOwnUnit) {
+                    $q->where('unit_kerja_id', $targetUnitId);
+                }
+                if ($filterByAssignedSubkegiatan) {
+                    $q->whereHas('rekening', fn ($rq) => $rq->whereIn('kode_sub_kegiatan', $assignedSubkegiatanCodes));
+                }
             });
         }
 
@@ -260,7 +282,7 @@ class BudgetApiController extends Controller
             })->values()->all();
 
         // 5. Meta Dataset
-        $unitCount = $isKelurahan ? 1 : UnitKerja::where('is_active', true)->count();
+        $unitCount = $isScopedToOwnUnit ? ($targetUnitId !== null ? 1 : 0) : UnitKerja::where('is_active', true)->count();
         $subActivityCount = count($subActivities);
         $rekeningCount = $rekeningIds->count();
 
@@ -298,7 +320,7 @@ class BudgetApiController extends Controller
         $user = $request->user();
         $query = UnitKerja::where('is_active', true);
 
-        if ($user && $user->isKelurahanScoped()) {
+        if ($user && ! $user->isSkpdWide()) {
             $query->where('id', $user->unit_kerja_id);
         }
 
@@ -334,14 +356,23 @@ class BudgetApiController extends Controller
             $targetUnitId = (int) $request->input('unit_id');
         }
 
+        $assignedCodes = ($user && ($user->hasRole('PPTK') || $user->role === 'PPTK'))
+            ? $user->assignedSubkegiatanCodes()
+            : [];
+
         if ($targetUnitId !== null) {
             $includeKecamatanSppd = $request->boolean('include_kecamatan_sppd');
             $targetUnit = $includeKecamatanSppd ? UnitKerja::find($targetUnitId) : null;
 
             if ($includeKecamatanSppd && $targetUnit?->tipe === 'KELURAHAN') {
                 $kecamatanIds = UnitKerja::where('tipe', 'KECAMATAN')->pluck('id');
-                $query->where(function ($q) use ($targetUnitId, $kecamatanIds) {
-                    $q->where('unit_kerja_id', $targetUnitId);
+                $query->where(function ($q) use ($targetUnitId, $kecamatanIds, $assignedCodes) {
+                    $q->where(function ($uq) use ($targetUnitId, $assignedCodes) {
+                        $uq->where('unit_kerja_id', $targetUnitId);
+                        if ($assignedCodes !== []) {
+                            $uq->whereIn('kode_sub_kegiatan', $assignedCodes);
+                        }
+                    });
                     if ($kecamatanIds->isNotEmpty()) {
                         $q->orWhere(function ($kq) use ($kecamatanIds) {
                             $kq->whereIn('unit_kerja_id', $kecamatanIds)
@@ -354,14 +385,12 @@ class BudgetApiController extends Controller
                 });
             } else {
                 $query->where('unit_kerja_id', $targetUnitId);
+                if ($assignedCodes !== []) {
+                    $query->whereIn('kode_sub_kegiatan', $assignedCodes);
+                }
             }
-        }
-
-        if ($user && ($user->hasRole('PPTK') || $user->role === 'PPTK')) {
-            $assignedCodes = $user->pptkSubkegiatanAssignments()->pluck('kode_sub_kegiatan');
-            if ($assignedCodes->isNotEmpty()) {
-                $query->whereIn('kode_sub_kegiatan', $assignedCodes);
-            }
+        } elseif ($assignedCodes !== []) {
+            $query->whereIn('kode_sub_kegiatan', $assignedCodes);
         }
 
         $records = $query->orderBy('kode_sub_kegiatan')
@@ -405,17 +434,8 @@ class BudgetApiController extends Controller
             return $this->errorResponse('REKENING_NOT_FOUND', 'Rekening anggaran tidak ditemukan.', null, 404);
         }
 
-        if ($user && ! $user->isSkpdWide()) {
-            $sameUnit = $user->unit_kerja_id && (int) $rekening->unit_kerja_id === (int) $user->unit_kerja_id;
-            if (! $sameUnit && ! $user->canInputRekening($rekening)) {
-                return $this->errorResponse('FORBIDDEN', 'Anda tidak memiliki hak akses untuk melihat RAK rekening unit kerja lain.', null, 403);
-            }
-        }
-
-        if ($user && ($user->hasRole('PPTK') || $user->role === 'PPTK')) {
-            if (! $user->canAccessPptkSubkegiatan((int) $rekening->unit_kerja_id, (string) $rekening->kode_sub_kegiatan)) {
-                return $this->errorResponse('FORBIDDEN', 'Anda tidak memiliki akses ke subkegiatan rekening ini.', null, 403);
-            }
+        if ($user && ! $user->canAccessRekening($rekening)) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak memiliki hak akses untuk melihat RAK rekening ini.', null, 403);
         }
 
         $month = (int) ($request->input('month', date('n')));
