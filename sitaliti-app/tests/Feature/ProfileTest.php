@@ -43,6 +43,30 @@ class ProfileTest extends TestCase
         $this->assertNull($user->email_verified_at);
     }
 
+    public function test_user_without_email_can_update_profile_name(): void
+    {
+        $user = User::factory()->create([
+            'username' => 'sekmat.test',
+            'email' => null,
+            'role' => 'SEKMAT',
+        ]);
+
+        $response = $this
+            ->actingAs($user)
+            ->patch('/profile', [
+                'name' => 'Sekmat Baru',
+                'email' => '',
+            ]);
+
+        $response
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/profile');
+
+        $user->refresh();
+        $this->assertSame('Sekmat Baru', $user->name);
+        $this->assertNull($user->email);
+    }
+
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void
     {
         $user = User::factory()->create();

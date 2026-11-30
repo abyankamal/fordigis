@@ -18,7 +18,7 @@ const user = usePage().props.auth.user;
 
 const form = useForm({
     name: user.name,
-    email: user.email,
+    email: user.email ?? '',
 });
 </script>
 
@@ -62,7 +62,6 @@ const form = useForm({
                     type="email"
                     class="mt-1.5 block w-full"
                     v-model="form.email"
-                    required
                     autocomplete="username"
                 />
 

@@ -219,8 +219,8 @@ class UserManagementTest extends TestCase
             'unit_kerja_id' => $inactiveUnit->id,
         ])->assertStatus(422)->assertJsonValidationErrors(['unit_kerja_id']);
 
-        // VERIFIKATOR/KPA di KELURAHAN ditolak 422
-        foreach (['VERIFIKATOR', 'KPA'] as $skpdRole) {
+        // VERIFIKATOR/KPA/SEKMAT di KELURAHAN ditolak 422
+        foreach (['VERIFIKATOR', 'KPA', 'SEKMAT'] as $skpdRole) {
             $this->actingAs($this->adminUser)->postJson('/api/v1/users', [
                 'name' => "Salah {$skpdRole}",
                 'username' => 'salah.'.strtolower($skpdRole),
@@ -230,6 +230,16 @@ class UserManagementTest extends TestCase
                 'unit_kerja_id' => $this->pataruman->id,
             ])->assertStatus(422)->assertJsonValidationErrors(['role']);
         }
+
+        // SEKMAT di KECAMATAN diterima 201
+        $this->actingAs($this->adminUser)->postJson('/api/v1/users', [
+            'name' => 'Sekmat Baru',
+            'username' => 'sekmat.baru',
+            'email' => null,
+            'password' => 'password123',
+            'role' => 'SEKMAT',
+            'unit_kerja_id' => $this->kecamatan->id,
+        ])->assertCreated()->assertJsonPath('data.role', 'SEKMAT');
 
         // LURAH di KECAMATAN ditolak 422
         $this->actingAs($this->adminUser)->postJson('/api/v1/users', [

@@ -37,10 +37,9 @@ class DatabaseSeeder extends Seeder
         // 2. Setup Permissions & Roles dari Single Source of Truth (User::defaultRolePermissions)
         $rolePermissionsMap = User::defaultRolePermissions();
 
-        // Kumpulkan seluruh permission unik dari seluruh role (ditambah izin individual kuitansi.delete)
+        // Kumpulkan seluruh permission unik dari seluruh role
         $allPermissions = collect($rolePermissionsMap)
             ->flatten()
-            ->push('kuitansi.delete')
             ->unique()
             ->values();
 
@@ -97,6 +96,13 @@ class DatabaseSeeder extends Seeder
                 'role' => 'KPA',
                 'unit_kerja_id' => $kecamatan?->id,
             ],
+            [
+                'name' => 'Sekretaris Kecamatan (Sekmat)',
+                'username' => 'sekmat',
+                'email' => null,
+                'role' => 'SEKMAT',
+                'unit_kerja_id' => $kecamatan?->id,
+            ],
 
             // --- Akun Tingkat Kelurahan Pataruman ---
             [
@@ -151,13 +157,19 @@ class DatabaseSeeder extends Seeder
         $plainPassword = is_string($seedPassword) && $seedPassword !== '' ? $seedPassword : 'password';
 
         foreach ($officialUsers as $userData) {
-            if (! $isLocalOrTesting && $userData['email'] === 'test@example.com') {
+            $email = $userData['email'] ?? null;
+            if (! $isLocalOrTesting && $email === 'test@example.com') {
                 continue;
             }
 
-            $username = Str::before($userData['email'], '@');
-            $user = User::where('email', $userData['email'])
-                ->orWhere('username', $username)
+            $username = $userData['username'] ?? Str::before((string) $email, '@');
+            $user = User::query()
+                ->where(function ($query) use ($username, $email) {
+                    $query->where('username', $username);
+                    if (filled($email)) {
+                        $query->orWhere('email', $email);
+                    }
+                })
                 ->first();
 
             if ($user) {
@@ -171,7 +183,7 @@ class DatabaseSeeder extends Seeder
                 $user = User::create([
                     'name' => $userData['name'],
                     'username' => $username,
-                    'email' => $userData['email'],
+                    'email' => $email,
                     'role' => $userData['role'],
                     'unit_kerja_id' => $userData['unit_kerja_id'] ?? null,
                     'password' => Hash::make($plainPassword),

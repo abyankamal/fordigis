@@ -126,6 +126,32 @@ class SeederRoleSyncTest extends TestCase
             $this->assertEquals($kecamatan->id, $user->unit_kerja_id);
             $this->assertTrue($user->hasRole($role));
         }
+
+        $sekmat = User::where('username', 'sekmat')->firstOrFail();
+        $this->assertEquals('SEKMAT', $sekmat->role);
+        $this->assertNull($sekmat->email);
+        $this->assertEquals($kecamatan->id, $sekmat->unit_kerja_id);
+        $this->assertTrue($sekmat->hasRole('SEKMAT'));
+    }
+
+    public function test_reseeding_does_not_overwrite_existing_user_with_null_email(): void
+    {
+        $pataruman = UnitKerja::where('nama_unit', 'Kelurahan Pataruman')->firstOrFail();
+        $customNoEmail = User::create([
+            'name' => 'Staf Tanpa Email',
+            'username' => 'staf.tanpa.email',
+            'email' => null,
+            'role' => 'BPP',
+            'unit_kerja_id' => $pataruman->id,
+            'password' => Hash::make('SecretPass!1'),
+        ]);
+
+        $this->seed(DatabaseSeeder::class);
+
+        $customNoEmail->refresh();
+        $this->assertSame('staf.tanpa.email', $customNoEmail->username);
+        $this->assertSame('BPP', $customNoEmail->role);
+        $this->assertSame('Staf Tanpa Email', $customNoEmail->name);
     }
 
     public function test_reseeding_does_not_overwrite_existing_user_password(): void
