@@ -257,6 +257,59 @@ class UserManagementApiController extends Controller
         ]);
     }
 
+    /**
+     * Menampilkan daftar profil pejabat & kop surat unit kerja untuk sinkronisasi oleh Kecamatan.
+     */
+    public function unitProfiles(Request $request): JsonResponse
+    {
+        if ($forbidden = $this->ensureSkpdAdmin($request)) {
+            return $forbidden;
+        }
+
+        $units = UnitKerja::orderBy('id')->get([
+            'id', 'kode_unit', 'nama_unit', 'tipe',
+            'pejabat_nama', 'pejabat_nip', 'pejabat_jabatan',
+            'bendahara_nama', 'bendahara_nip',
+            'kop_alamat', 'kop_telepon_email', 'kop_kode_pos',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => $units,
+        ]);
+    }
+
+    /**
+     * Memperbarui nama/NIP pejabat (Lurah/Camat), bendahara (BPP/BP), dan alamat kop unit kerja.
+     */
+    public function updateUnitProfile(Request $request, int $unitId): JsonResponse
+    {
+        if ($forbidden = $this->ensureSkpdAdmin($request)) {
+            return $forbidden;
+        }
+
+        $unit = UnitKerja::findOrFail($unitId);
+
+        $validated = $request->validate([
+            'pejabat_nama' => ['nullable', 'string', 'max:150'],
+            'pejabat_nip' => ['nullable', 'string', 'max:30'],
+            'pejabat_jabatan' => ['nullable', 'string', 'max:150'],
+            'bendahara_nama' => ['nullable', 'string', 'max:150'],
+            'bendahara_nip' => ['nullable', 'string', 'max:30'],
+            'kop_alamat' => ['nullable', 'string', 'max:255'],
+            'kop_telepon_email' => ['nullable', 'string', 'max:255'],
+            'kop_kode_pos' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        $unit->update($validated);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Profil pejabat & kop {$unit->nama_unit} berhasil diperbarui.",
+            'data' => $unit->fresh(),
+        ]);
+    }
+
     private function ensureSkpdAdmin(Request $request): ?JsonResponse
     {
         $user = $request->user();

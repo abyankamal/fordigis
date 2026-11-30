@@ -172,6 +172,8 @@ Route::prefix('v1')->group(function () {
         // User Management & PPTK Assignment Endpoints (Kecamatan Administrator / Kepegawaian)
         Route::prefix('users')->middleware('permission:user.manage')->group(function () {
             Route::get('/', [UserManagementApiController::class, 'index']);
+            Route::get('units-profile', [UserManagementApiController::class, 'unitProfiles']);
+            Route::put('units-profile/{unitId}', [UserManagementApiController::class, 'updateUnitProfile']);
             Route::get('sub-activities-options', [UserManagementApiController::class, 'subActivitiesOptions']);
             Route::post('/', [UserManagementApiController::class, 'store']);
             Route::put('{id}', [UserManagementApiController::class, 'update']);

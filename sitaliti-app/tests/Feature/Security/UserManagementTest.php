@@ -260,4 +260,31 @@ class UserManagementTest extends TestCase
             'unit_kerja_id' => $this->kecamatan->id,
         ])->assertStatus(422)->assertJsonValidationErrors(['role']);
     }
+
+    public function test_skpd_admin_can_update_unit_profile_while_non_admin_is_forbidden(): void
+    {
+        $this->actingAs($this->adminUser)
+            ->getJson('/api/v1/users/units-profile')
+            ->assertOk();
+
+        $this->actingAs($this->adminUser)
+            ->putJson('/api/v1/users/units-profile/'.$this->pataruman->id, [
+                'pejabat_nama' => 'H. Ahmad, S.Sos',
+                'pejabat_nip' => '197501012000011001',
+                'pejabat_jabatan' => 'Lurah Pataruman',
+                'bendahara_nama' => 'Siti Aminah, S.E.',
+                'bendahara_nip' => '198502022010012002',
+                'kop_alamat' => 'Jl. Terusan Pembangunan No. 1',
+                'kop_kode_pos' => '44151',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.pejabat_nama', 'H. Ahmad, S.Sos')
+            ->assertJsonPath('data.bendahara_nama', 'Siti Aminah, S.E.');
+
+        $this->actingAs($this->operatorUser)
+            ->putJson('/api/v1/users/units-profile/'.$this->pataruman->id, [
+                'pejabat_nama' => 'Bypass',
+            ])
+            ->assertForbidden();
+    }
 }

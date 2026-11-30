@@ -270,6 +270,67 @@ async function openDeleteModal(user) {
 onMounted(async () => {
     await Promise.all([fetchUnits(), fetchUsers()]);
 });
+
+// State Modal Pejabat & Kop Unit Kerja
+const showUnitProfilesModal = ref(false);
+const unitProfiles = ref([]);
+const selectedUnitProfileId = ref('');
+const savingUnitProfile = ref(false);
+const unitProfileForm = ref({
+    pejabat_nama: '',
+    pejabat_nip: '',
+    pejabat_jabatan: '',
+    bendahara_nama: '',
+    bendahara_nip: '',
+    kop_alamat: '',
+    kop_telepon_email: '',
+    kop_kode_pos: '',
+});
+
+function selectUnitProfile(unit) {
+    selectedUnitProfileId.value = unit.id;
+    unitProfileForm.value = {
+        pejabat_nama: unit.pejabat_nama || '',
+        pejabat_nip: unit.pejabat_nip || '',
+        pejabat_jabatan: unit.pejabat_jabatan || '',
+        bendahara_nama: unit.bendahara_nama || '',
+        bendahara_nip: unit.bendahara_nip || '',
+        kop_alamat: unit.kop_alamat || '',
+        kop_telepon_email: unit.kop_telepon_email || '',
+        kop_kode_pos: unit.kop_kode_pos || '',
+    };
+}
+
+async function openUnitProfilesModal() {
+    showUnitProfilesModal.value = true;
+    try {
+        const res = await window.axios.get('/api/v1/users/units-profile');
+        unitProfiles.value = res.data?.data || [];
+        if (unitProfiles.value.length > 0) {
+            selectUnitProfile(unitProfiles.value[0]);
+        }
+    } catch {
+        toast.error('Gagal memuat daftar profil unit kerja.');
+    }
+}
+
+async function submitUnitProfile() {
+    if (!selectedUnitProfileId.value) return;
+    savingUnitProfile.value = true;
+    try {
+        const res = await window.axios.put(`/api/v1/users/units-profile/${selectedUnitProfileId.value}`, unitProfileForm.value);
+        const updated = res.data?.data;
+        if (updated) {
+            const idx = unitProfiles.value.findIndex((u) => u.id === updated.id);
+            if (idx !== -1) unitProfiles.value[idx] = updated;
+        }
+        toast.success(res.data?.message || 'Profil pejabat & kop unit berhasil disimpan.');
+    } catch (err) {
+        toast.error(err?.response?.data?.message || 'Gagal menyimpan profil unit kerja.');
+    } finally {
+        savingUnitProfile.value = false;
+    }
+}
 </script>
 
 <template>
@@ -287,9 +348,14 @@ onMounted(async () => {
                         Pengaturan akun operator, PPTK, verifikator, bendahara, dan penugasan sub-kegiatan unit kerja.
                     </p>
                 </div>
-                <GovButton variant="primary" size="sm" @click="openCreateModal">
-                    + Tambah Pengguna
-                </GovButton>
+                <div class="flex items-center gap-2">
+                    <GovButton variant="secondary" size="sm" @click="openUnitProfilesModal">
+                        Pejabat &amp; Kop Unit
+                    </GovButton>
+                    <GovButton variant="primary" size="sm" @click="openCreateModal">
+                        + Tambah Pengguna
+                    </GovButton>
+                </div>
             </div>
 
             <!-- Filter Bar -->
@@ -647,6 +713,92 @@ onMounted(async () => {
                         </GovButton>
                         <GovButton type="submit" variant="primary" size="sm" :disabled="saving">
                             {{ saving ? 'Menyimpan...' : isEditing ? 'Simpan Perubahan' : 'Simpan Pengguna' }}
+                        </GovButton>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Sinkronisasi Pejabat & Kop Surat Unit Kerja -->
+        <div
+            v-if="showUnitProfilesModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
+            @click.self="showUnitProfilesModal = false"
+        >
+            <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-hairline bg-surface shadow-floating">
+                <div class="flex items-center justify-between border-b border-hairline px-5 py-3.5">
+                    <div>
+                        <h3 class="text-sm font-bold text-ink">
+                            Pejabat Penandatangan &amp; Kop Surat Unit
+                        </h3>
+                        <p class="text-[11px] text-ink-muted">
+                            Digunakan otomatis pada kop surat dan kolom tanda tangan PDF SPPD.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        class="text-sm text-ink-muted hover:text-ink"
+                        @click="showUnitProfilesModal = false"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                <form class="space-y-3 p-5" @submit.prevent="submitUnitProfile">
+                    <div>
+                        <label class="mb-1 block text-xs font-medium text-ink-secondary">Pilih Unit Kerja</label>
+                        <select
+                            :value="selectedUnitProfileId"
+                            class="w-full rounded-md border border-hairline px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                            @change="selectUnitProfile(unitProfiles.find((u) => String(u.id) === String($event.target.value)))"
+                        >
+                            <option v-for="u in unitProfiles" :key="u.id" :value="u.id">
+                                {{ u.nama_unit }} ({{ u.tipe }})
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-ink-secondary">Nama Lurah / Camat</label>
+                            <input v-model="unitProfileForm.pejabat_nama" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-ink-secondary">NIP Lurah / Camat</label>
+                            <input v-model="unitProfileForm.pejabat_nip" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="mb-1 block text-xs font-medium text-ink-secondary">Jabatan Penandatangan</label>
+                            <input v-model="unitProfileForm.pejabat_jabatan" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-ink-secondary">Nama Bendahara (BPP / BP)</label>
+                            <input v-model="unitProfileForm.bendahara_nama" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-ink-secondary">NIP Bendahara (BPP / BP)</label>
+                            <input v-model="unitProfileForm.bendahara_nip" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="mb-1 block text-xs font-medium text-ink-secondary">Alamat Kop Surat</label>
+                            <input v-model="unitProfileForm.kop_alamat" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-ink-secondary">Telepon / Email Kop</label>
+                            <input v-model="unitProfileForm.kop_telepon_email" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-ink-secondary">Kode Pos</label>
+                            <input v-model="unitProfileForm.kop_kode_pos" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-2 border-t border-hairline pt-3">
+                        <GovButton type="button" variant="secondary" size="sm" @click="showUnitProfilesModal = false">
+                            Tutup
+                        </GovButton>
+                        <GovButton type="submit" variant="primary" size="sm" :disabled="savingUnitProfile">
+                            {{ savingUnitProfile ? 'Menyimpan...' : 'Simpan Profil Unit' }}
                         </GovButton>
                     </div>
                 </form>
