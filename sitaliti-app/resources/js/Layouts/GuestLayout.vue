@@ -5,9 +5,9 @@ import { Link } from '@inertiajs/vue3';
 <template>
     <div class="min-h-[100dvh] grid grid-cols-1 lg:grid-cols-2 bg-canvas text-ink font-sans antialiased">
         <!-- Left Institutional Panel (Desktop) -->
-        <aside class="hidden lg:flex flex-col justify-between bg-accent text-white p-10 xl:p-14 border-r border-white/10">
+        <aside class="hidden lg:flex flex-col justify-between bg-[#163A70] text-white p-10 xl:p-14 border-r-2 border-[#F97316]">
             <div class="flex items-center gap-3.5">
-                <div class="w-11 h-11 rounded-lg bg-surface/95 p-1.5 flex items-center justify-center shrink-0 shadow-subtle">
+                <div class="w-11 h-11 rounded-lg bg-surface/95 p-1.5 flex items-center justify-center shrink-0 shadow-subtle ring-2 ring-[#F97316]/60">
                     <img
                         src="/Lambang_Kabupaten_Garut.svg.webp"
                         alt="Lambang Kabupaten Garut"
@@ -25,7 +25,8 @@ import { Link } from '@inertiajs/vue3';
                     <h1 class="text-3xl font-semibold tracking-tight text-white">
                         E - Verifikatur
                     </h1>
-                    <p class="text-sm text-white/80 leading-relaxed">
+                    <div class="w-12 h-1 rounded-full bg-[#F97316]"></div>
+                    <p class="text-sm text-white/85 leading-relaxed">
                         Sistem Informasi Tata Kelola, Asistensi, dan Pre-Audit Akuntabilitas SPJ untuk Kecamatan Tarogong Kidul dan 5 Kelurahan.
                     </p>
                 </div>

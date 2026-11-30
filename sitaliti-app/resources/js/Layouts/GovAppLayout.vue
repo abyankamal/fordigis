@@ -182,8 +182,8 @@ function isNavActive(item) {
 
 <template>
     <div class="min-h-screen bg-canvas flex flex-col font-sans text-ink antialiased">
-        <!-- Top App Bar - Deep Civic Navy (Warm Civic Ledger) -->
-        <header class="bg-accent text-white border-b border-white/15 sticky top-0 z-40 print:hidden">
+        <!-- Top App Bar - Institutional Blue with Crisp Orange Accent Border -->
+        <header class="bg-[#163A70] text-white border-b-2 border-[#F97316] sticky top-0 z-40 print:hidden">
             <div class="px-4 sm:px-6">
                 <div class="flex items-center justify-between gap-3 h-14">
                     <!-- Left: Logo & Identity -->
@@ -215,8 +215,8 @@ function isNavActive(item) {
 
                     <!-- Right: Context Info & Profile -->
                     <div class="flex items-center gap-3 sm:gap-4 shrink-0">
-                        <div class="hidden md:flex items-center gap-2 text-xs text-white/85">
-                            <span class="w-1.5 h-1.5 rounded-[50%] bg-emerald-400 shrink-0"></span>
+                        <div class="hidden md:flex items-center gap-2 text-xs text-white/90">
+                            <span class="w-2 h-2 rounded-[50%] bg-[#FB923C] shrink-0"></span>
                             <span class="font-medium tabular-nums">TA {{ new Date().getFullYear() }} (RAK Perubahan)</span>
                         </div>
 
@@ -291,11 +291,15 @@ function isNavActive(item) {
                         >
                             <span
                                 class="w-5 h-5 flex items-center justify-center shrink-0"
-                                :class="isNavActive(item) ? 'text-accent' : 'text-ink-muted'"
+                                :class="isNavActive(item) ? 'text-highlight' : 'text-ink-muted'"
                             >
                                 <component :is="item.iconComponent" :size="18" :stroke-width="1.5" />
                             </span>
-                            <span v-if="isSidebarOpen" class="truncate">{{ item.name }}</span>
+                            <span v-if="isSidebarOpen" class="truncate flex-1">{{ item.name }}</span>
+                            <span
+                                v-if="isSidebarOpen && isNavActive(item)"
+                                class="w-1.5 h-1.5 rounded-[50%] bg-highlight shrink-0"
+                            ></span>
                         </Link>
                     </div>
                 </nav>

@@ -108,7 +108,7 @@ function handleGatekeeperSelected(context) {
                         <Download class="w-4 h-4" :stroke-width="1.5" />
                         Ekspor Laporan
                     </GovButton>
-                    <GovButton v-if="canCreateReceipt" variant="primary" size="sm" @click="showGatekeeperModal = true">
+                    <GovButton v-if="canCreateReceipt" variant="highlight" size="sm" @click="showGatekeeperModal = true">
                         <Plus class="w-4 h-4" :stroke-width="1.5" />
                         Input Kuitansi Baru
                     </GovButton>
@@ -200,7 +200,7 @@ function handleGatekeeperSelected(context) {
                     <p class="text-xs text-ink-muted">Pagu RAK-P belum ditetapkan (Rp 0).</p>
                 </div>
                 <div v-else class="space-y-3">
-                    <div class="w-full h-3.5 rounded-md bg-[#D6D0C4] overflow-hidden flex" role="img" aria-label="Bilah proporsional serapan anggaran">
+                    <div class="w-full h-3.5 rounded-md bg-hairline overflow-hidden flex" role="img" aria-label="Bilah proporsional serapan anggaran">
                         <div
                             v-if="absorptionBar.realized > 0"
                             class="bg-semantic-success h-full min-w-[4px] transition-[width] duration-300 ease-unslop"
@@ -226,7 +226,7 @@ function handleGatekeeperSelected(context) {
                                 <strong class="font-mono font-semibold text-ink tabular-nums">{{ formatRupiah(absorptionBar.locked) }}</strong>
                             </span>
                             <span class="inline-flex items-center gap-1.5 text-ink-secondary">
-                                <span class="w-2.5 h-2.5 rounded-sm bg-[#D6D0C4] border border-hairline shrink-0"></span>
+                                <span class="w-2.5 h-2.5 rounded-sm bg-hairline border border-hairline shrink-0"></span>
                                 <span>Sisa Bebas:</span>
                                 <strong class="font-mono font-semibold text-ink tabular-nums">{{ formatRupiah(absorptionBar.remaining) }}</strong>
                             </span>

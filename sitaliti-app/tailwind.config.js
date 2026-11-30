@@ -17,27 +17,35 @@ export default {
                 mono: ['"JetBrains Mono"', ...defaultTheme.fontFamily.mono],
             },
             colors: {
-                // Warm Civic Ledger Neutral Ramp (Archival Stone & Ivory Paper)
-                canvas: '#F5F3EE',
-                surface: '#FDFCFA',
-                raised: '#ECE8DF',
-                hairline: '#DDD7CA',
+                // Cool Civic Slate Neutral Ramp
+                canvas: '#F4F7FB',
+                surface: '#FFFFFF',
+                raised: '#EBF1F8',
+                hairline: '#D4E0EE',
                 ink: {
-                    DEFAULT: '#1C1917',
-                    secondary: '#44403C',
-                    muted: '#57534E',
+                    DEFAULT: '#0F1E36',
+                    secondary: '#334155',
+                    muted: '#52637A',
                 },
-                // Primary Institutional Accent (Deep Civic Navy — Single Deliberate Accent)
+                // Primary Institutional Blue
                 accent: {
-                    DEFAULT: '#162C46',
-                    hover: '#0F1F33',
-                    soft: '#EAF0F6',
-                    border: '#C5D3E2',
+                    DEFAULT: '#1D4ED8',
+                    hover: '#1E3A8A',
+                    soft: '#EFF6FF',
+                    border: '#BFDBFE',
                 },
-                // Calibrated Semantic Colors (Emerald reserved exclusively for success/realization)
+                // Secondary Civic Orange Accent
+                highlight: {
+                    DEFAULT: '#EA580C',
+                    strong: '#C2410C',
+                    hover: '#9A3412',
+                    soft: '#FFF7ED',
+                    border: '#FED7AA',
+                },
+                // Calibrated Semantic Colors
                 semantic: {
                     success: '#047857',
-                    warning: '#B45309',
+                    warning: '#EA580C',
                     danger: '#B91C1C',
                     info: '#1D4ED8',
                 },
