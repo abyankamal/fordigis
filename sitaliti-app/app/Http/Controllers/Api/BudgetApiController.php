@@ -63,7 +63,7 @@ class BudgetApiController extends Controller
             $kuitansiQuery->where('unit_kerja_id', $targetUnitId);
         }
         if ($filterByAssignedSubkegiatan) {
-            $kuitansiQuery->whereHas('rekening', fn ($q) => $q->whereIn('kode_sub_kegiatan', $assignedSubkegiatanCodes));
+            $kuitansiQuery->whereHas('rekening', fn ($q) => $q->visibleToPptk($user, $assignedSubkegiatanCodes));
         }
 
         $statusCounts = (clone $kuitansiQuery)
@@ -247,12 +247,12 @@ class BudgetApiController extends Controller
             ->latest('id');
 
         if ($isScopedToOwnUnit || $filterByAssignedSubkegiatan) {
-            $recentQuery->whereHas('kuitansi', function ($q) use ($isScopedToOwnUnit, $targetUnitId, $filterByAssignedSubkegiatan, $assignedSubkegiatanCodes) {
+            $recentQuery->whereHas('kuitansi', function ($q) use ($user, $isScopedToOwnUnit, $targetUnitId, $filterByAssignedSubkegiatan, $assignedSubkegiatanCodes) {
                 if ($isScopedToOwnUnit) {
                     $q->where('unit_kerja_id', $targetUnitId);
                 }
                 if ($filterByAssignedSubkegiatan) {
-                    $q->whereHas('rekening', fn ($rq) => $rq->whereIn('kode_sub_kegiatan', $assignedSubkegiatanCodes));
+                    $q->whereHas('rekening', fn ($rq) => $rq->visibleToPptk($user, $assignedSubkegiatanCodes));
                 }
             });
         }
