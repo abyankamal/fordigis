@@ -320,6 +320,42 @@ class KelurahanBudgetDashboardScopeTest extends TestCase
             'tahun_anggaran' => (int) date('Y'),
         ]);
 
+        $rekSppdKec = AnggaranRekening::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0099',
+            'nama_sub_kegiatan' => 'Koordinasi Kecamatan',
+            'kode_rekening' => '5.1.02.04.01.0003',
+            'nama_rekening' => 'Belanja Perjadin Dalam Kota',
+            'pagu_murni' => 15000000.00,
+            'pagu_perubahan' => 15000000.00,
+            'kategori_belanja' => 'B.4',
+            'is_leaf' => true,
+        ]);
+
+        $kwSppdUnassignedKec = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-KEC-SPPD-UNASSIGNED',
+            'unit_kerja_id' => $this->kecamatan->id,
+            'anggaran_rekening_id' => $rekSppdKec->id,
+            'user_id' => $this->kpaKecamatan->id,
+            'bulan_anggaran' => (int) date('n'),
+            'tanggal_transaksi' => '2026-02-14',
+            'uraian' => 'Perjadin Subkegiatan Lain Kecamatan',
+            'nama_penerima' => 'Pegawai Kecamatan',
+            'nominal_bruto' => 300000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 300000.00,
+            'status' => 'MENUNGGU_VERIFIKASI',
+        ]);
+
+        KuitansiRiwayat::create([
+            'kuitansi_id' => $kwSppdUnassignedKec->id,
+            'user_id' => $this->kpaKecamatan->id,
+            'action' => 'SUBMITTED',
+            'status_sebelumnya' => 'DRAFT',
+            'status_baru' => 'MENUNGGU_VERIFIKASI',
+            'catatan' => 'Diajukan SPPD subkegiatan lain',
+        ]);
+
         $unitsRes = $this->actingAs($pptkKec)->getJson('/api/v1/budget/units');
         $unitsRes->assertStatus(200)->assertJson(['success' => true]);
         $this->assertCount(1, $unitsRes->json('data'));
@@ -336,6 +372,84 @@ class KelurahanBudgetDashboardScopeTest extends TestCase
         $this->assertCount(1, $data['sub_activities']);
         $this->assertEquals('7.01.01.2.01.0001', $data['sub_activities'][0]['code']);
         $this->assertEquals(1, $data['meta']['unit_count']);
+        $this->assertEquals(0, $data['queue_counts']['menunggu_verifikasi']);
+        $this->assertCount(0, $data['recent_activities']);
+    }
+
+    /**
+     * Test Kelurahan PPTK summary includes own Kelurahan SPPD receipt (on Kecamatan B.4) while excluding Kecamatan SPPD.
+     */
+    public function test_kelurahan_pptk_summary_includes_own_sppd_receipt_but_excludes_kecamatan_sppd(): void
+    {
+        $rekSppdKec = AnggaranRekening::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0099',
+            'nama_sub_kegiatan' => 'Koordinasi Kecamatan',
+            'kode_rekening' => '5.1.02.04.01.0003',
+            'nama_rekening' => 'Belanja Perjadin Dalam Kota',
+            'pagu_murni' => 50000000.00,
+            'pagu_perubahan' => 50000000.00,
+            'kategori_belanja' => 'B.4',
+            'is_leaf' => true,
+        ]);
+
+        $kwPatSppd = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-PAT-SPPD-01',
+            'unit_kerja_id' => $this->pataruman->id,
+            'anggaran_rekening_id' => $rekSppdKec->id,
+            'user_id' => $this->pptkSarpras->id,
+            'bulan_anggaran' => (int) date('n'),
+            'tanggal_transaksi' => '2026-02-15',
+            'uraian' => 'Perjadin Koordinasi Pataruman',
+            'nama_penerima' => 'Pegawai Pataruman',
+            'nominal_bruto' => 150000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 150000.00,
+            'status' => 'MENUNGGU_VERIFIKASI',
+        ]);
+
+        KuitansiRiwayat::create([
+            'kuitansi_id' => $kwPatSppd->id,
+            'user_id' => $this->pptkSarpras->id,
+            'action' => 'SUBMITTED',
+            'status_sebelumnya' => 'DRAFT',
+            'status_baru' => 'MENUNGGU_VERIFIKASI',
+            'catatan' => 'Diajukan SPPD Pataruman',
+        ]);
+
+        $kwKecSppd = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-KEC-SPPD-01',
+            'unit_kerja_id' => $this->kecamatan->id,
+            'anggaran_rekening_id' => $rekSppdKec->id,
+            'user_id' => $this->kpaKecamatan->id,
+            'bulan_anggaran' => (int) date('n'),
+            'tanggal_transaksi' => '2026-02-15',
+            'uraian' => 'Perjadin Koordinasi Kecamatan',
+            'nama_penerima' => 'Pegawai Kecamatan',
+            'nominal_bruto' => 250000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 250000.00,
+            'status' => 'MENUNGGU_VERIFIKASI',
+        ]);
+
+        KuitansiRiwayat::create([
+            'kuitansi_id' => $kwKecSppd->id,
+            'user_id' => $this->kpaKecamatan->id,
+            'action' => 'SUBMITTED',
+            'status_sebelumnya' => 'DRAFT',
+            'status_baru' => 'MENUNGGU_VERIFIKASI',
+            'catatan' => 'Diajukan SPPD Kecamatan',
+        ]);
+
+        $response = $this->actingAs($this->pptkSarpras)->getJson('/api/v1/budget/summary');
+        $response->assertStatus(200)->assertJson(['success' => true]);
+
+        $data = $response->json('data');
+        $this->assertEquals(1, $data['queue_counts']['menunggu_verifikasi']);
+
+        $recentIds = collect($data['recent_activities'])->pluck('id')->all();
+        $this->assertContains('KW-PAT-SPPD-01', $recentIds);
+        $this->assertNotContains('KW-KEC-SPPD-01', $recentIds);
     }
 
     /**
