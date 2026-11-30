@@ -182,8 +182,8 @@ function isNavActive(item) {
 
 <template>
     <div class="min-h-screen bg-canvas flex flex-col font-sans text-ink antialiased">
-        <!-- Top App Bar - Institutional Blue with Crisp Orange Accent Border -->
-        <header class="bg-[#163A70] text-white border-b-2 border-[#F97316] sticky top-0 z-40 print:hidden">
+        <!-- Top App Bar -->
+        <header class="bg-[#132F5C] text-white border-b border-white/10 sticky top-0 z-40 print:hidden">
             <div class="px-4 sm:px-6">
                 <div class="flex items-center justify-between gap-3 h-14">
                     <!-- Left: Logo & Identity -->
@@ -215,9 +215,10 @@ function isNavActive(item) {
 
                     <!-- Right: Context Info & Profile -->
                     <div class="flex items-center gap-3 sm:gap-4 shrink-0">
-                        <div class="hidden md:flex items-center gap-2 text-xs text-white/90">
-                            <span class="w-2 h-2 rounded-[50%] bg-[#FB923C] shrink-0"></span>
-                            <span class="font-medium tabular-nums">TA {{ new Date().getFullYear() }} (RAK Perubahan)</span>
+                        <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/10 text-xs text-white/90 font-medium tabular-nums">
+                            <span>TA {{ new Date().getFullYear() }}</span>
+                            <span class="text-white/40">·</span>
+                            <span class="text-[#FDBA74]">RAK Perubahan</span>
                         </div>
 
                         <div class="h-6 w-px bg-white/15 hidden md:block"></div>
@@ -244,7 +245,7 @@ function isNavActive(item) {
                                 method="post"
                                 as="button"
                                 type="button"
-                                class="min-h-[44px] lg:min-h-0 lg:h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium text-white/90 bg-white/10 hover:bg-white/20 hover:text-white border border-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 transition-colors duration-150 ease-unslop"
+                                class="min-h-[44px] lg:min-h-0 lg:h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 transition-colors duration-150 ease-unslop"
                                 title="Keluar dari aplikasi"
                             >
                                 <LogOut class="w-4 h-4" :stroke-width="1.5" />
@@ -296,24 +297,9 @@ function isNavActive(item) {
                                 <component :is="item.iconComponent" :size="18" :stroke-width="1.5" />
                             </span>
                             <span v-if="isSidebarOpen" class="truncate flex-1">{{ item.name }}</span>
-                            <span
-                                v-if="isSidebarOpen && isNavActive(item)"
-                                class="w-1.5 h-1.5 rounded-[50%] bg-highlight shrink-0"
-                            ></span>
                         </Link>
                     </div>
                 </nav>
-
-                <!-- Gatekeeper Status Footer in Sidebar -->
-                <div v-if="isSidebarOpen" class="px-3 py-3 m-3 rounded-lg bg-canvas border border-hairline text-xs shrink-0">
-                    <div class="flex items-center justify-between text-ink-secondary">
-                        <span>Pre-Audit Gateway</span>
-                        <span class="inline-flex items-center gap-1.5 text-semantic-success font-medium">
-                            <span class="w-1.5 h-1.5 rounded-[50%] bg-semantic-success"></span>
-                            Aktif
-                        </span>
-                    </div>
-                </div>
             </aside>
 
             <!-- Main Content Area -->
