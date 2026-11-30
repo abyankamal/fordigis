@@ -267,8 +267,39 @@ async function openDeleteModal(user) {
     });
 }
 
+const pegawaiOptions = ref([]);
+const selectedPegawaiId = ref('');
+
+const filteredPegawaiOptions = computed(() => {
+    if (!form.value.unit_kerja_id) return pegawaiOptions.value;
+    return pegawaiOptions.value.filter(
+        (p) => Number(p.unit_kerja_id) === Number(form.value.unit_kerja_id)
+    );
+});
+
+async function fetchPegawaiOptions() {
+    try {
+        const res = await window.axios.get('/api/v1/pegawai/options', { params: { limit: 500 } });
+        pegawaiOptions.value = res.data?.data || [];
+    } catch {
+        pegawaiOptions.value = [];
+    }
+}
+
+function applyPegawaiToUserForm(pegawaiId) {
+    selectedPegawaiId.value = pegawaiId;
+    const p = pegawaiOptions.value.find((item) => String(item.id) === String(pegawaiId));
+    if (!p) return;
+    form.value.name = p.nama || form.value.name;
+    form.value.nip = p.nip || '';
+    form.value.jabatan = p.jabatan || '';
+    if (!form.value.unit_kerja_id && p.unit_kerja_id) {
+        form.value.unit_kerja_id = p.unit_kerja_id;
+    }
+}
+
 onMounted(async () => {
-    await Promise.all([fetchUnits(), fetchUsers()]);
+    await Promise.all([fetchUnits(), fetchUsers(), fetchPegawaiOptions()]);
 });
 
 // State Modal Pejabat & Kop Unit Kerja
@@ -535,6 +566,22 @@ async function submitUnitProfile() {
                         class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
                     >
                         {{ formErrorGeneral }}
+                    </div>
+
+                    <div class="rounded-md border border-hairline bg-raised p-3">
+                        <label class="mb-1 block text-xs font-medium text-ink-secondary">
+                            Sinkronkan dari Master Pegawai <span class="font-normal text-ink-muted">(Opsional — klik pilih untuk mengisi Nama, NIP, Jabatan)</span>
+                        </label>
+                        <select
+                            :value="selectedPegawaiId"
+                            class="w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+                            @change="applyPegawaiToUserForm($event.target.value)"
+                        >
+                            <option value="">-- Pilih Pegawai dari Master Pegawai --</option>
+                            <option v-for="p in filteredPegawaiOptions" :key="p.id" :value="p.id">
+                                {{ p.nama }}{{ p.nip ? ` (${p.nip})` : ' (Non-ASN)' }}{{ p.jabatan ? ` · ${p.jabatan}` : '' }}
+                            </option>
+                        </select>
                     </div>
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
