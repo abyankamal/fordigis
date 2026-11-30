@@ -250,7 +250,7 @@ class ReceiptWorkflowService
             $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($kuitansiId, lockForUpdate: true);
 
             if ($actor !== null && (int) $kuitansi->user_id !== (int) $actor->id) {
-                throw new InvalidArgumentException('Hanya Operator pembuat kuitansi yang dapat menarik kembali kuitansi ini ke DRAFT.');
+                throw new InvalidArgumentException('Hanya pembuat kuitansi yang dapat menarik kembali kuitansi ini ke DRAFT.');
             }
 
             if (! in_array($kuitansi->status, ['MENUNGGU_PPTK', 'MENUNGGU_LURAH', 'MENUNGGU_VERIFIKASI'], true)) {
@@ -291,7 +291,7 @@ class ReceiptWorkflowService
                 'RECALLED_BY_OPERATOR',
                 $statusLama,
                 'DRAFT',
-                $alasan ?: 'Kuitansi ditarik kembali ke DRAFT oleh Operator',
+                $alasan ?: 'Kuitansi ditarik kembali ke DRAFT oleh pembuat kuitansi',
                 $actor,
                 [
                     'pagu_dipulihkan' => (float) $kuitansi->nominal_bruto,

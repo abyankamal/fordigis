@@ -56,6 +56,8 @@ Route::prefix('v1')->group(function () {
                 ->middleware('permission:kuitansi.edit');
             Route::post('{id}/update', [ReceiptApiController::class, 'update'])
                 ->middleware('permission:kuitansi.edit');
+            Route::delete('{id}', [ReceiptApiController::class, 'destroy'])
+                ->middleware('permission:kuitansi.delete');
             Route::delete('{id}/attachments/{attachmentId}', [ReceiptApiController::class, 'deleteAttachment'])
                 ->middleware('permission:kuitansi.edit');
             Route::post('{id}/resubmit-revision', [ReceiptWorkflowApiController::class, 'resubmitRevision'])
@@ -73,7 +75,7 @@ Route::prefix('v1')->group(function () {
             Route::get('{kuitansiId}/attachments/{attachmentId}/preview', [ReceiptAttachmentController::class, 'preview'])
                 ->middleware('permission:kuitansi.view');
             Route::post('{id}/tax-settlement', [ReceiptApiController::class, 'taxSettlement'])
-                ->middleware('permission:kuitansi.edit|verification.process_action');
+                ->middleware('permission:tax_settlement.manage|verification.process_action');
             Route::get('{kuitansiId}/tax-settlement/{pajakId}/preview', [ReceiptAttachmentController::class, 'previewTaxReceipt'])
                 ->middleware('permission:kuitansi.view');
             Route::get('{id}/history', [ReceiptApiController::class, 'history'])
@@ -158,13 +160,13 @@ Route::prefix('v1')->group(function () {
             Route::get('options', [PegawaiApiController::class, 'options'])
                 ->middleware('permission:kuitansi.view|kuitansi.create');
             Route::get('/', [PegawaiApiController::class, 'index'])
-                ->middleware('permission:kuitansi.create|user.manage');
+                ->middleware('permission:pegawai.manage|user.manage');
             Route::post('/', [PegawaiApiController::class, 'store'])
-                ->middleware('permission:kuitansi.create|user.manage');
+                ->middleware('permission:pegawai.manage|user.manage');
             Route::put('{id}', [PegawaiApiController::class, 'update'])
-                ->middleware('permission:kuitansi.create|user.manage');
+                ->middleware('permission:pegawai.manage|user.manage');
             Route::delete('{id}', [PegawaiApiController::class, 'destroy'])
-                ->middleware('permission:kuitansi.create|user.manage');
+                ->middleware('permission:pegawai.manage|user.manage');
         });
 
         // User Management & PPTK Assignment Endpoints (Kecamatan Administrator / Kepegawaian)

@@ -36,7 +36,7 @@ Route::middleware('auth')->group(function () {
     })->middleware('permission:kuitansi.create')->name('receipts.create');
 
     Route::get('/receipts/{id}/edit', [ReceiptWebController::class, 'edit'])
-        ->middleware('permission:kuitansi.create')
+        ->middleware('permission:kuitansi.create|kuitansi.edit')
         ->name('receipts.edit');
 
     // Routes Verifikasi & Workspace
@@ -94,7 +94,7 @@ Route::middleware('auth')->group(function () {
         abort_if(! $user || (! $user->isSkpdWide() && $user->unit_kerja_id === null), 403, 'Akun Anda belum terhubung dengan unit kerja.');
 
         return Inertia::render('Pegawai/Index');
-    })->middleware('permission:kuitansi.create|user.manage')->name('pegawai.index');
+    })->middleware('permission:pegawai.manage|user.manage')->name('pegawai.index');
 
     // Routes Manajemen Pengguna & Penugasan PPTK (Kecamatan Administrator / Kepegawaian)
     Route::get('/users', function (Request $request) {

@@ -76,6 +76,8 @@ class PegawaiCrudTest extends TestCase
 
         $this->actingAs($this->lurah)->getJson('/api/v1/pegawai')->assertForbidden();
         $this->actingAs($this->pptk)->postJson('/api/v1/pegawai', ['nip' => '123', 'nama' => 'X'])->assertForbidden();
+        $this->actingAs($this->pptk)->get('/pegawai')->assertForbidden();
+        $this->actingAs($this->pptk)->getJson('/api/v1/pegawai/options')->assertOk();
     }
 
     public function test_bpp_kelurahan_is_scoped_to_own_unit_and_fail_closed_when_unit_null(): void
