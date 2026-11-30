@@ -332,4 +332,160 @@ class KelurahanDomainFoundationTest extends TestCase
         $this->assertInstanceOf(\Illuminate\Support\Carbon::class, $kuitansi->tanggal_lurah_approve);
         $this->assertEquals('Disetujui KPA Kelurahan Pataruman', $kuitansi->catatan_lurah);
     }
+
+    public function test_sekmat_is_skpd_wide_read_only_and_cannot_mutate(): void
+    {
+        $perms = User::defaultRolePermissions('SEKMAT');
+        $this->assertSame(['kuitansi.view', 'bundle.view', 'budget.view', 'dashboard.view_all'], $perms);
+
+        $sekmat = User::factory()->create([
+            'role' => 'SEKMAT',
+            'unit_kerja_id' => $this->kecamatan->id,
+        ]);
+
+        $rekening = AnggaranRekening::create([
+            'unit_kerja_id' => $this->kelurahanPataruman->id,
+            'kode_sub_kegiatan' => '7.01.03.2.02.0002',
+            'nama_sub_kegiatan' => 'Sarpras',
+            'kode_rekening' => '5.1.02.01.01.0024',
+            'nama_rekening' => 'Belanja ATK',
+            'pagu_murni' => 10000000,
+            'pagu_perubahan' => 10000000,
+            'kategori_belanja' => 'B.1',
+            'is_leaf' => true,
+        ]);
+
+        $kuitansi = Kuitansi::create([
+            'nomor_kuitansi' => 'KWT/SEKMAT/0001',
+            'unit_kerja_id' => $this->kelurahanPataruman->id,
+            'anggaran_rekening_id' => $rekening->id,
+            'user_id' => $sekmat->id,
+            'bulan_anggaran' => 1,
+            'tanggal_transaksi' => '2026-01-15',
+            'uraian' => 'Uji Sekmat',
+            'nama_penerima' => 'Toko',
+            'nominal_bruto' => 100000,
+            'total_pajak' => 0,
+            'nominal_neto' => 100000,
+            'status' => 'DRAFT',
+        ]);
+
+        $this->assertTrue($sekmat->isSkpdWide());
+        $this->assertTrue($sekmat->isReadOnlyRole());
+        $this->assertFalse($sekmat->isKelurahanScoped());
+        $this->assertTrue($sekmat->canAccessReceipt($kuitansi));
+        $this->assertTrue($sekmat->canAccessRekening($rekening));
+        $this->assertFalse($sekmat->canMutateReceipt($kuitansi));
+        $this->assertFalse($sekmat->canDeleteReceipt($kuitansi));
+        $this->assertFalse($sekmat->canInputRekening($rekening));
+        $this->assertFalse($sekmat->canVerifyReceipt());
+        $this->assertFalse($sekmat->canAutoFinalizeReceipt());
+    }
+
+    public function test_pptk_crud_and_delete_boundaries_and_kecamatan_sppd_isolation(): void
+    {
+        $rekKecSppdA = AnggaranRekening::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0001',
+            'nama_sub_kegiatan' => 'Subkeg Kec A',
+            'kode_rekening' => '5.1.02.04.01.0003',
+            'nama_rekening' => 'Belanja Perjadin Kec A',
+            'pagu_murni' => 10000000,
+            'pagu_perubahan' => 10000000,
+            'kategori_belanja' => 'B.4',
+            'is_leaf' => true,
+        ]);
+
+        $rekKecSppdB = AnggaranRekening::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0002',
+            'nama_sub_kegiatan' => 'Subkeg Kec B',
+            'kode_rekening' => '5.1.02.04.01.0003',
+            'nama_rekening' => 'Belanja Perjadin Kec B',
+            'pagu_murni' => 10000000,
+            'pagu_perubahan' => 10000000,
+            'kategori_belanja' => 'B.4',
+            'is_leaf' => true,
+        ]);
+
+        $rekKelSarpras = AnggaranRekening::create([
+            'unit_kerja_id' => $this->kelurahanPataruman->id,
+            'kode_sub_kegiatan' => '7.01.03.2.02.0002',
+            'nama_sub_kegiatan' => 'Sarpras',
+            'kode_rekening' => '5.1.02.01.01.0024',
+            'nama_rekening' => 'ATK Sarpras',
+            'pagu_murni' => 10000000,
+            'pagu_perubahan' => 10000000,
+            'kategori_belanja' => 'B.1',
+            'is_leaf' => true,
+        ]);
+
+        $pptkKecA = User::factory()->create(['role' => 'PPTK', 'unit_kerja_id' => $this->kecamatan->id]);
+        PptkSubkegiatanAssignment::create([
+            'user_id' => $pptkKecA->id,
+            'unit_kerja_id' => $this->kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0001',
+        ]);
+
+        $pptkKelSarpras = User::factory()->create(['role' => 'PPTK', 'unit_kerja_id' => $this->kelurahanPataruman->id]);
+        PptkSubkegiatanAssignment::create([
+            'user_id' => $pptkKelSarpras->id,
+            'unit_kerja_id' => $this->kelurahanPataruman->id,
+            'kode_sub_kegiatan' => '7.01.03.2.02.0002',
+        ]);
+
+        $bppKel = User::factory()->create(['role' => 'BPP', 'unit_kerja_id' => $this->kelurahanPataruman->id]);
+        $verifikator = User::factory()->create(['role' => 'VERIFIKATOR', 'unit_kerja_id' => $this->kecamatan->id]);
+
+        // PPTK tidak auto-finalize & tidak bisa verifikasi
+        $this->assertFalse($pptkKecA->canAutoFinalizeReceipt());
+        $this->assertFalse($pptkKecA->canVerifyReceipt());
+
+        // PPTK Kecamatan terisolasi per subkegiatan bahkan untuk SPPD B.4
+        $this->assertTrue($pptkKecA->canInputRekening($rekKecSppdA));
+        $this->assertFalse($pptkKecA->canInputRekening($rekKecSppdB));
+
+        // PPTK Kelurahan boleh memakai rekening SPPD B.4 Kecamatan
+        $this->assertTrue($pptkKelSarpras->canInputRekening($rekKelSarpras));
+        $this->assertTrue($pptkKelSarpras->canInputRekening($rekKecSppdA));
+        $this->assertTrue($pptkKelSarpras->canAccessRekening($rekKecSppdA));
+
+        $kuitansiKecB = Kuitansi::create([
+            'nomor_kuitansi' => 'KWT/KEC/SPPD-B',
+            'unit_kerja_id' => $this->kecamatan->id,
+            'anggaran_rekening_id' => $rekKecSppdB->id,
+            'user_id' => $verifikator->id,
+            'bulan_anggaran' => 1,
+            'tanggal_transaksi' => '2026-01-15',
+            'uraian' => 'SPPD Kec B',
+            'nama_penerima' => 'Pegawai B',
+            'nominal_bruto' => 100000,
+            'total_pajak' => 0,
+            'nominal_neto' => 100000,
+            'status' => 'DRAFT',
+        ]);
+
+        $this->assertFalse($pptkKecA->canAccessReceipt($kuitansiKecB));
+        $this->assertFalse($pptkKecA->canMutateReceipt($kuitansiKecB));
+
+        $kuitansiMilikPptkKel = Kuitansi::create([
+            'nomor_kuitansi' => 'KWT/KEL/DEL-1',
+            'unit_kerja_id' => $this->kelurahanPataruman->id,
+            'anggaran_rekening_id' => $rekKelSarpras->id,
+            'user_id' => $pptkKelSarpras->id,
+            'bulan_anggaran' => 1,
+            'tanggal_transaksi' => '2026-01-15',
+            'uraian' => 'ATK Sarpras',
+            'nama_penerima' => 'Toko ATK',
+            'nominal_bruto' => 100000,
+            'total_pajak' => 0,
+            'nominal_neto' => 100000,
+            'status' => 'DRAFT',
+        ]);
+
+        // Delete hanya boleh oleh pembuat asli atau VERIFIKATOR
+        $this->assertTrue($pptkKelSarpras->canDeleteReceipt($kuitansiMilikPptkKel));
+        $this->assertFalse($bppKel->canDeleteReceipt($kuitansiMilikPptkKel));
+        $this->assertTrue($verifikator->canDeleteReceipt($kuitansiMilikPptkKel));
+    }
 }

@@ -62,17 +62,21 @@ class User extends Authenticatable
                 'kuitansi.view',
                 'kuitansi.create',
                 'kuitansi.edit',
+                'kuitansi.delete',
                 'kuitansi.submit_pptk',
                 'kuitansi.recall',
                 'bundle.view',
                 'bundle.create',
                 'bundle.unbundle',
                 'budget.manage',
+                'pegawai.manage',
+                'tax_settlement.manage',
             ],
             'BP' => [
                 'kuitansi.view',
                 'kuitansi.create',
                 'kuitansi.edit',
+                'kuitansi.delete',
                 'kuitansi.submit_pptk',
                 'verification.queue',
                 'verification.audit',
@@ -84,9 +88,16 @@ class User extends Authenticatable
                 'bundle.record_sp2d',
                 'budget.manage',
                 'rekap_belanja_operasi.manage',
+                'pegawai.manage',
+                'tax_settlement.manage',
             ],
             'PPTK' => [
                 'kuitansi.view',
+                'kuitansi.create',
+                'kuitansi.edit',
+                'kuitansi.delete',
+                'kuitansi.submit_pptk',
+                'kuitansi.recall',
                 'kuitansi.pptk_approve',
                 'kuitansi.pptk_reject',
                 'verification.queue',
@@ -96,6 +107,7 @@ class User extends Authenticatable
                 'kuitansi.view',
                 'kuitansi.create',
                 'kuitansi.edit',
+                'kuitansi.delete',
                 'kuitansi.submit_pptk',
                 'verification.queue',
                 'verification.audit',
@@ -106,6 +118,8 @@ class User extends Authenticatable
                 'budget.manage',
                 'rekap_belanja_operasi.manage',
                 'dashboard.view_all',
+                'pegawai.manage',
+                'tax_settlement.manage',
             ],
             'LURAH' => [
                 'kuitansi.view',
@@ -113,6 +127,12 @@ class User extends Authenticatable
                 'budget.view',
             ],
             'KPA' => [
+                'kuitansi.view',
+                'bundle.view',
+                'budget.view',
+                'dashboard.view_all',
+            ],
+            'SEKMAT' => [
                 'kuitansi.view',
                 'bundle.view',
                 'budget.view',
@@ -240,11 +260,11 @@ class User extends Authenticatable
     }
 
     /**
-     * Apakah pengguna memiliki akses baca/monitoring lintas seluruh SKPD (Verifikator, KPA Camat, BP Kecamatan).
+     * Apakah pengguna memiliki akses baca/monitoring lintas seluruh SKPD (Verifikator, KPA Camat, Sekmat, BP Kecamatan).
      */
     public function isSkpdWide(): bool
     {
-        return in_array($this->role, ['VERIFIKATOR', 'KPA', 'BP'], true);
+        return in_array($this->role, ['VERIFIKATOR', 'KPA', 'SEKMAT', 'BP'], true);
     }
 
     /**
@@ -272,11 +292,11 @@ class User extends Authenticatable
     }
 
     /**
-     * Apakah pengguna merupakan peran monitoring read-only murni (Lurah atau Camat/KPA).
+     * Apakah pengguna merupakan peran monitoring read-only murni (Lurah, Camat/KPA, atau Sekmat).
      */
     public function isReadOnlyRole(): bool
     {
-        return in_array($this->role, ['LURAH', 'KPA'], true);
+        return in_array($this->role, ['LURAH', 'KPA', 'SEKMAT'], true);
     }
 
     /**
@@ -300,11 +320,31 @@ class User extends Authenticatable
             return true;
         }
 
+        if ($this->role === 'PPTK') {
+            return $this->canAccessReceipt($kuitansi);
+        }
+
         if (! in_array($this->role, ['BPP', 'BP'], true) || $this->unit_kerja_id === null) {
             return false;
         }
 
         return (int) $this->unit_kerja_id === (int) $kuitansi->unit_kerja_id;
+    }
+
+    /**
+     * Apakah pengguna berhak menghapus virgin draft kuitansi (hanya pembuat asli dalam write scope atau Verifikator).
+     */
+    public function canDeleteReceipt(Kuitansi $kuitansi): bool
+    {
+        if (! $this->canMutateReceipt($kuitansi)) {
+            return false;
+        }
+
+        if ($this->canInputCrossUnit()) {
+            return true;
+        }
+
+        return (int) $kuitansi->user_id === (int) $this->id;
     }
 
     /**
@@ -320,7 +360,19 @@ class User extends Authenticatable
             return true;
         }
 
-        if (! in_array($this->role, ['BPP', 'BP'], true) || $this->unit_kerja_id === null) {
+        if ($this->unit_kerja_id === null) {
+            return false;
+        }
+
+        if ($this->role === 'PPTK') {
+            if ($this->canAccessPptkSubkegiatan((int) $rekening->unit_kerja_id, (string) $rekening->kode_sub_kegiatan)) {
+                return true;
+            }
+
+            return $this->canKelurahanAccessKecamatanSppd($rekening);
+        }
+
+        if (! in_array($this->role, ['BPP', 'BP'], true)) {
             return false;
         }
 
@@ -328,17 +380,7 @@ class User extends Authenticatable
             return true;
         }
 
-        $this->loadMissing('unitKerja');
-        $rekening->loadMissing('unitKerja');
-
-        if (
-            $this->unitKerja?->tipe === 'KELURAHAN'
-            && app(SppdScheduleService::class)->isSppdRekening($rekening)
-        ) {
-            return $rekening->unitKerja?->tipe === 'KECAMATAN';
-        }
-
-        return false;
+        return $this->canKelurahanAccessKecamatanSppd($rekening);
     }
 
     /**
@@ -394,11 +436,11 @@ class User extends Authenticatable
         $unitId = (int) $kuitansi->unit_kerja_id;
 
         if ($this->role === 'PPTK') {
-            $kuitansi->loadMissing('rekening');
+            $kuitansi->loadMissing('rekening.unitKerja');
             if (
                 (int) $this->unit_kerja_id === $unitId
                 && $kuitansi->rekening
-                && app(SppdScheduleService::class)->isSppdRekening($kuitansi->rekening)
+                && $this->canKelurahanAccessKecamatanSppd($kuitansi->rekening)
             ) {
                 return true;
             }
@@ -429,27 +471,31 @@ class User extends Authenticatable
         }
 
         if ($this->role === 'PPTK') {
-            return $this->canAccessPptkSubkegiatan(
-                (int) $rekening->unit_kerja_id,
-                (string) $rekening->kode_sub_kegiatan
-            );
+            if ($this->canAccessPptkSubkegiatan((int) $rekening->unit_kerja_id, (string) $rekening->kode_sub_kegiatan)) {
+                return true;
+            }
+
+            return $this->canKelurahanAccessKecamatanSppd($rekening);
         }
 
         if ((int) $this->unit_kerja_id === (int) $rekening->unit_kerja_id) {
             return true;
         }
 
+        return $this->canKelurahanAccessKecamatanSppd($rekening);
+    }
+
+    /**
+     * Apakah pengguna unit Kelurahan dapat mengakses rekening SPPD (B.4 / 5.1.02.04.*) milik Kecamatan.
+     */
+    private function canKelurahanAccessKecamatanSppd(AnggaranRekening $rekening): bool
+    {
         $this->loadMissing('unitKerja');
         $rekening->loadMissing('unitKerja');
 
-        if (
-            $this->unitKerja?->tipe === 'KELURAHAN'
-            && app(SppdScheduleService::class)->isSppdRekening($rekening)
-        ) {
-            return $rekening->unitKerja?->tipe === 'KECAMATAN';
-        }
-
-        return false;
+        return $this->unitKerja?->tipe === 'KELURAHAN'
+            && $rekening->unitKerja?->tipe === 'KECAMATAN'
+            && app(SppdScheduleService::class)->isSppdRekening($rekening);
     }
 
     /**
