@@ -49,6 +49,14 @@ export const receiptService = {
     },
 
     /**
+     * Hapus virgin draft kuitansi (ADR-007).
+     */
+    async deleteReceipt(receiptId) {
+        const response = await axios.delete(`${API_BASE}/${receiptId}`);
+        return response.data;
+    },
+
+    /**
      * Perbarui kuitansi (DRAFT, REVISI_MINOR, REVISI_MAYOR).
      */
     async updateReceipt(receiptId, formData) {

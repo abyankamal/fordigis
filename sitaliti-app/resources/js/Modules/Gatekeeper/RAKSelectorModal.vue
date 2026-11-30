@@ -87,7 +87,10 @@ watch(selectedUnitId, async (newVal) => {
     rakContext.value = null;
 
     if (newVal) {
-        subActivities.value = await budgetService.getSubActivitiesByUnit(newVal);
+        subActivities.value = await budgetService.getSubActivitiesByUnit(newVal, {
+            for_input: 1,
+            include_kecamatan_sppd: 1,
+        });
         if (subActivities.value.length === 1) {
             selectedSubActivityId.value = subActivities.value[0].id;
         }

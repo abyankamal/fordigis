@@ -8,6 +8,7 @@ import GovButton from '@/Components/UI/GovButton.vue';
 import AuditTimeline from '@/Components/UI/AuditTimeline.vue';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
+import { receiptService } from '@/Services/receiptService';
 import { formatRupiah } from '@/Utils/currency';
 import { formatTanggalIndo } from '@/Utils/date';
 import { getStatusMeta } from '@/Constants/workflowStatus';
@@ -31,13 +32,18 @@ const userRole = computed(() => currentUser.value?.role || '');
 
 const canMutateReceipt = computed(() => {
     if (!receipt.value) return false;
-    if (['LURAH', 'KPA'].includes(userRole.value)) return false;
+    if (typeof receipt.value.can_mutate === 'boolean') {
+        return receipt.value.can_mutate;
+    }
+    if (currentUser.value?.is_read_only || ['LURAH', 'KPA', 'SEKMAT'].includes(userRole.value)) return false;
     if (userRole.value === 'VERIFIKATOR') return true;
-    if (['BPP', 'BP'].includes(userRole.value)) {
+    if (['BPP', 'BP', 'PPTK'].includes(userRole.value)) {
         return Number(receipt.value.unit_kerja_id) === Number(currentUser.value?.unit_kerja_id);
     }
     return false;
 });
+
+const canDeleteReceipt = computed(() => Boolean(receipt.value?.can_delete));
 
 const canVerifyReceipt = computed(() => ['BP', 'VERIFIKATOR'].includes(userRole.value));
 
@@ -108,20 +114,28 @@ async function openActionModal(mode) {
 
     const configs = {
         SUBMIT_PPTK: {
-            title: 'Ajukan Kuitansi ke PPTK?',
+            title: 'Ajukan Kuitansi ke Verifikasi?',
             message: 'Kuitansi akan dikunci dan pagu anggaran kas akan direservasi.',
-            confirmText: 'Ya, Ajukan ke PPTK',
+            confirmText: 'Ya, Ajukan Verifikasi',
             endpoint: `/api/v1/receipts/${receipt.value.id}/submit`,
             payload: {},
-            successMsg: 'Kuitansi berhasil diajukan ke PPTK. Pagu anggaran kas telah dikunci.',
+            successMsg: 'Kuitansi berhasil diajukan ke Verifikasi. Pagu anggaran kas telah dikunci.',
         },
         RECALL_DRAFT: {
             title: 'Tarik Kembali ke DRAFT?',
             message: 'Kuitansi akan dikembalikan ke status DRAFT dan pagu anggaran kas dipulihkan.',
             confirmText: 'Ya, Tarik ke DRAFT',
             endpoint: `/api/v1/receipts/${receipt.value.id}/recall`,
-            payload: { alasan: 'Ditarik kembali ke DRAFT oleh Operator untuk perbaikan data' },
+            payload: { alasan: 'Ditarik kembali ke DRAFT oleh Pembuat untuk perbaikan data' },
             successMsg: 'Kuitansi berhasil ditarik kembali ke DRAFT dan pagu anggaran telah dipulihkan.',
+        },
+        DELETE_DRAFT: {
+            title: 'Hapus Draft Kuitansi?',
+            message: 'Draft kuitansi beserta lampirannya akan dihapus permanen (virgin draft). Tindakan ini tidak dapat dibatalkan.',
+            confirmText: 'Ya, Hapus Draft',
+            variant: 'danger',
+            isDelete: true,
+            successMsg: 'Draft kuitansi berhasil dihapus.',
         },
         PPTK_APPROVE: {
             title: 'Setujui Kuitansi (PPTK)?',
@@ -140,9 +154,19 @@ async function openActionModal(mode) {
         title: cfg.title,
         message: cfg.message,
         details: receipt.value.nomor_bukti ? `No. Bukti: ${receipt.value.nomor_bukti}` : '',
-        variant: 'primary',
+        variant: cfg.variant || 'primary',
         confirmText: cfg.confirmText,
         onConfirm: async () => {
+            if (cfg.isDelete) {
+                const response = await receiptService.deleteReceipt(receipt.value.id);
+                if (response?.success) {
+                    toast.success(cfg.successMsg);
+                    emit('refresh');
+                    emit('close');
+                }
+                return;
+            }
+
             const response = await axios.post(cfg.endpoint, cfg.payload);
             if (response.data?.success) {
                 toast.success(cfg.successMsg);
@@ -519,7 +543,18 @@ function getStatusBadge(status) {
                                 </GovButton>
                             </Link>
 
-                            <!-- Aksi Penginput (BPP / BP / Kasubag): Submit jika DRAFT -->
+                            <!-- Aksi Hapus Virgin Draft (ADR-007): Pembuat asli atau Verifikator -->
+                            <GovButton
+                                v-if="canDeleteReceipt"
+                                @click="openActionModal('DELETE_DRAFT')"
+                                variant="danger"
+                                size="sm"
+                                :disabled="isActionLoading"
+                            >
+                                {{ isActionLoading ? 'Memproses...' : 'Hapus Draft' }}
+                            </GovButton>
+
+                            <!-- Aksi Penginput (BPP / BP / PPTK / Kasubag): Submit jika DRAFT -->
                             <GovButton
                                 v-if="canMutateReceipt && receipt.status === 'DRAFT'"
                                 @click="openActionModal('SUBMIT_PPTK')"
@@ -531,10 +566,10 @@ function getStatusBadge(status) {
                                 {{ isActionLoading ? 'Memproses...' : (currentUser?.can_auto_finalize_receipt ? 'Ajukan & Finalisasi' : 'Ajukan Verifikasi') }}
                             </GovButton>
 
-                            <!-- Aksi BPP: Self-Recall ke DRAFT jika milik unit sendiri & belum masuk siklus SLA Revisi Minor -->
+                            <!-- Aksi BPP / PPTK: Self-Recall ke DRAFT jika belum masuk siklus SLA Revisi Minor -->
                             <GovButton
                                 v-if="
-                                    userRole === 'BPP'
+                                    ['BPP', 'PPTK'].includes(userRole)
                                     && canMutateReceipt
                                     && (['MENUNGGU_PPTK', 'MENUNGGU_LURAH'].includes(receipt.status) || (receipt.status === 'MENUNGGU_VERIFIKASI' && !receipt.tenggat_sla))
                                 "

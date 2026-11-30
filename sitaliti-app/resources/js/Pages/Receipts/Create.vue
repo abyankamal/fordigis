@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { AlertTriangle, Trash2, Plus } from 'lucide-vue-next';
 import { useToast } from '@/Composables/useToast';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
@@ -13,6 +13,9 @@ import RAKSelectorModal from '@/Modules/Gatekeeper/RAKSelectorModal.vue';
 import SppdParticipantsSection from '@/Components/SppdParticipantsSection.vue';
 import { formatRupiah } from '@/Utils/currency';
 import { receiptService } from '@/Services/receiptService';
+
+const page = usePage();
+const currentUserId = computed(() => page.props.auth?.user?.id ?? null);
 
 const budgetContext = ref(null);
 const showRakSelector = ref(false);
@@ -51,7 +54,7 @@ const categoryCode = computed(() => {
 
 const isSppdCategory = computed(() => {
     if (categoryCode.value === 'B.4') return true;
-    const kode = String(budgetContext.value?.account?.kode_rekening || '');
+    const kode = String(budgetContext.value?.account?.code || budgetContext.value?.account?.kode_rekening || '');
     return kode.startsWith('5.1.02.04');
 });
 
@@ -65,7 +68,13 @@ const toast = useToast();
 async function applyBudgetContext(context) {
     budgetContext.value = context;
     showRakSelector.value = false;
-    sessionStorage.setItem('sitaliti_budget_context', JSON.stringify(context));
+    sessionStorage.setItem(
+        'sitaliti_budget_context',
+        JSON.stringify({
+            ...context,
+            user_id: currentUserId.value,
+        })
+    );
 
     const catCode = context.account?.kategori || 'B.1';
     checklistItems.value = await receiptService.getChecklistByCategory(catCode);
@@ -77,10 +86,11 @@ onMounted(async () => {
     if (saved) {
         try {
             const parsed = JSON.parse(saved);
-            if (parsed?.account?.id) {
+            if (parsed?.account?.id && parsed?.user_id === currentUserId.value) {
                 await applyBudgetContext(parsed);
                 return;
             }
+            sessionStorage.removeItem('sitaliti_budget_context');
         } catch {
             sessionStorage.removeItem('sitaliti_budget_context');
         }
@@ -115,7 +125,7 @@ async function refreshTaxPreview() {
         validationResult.value = await receiptService.validateDraft({
             anggaran_rekening_id: budgetContext.value.account.id,
             bulan_anggaran: budgetContext.value.month,
-            tanggal_transaksi: form.value.tanggal_transaksi,
+            tanggal_transaksi: form.value.tanggal_bukti,
             kategori_belanja: categoryCode.value,
             has_npwp: form.value.has_npwp,
             npwp_penerima: form.value.npwp_penerima,
@@ -224,7 +234,7 @@ async function handleSubmitDraft(andSubmit = true) {
         const result = await receiptService.validateDraft({
             anggaran_rekening_id: budgetContext.value.account.id,
             bulan_anggaran: budgetContext.value.month,
-            tanggal_transaksi: form.value.tanggal_transaksi,
+            tanggal_transaksi: form.value.tanggal_bukti,
             kategori_belanja: categoryCode.value,
             has_npwp: form.value.has_npwp,
             npwp_penerima: form.value.npwp_penerima,
@@ -310,6 +320,7 @@ async function handleSubmitDraft(andSubmit = true) {
                 item.persisted = true;
             }
         });
+        sppdGroupPhoto.value = null;
 
         if (andSubmit) {
             await receiptService.submitReceipt(receiptId);
@@ -394,6 +405,15 @@ async function handleSubmitDraft(andSubmit = true) {
                             <span class="text-xs bg-accent-soft text-accent px-2 py-0.5 rounded border border-accent-border font-mono">
                                 Alokasi Bln {{ budgetContext.month }} - {{ budgetContext.monthName }} 2026
                             </span>
+                            <GovButton
+                                v-if="!savedReceiptId"
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                @click="showRakSelector = true"
+                            >
+                                Ganti Rekening
+                            </GovButton>
                         </div>
                         <p class="text-xs text-ink-secondary">
                             Subkegiatan: <span class="font-medium text-ink">{{ budgetContext.subActivity?.name }}</span>

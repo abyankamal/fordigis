@@ -13,7 +13,7 @@ import { getStatusMeta } from '@/Constants/workflowStatus';
 const page = usePage();
 const currentUser = computed(() => page.props.auth?.user);
 const isUnitScoped = computed(() => !currentUser.value?.is_skpd_wide);
-const canCreate = computed(() => ['BPP', 'BP', 'VERIFIKATOR'].includes(currentUser.value?.role));
+const canCreate = computed(() => ['BPP', 'BP', 'PPTK', 'VERIFIKATOR'].includes(currentUser.value?.role));
 
 const props = defineProps({
     receipts: {
