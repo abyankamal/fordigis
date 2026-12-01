@@ -8,7 +8,7 @@ services:
         env_file:
             - .env
         ports:
-            - '127.0.0.1:${APP_PORT:-8080}:80'
+            - '127.0.0.1:${APP_PORT:-8088}:80'
         command: sh -c "mkdir -p storage/fonts storage/logs storage/framework/cache storage/framework/sessions storage/framework/views bootstrap/cache && chown -R www-data:www-data storage bootstrap/cache && exec apache2-foreground"
         volumes:
             - '.:/var/www/html'
