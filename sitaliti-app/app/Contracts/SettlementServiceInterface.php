@@ -3,7 +3,9 @@
 namespace App\Contracts;
 
 use App\Models\PengajuanSpj;
+use App\Models\PengajuanSpjDokumen;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 
 interface SettlementServiceInterface
 {
@@ -51,4 +53,21 @@ interface SettlementServiceInterface
      * @return array<string, mixed>
      */
     public function getBundleDetail(int|string $bundleId, ?User $actor = null): array;
+
+    /**
+     * Mengunggah berkas dokumen kelengkapan bundel (hanya saat status DRAFT).
+     *
+     * @return array<string, mixed>
+     */
+    public function uploadBundleDocument(int|string $bundleId, string $kodeDokumen, UploadedFile $file, User $actor): array;
+
+    /**
+     * Menghapus berkas dokumen kelengkapan bundel (hanya saat status DRAFT).
+     */
+    public function deleteBundleDocument(int|string $bundleId, string $kodeDokumen, User $actor): void;
+
+    /**
+     * Mengambil metadata dokumen bundel untuk preview aman (dengan validasi unit kerja).
+     */
+    public function getBundleDocumentForPreview(int|string $bundleId, string $kodeDokumen, User $actor): PengajuanSpjDokumen;
 }

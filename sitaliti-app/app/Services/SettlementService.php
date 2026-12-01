@@ -5,12 +5,17 @@ namespace App\Services;
 use App\Contracts\BudgetReservationServiceInterface;
 use App\Contracts\SettlementServiceInterface;
 use App\Models\Kuitansi;
+use App\Models\MasterDokumenBundel;
 use App\Models\PengajuanSpj;
+use App\Models\PengajuanSpjDokumen;
 use App\Models\PengajuanSpjItem;
 use App\Models\PengaturanKepatuhan;
 use App\Models\User;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 
 class SettlementService implements SettlementServiceInterface
@@ -338,19 +343,29 @@ class SettlementService implements SettlementServiceInterface
                 }
             }
 
-            $resolvedChecklist = ! empty($checklistBagianA)
-                ? $checklistBagianA
-                : ($bundle->checklist_bagian_a ?? $this->defaultChecklistBagianA);
+            $liveChecklist = $this->resolveChecklistForBundle($bundle);
 
             $checkedById = [];
-            foreach ($resolvedChecklist as $doc) {
-                if (isset($doc['id'])) {
-                    $checkedById[$doc['id']] = (bool) ($doc['checked'] ?? false);
+            if (! empty($checklistBagianA)) {
+                foreach ($checklistBagianA as $doc) {
+                    if (isset($doc['id'])) {
+                        $checkedById[$doc['id']] = (bool) ($doc['checked'] ?? false);
+                    }
+                }
+            } else {
+                foreach ($liveChecklist as $doc) {
+                    $checkedById[$doc['id']] = (bool) ($doc['checked'] ?? true);
                 }
             }
 
-            foreach ($this->defaultChecklistBagianA as $requiredDoc) {
-                if ($requiredDoc['required'] && empty($checkedById[$requiredDoc['id']])) {
+            $resolvedChecklist = array_map(function (array $doc) use ($checkedById) {
+                $doc['checked'] = $checkedById[$doc['id']] ?? (bool) ($doc['checked'] ?? true);
+
+                return $doc;
+            }, $liveChecklist);
+
+            foreach ($resolvedChecklist as $requiredDoc) {
+                if (! empty($requiredDoc['required']) && empty($requiredDoc['checked'])) {
                     throw new InvalidArgumentException("Dokumen wajib Bagian A '{$requiredDoc['name']}' belum terverifikasi oleh PPK.");
                 }
             }
@@ -433,7 +448,7 @@ class SettlementService implements SettlementServiceInterface
      */
     public function getBundles(array $filters = [], ?User $actor = null): array
     {
-        $query = PengajuanSpj::with(['unitKerja', 'activeItems.kuitansi.rekening', 'activeItems.kuitansi.pajak'])
+        $query = PengajuanSpj::with(['unitKerja', 'dokumen', 'activeItems.kuitansi.rekening', 'activeItems.kuitansi.pajak'])
             ->orderBy('created_at', 'desc');
 
         if ($actor && $actor->isKelurahanScoped()) {
@@ -454,8 +469,13 @@ class SettlementService implements SettlementServiceInterface
 
         $limit = min(max((int) ($filters['limit'] ?? 100), 1), 250);
         $bundles = $query->limit($limit)->get();
+        $preloadedConfigs = MasterDokumenBundel::active()
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('jenis_bundel');
 
-        return $bundles->map(function (PengajuanSpj $b) {
+        return $bundles->map(function (PengajuanSpj $b) use ($preloadedConfigs) {
             return [
                 'id' => $b->id,
                 'nomor_bundel' => $b->nomor_bundel,
@@ -471,7 +491,7 @@ class SettlementService implements SettlementServiceInterface
                 'total_neto' => (float) $b->total_neto,
                 'status' => $b->status_bundel,
                 'nomor_sipd' => $b->nomor_sp2d_sipd ?? $b->nomor_spp_sipd ?? '-',
-                'checklist_bagian_a' => $b->checklist_bagian_a ?? $this->defaultChecklistBagianA,
+                'checklist_bagian_a' => $this->resolveChecklistForBundle($b, $preloadedConfigs),
                 'kuitansi_list' => $b->activeItems->map(function (PengajuanSpjItem $item) {
                     $k = $item->kuitansi;
 
@@ -509,6 +529,7 @@ class SettlementService implements SettlementServiceInterface
             'unitKerja',
             'creator',
             'ppk',
+            'dokumen',
             'activeItems.kuitansi.rekening',
             'activeItems.kuitansi.items',
             'activeItems.kuitansi.pajak',
@@ -537,9 +558,203 @@ class SettlementService implements SettlementServiceInterface
             'nomor_sipd' => $bundle->nomor_sp2d_sipd ?? $bundle->nomor_spp_sipd ?? '-',
             'nomor_sp2d_sipd' => $bundle->nomor_sp2d_sipd,
             'tanggal_sp2d' => $bundle->tanggal_sp2d?->format('Y-m-d'),
-            'checklist_bagian_a' => $bundle->checklist_bagian_a ?? $this->defaultChecklistBagianA,
+            'checklist_bagian_a' => $this->resolveChecklistForBundle($bundle),
             'items' => $bundle->activeItems,
         ];
+    }
+
+    /**
+     * Mengunggah berkas dokumen kelengkapan bundel (hanya saat status DRAFT).
+     *
+     * @return array<string, mixed>
+     */
+    public function uploadBundleDocument(int|string $bundleId, string $kodeDokumen, UploadedFile $file, User $actor): array
+    {
+        if ($actor->isReadOnlyRole()) {
+            throw new InvalidArgumentException('Peran monitoring read-only tidak berwenang mengunggah dokumen bundel.');
+        }
+
+        if (! preg_match('/^[A-Z0-9_-]+$/', $kodeDokumen)) {
+            throw new InvalidArgumentException('Format kode dokumen tidak valid.');
+        }
+
+        return DB::transaction(function () use ($bundleId, $kodeDokumen, $file, $actor) {
+            $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId, ['dokumen'], lockForUpdate: true);
+
+            if ($actor->isKelurahanScoped() && (int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id) {
+                throw new InvalidArgumentException('Anda tidak berwenang mengunggah dokumen pada bundel unit kerja lain.');
+            }
+
+            if ($bundle->status_bundel !== 'DRAFT') {
+                throw new InvalidArgumentException("Dokumen hanya dapat diunggah saat bundel berstatus DRAFT. Status saat ini: {$bundle->status_bundel}.");
+            }
+
+            $config = MasterDokumenBundel::active()
+                ->where('jenis_bundel', $bundle->jenis_bundel)
+                ->where('kode_dokumen', $kodeDokumen)
+                ->first();
+
+            if (! $config) {
+                throw new InvalidArgumentException("Kode dokumen {$kodeDokumen} tidak terdaftar atau tidak aktif untuk {$bundle->jenis_bundel}.");
+            }
+
+            $existing = PengajuanSpjDokumen::where('pengajuan_spj_id', $bundle->id)
+                ->where('kode_dokumen', $kodeDokumen)
+                ->first();
+
+            $tahun = $bundle->tahun_anggaran ?: date('Y');
+            $storedPath = $file->store("bundles/{$tahun}/{$bundle->id}", 'local');
+
+            if ($existing) {
+                $oldPath = $existing->file_path;
+                $existing->update([
+                    'nama_dokumen' => $config->nama_dokumen,
+                    'file_path' => $storedPath,
+                    'file_name' => $file->getClientOriginalName(),
+                    'file_size' => (int) $file->getSize(),
+                    'mime_type' => $file->getMimeType() ?? 'application/pdf',
+                    'uploaded_by' => $actor->id,
+                ]);
+                if ($oldPath && $oldPath !== $storedPath && Storage::disk('local')->exists($oldPath)) {
+                    Storage::disk('local')->delete($oldPath);
+                }
+                $record = $existing->fresh();
+            } else {
+                $record = PengajuanSpjDokumen::create([
+                    'pengajuan_spj_id' => $bundle->id,
+                    'kode_dokumen' => $kodeDokumen,
+                    'nama_dokumen' => $config->nama_dokumen,
+                    'file_path' => $storedPath,
+                    'file_name' => $file->getClientOriginalName(),
+                    'file_size' => (int) $file->getSize(),
+                    'mime_type' => $file->getMimeType() ?? 'application/pdf',
+                    'uploaded_by' => $actor->id,
+                ]);
+            }
+
+            return [
+                'id' => $record->id,
+                'kode_dokumen' => $record->kode_dokumen,
+                'file_name' => $record->file_name,
+                'file_size' => (int) $record->file_size,
+                'mime_type' => $record->mime_type,
+                'preview_url' => "/api/v1/bundles/{$bundle->id}/documents/{$record->kode_dokumen}/preview",
+            ];
+        });
+    }
+
+    /**
+     * Menghapus berkas dokumen kelengkapan bundel (hanya saat status DRAFT).
+     */
+    public function deleteBundleDocument(int|string $bundleId, string $kodeDokumen, User $actor): void
+    {
+        if ($actor->isReadOnlyRole()) {
+            throw new InvalidArgumentException('Peran monitoring read-only tidak berwenang menghapus dokumen bundel.');
+        }
+
+        if (! preg_match('/^[A-Z0-9_-]+$/', $kodeDokumen)) {
+            throw new InvalidArgumentException('Format kode dokumen tidak valid.');
+        }
+
+        DB::transaction(function () use ($bundleId, $kodeDokumen, $actor) {
+            $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId, lockForUpdate: true);
+
+            if ($actor->isKelurahanScoped() && (int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id) {
+                throw new InvalidArgumentException('Anda tidak berwenang menghapus dokumen pada bundel unit kerja lain.');
+            }
+
+            if ($bundle->status_bundel !== 'DRAFT') {
+                throw new InvalidArgumentException("Dokumen hanya dapat dihapus saat bundel berstatus DRAFT. Status saat ini: {$bundle->status_bundel}.");
+            }
+
+            $doc = PengajuanSpjDokumen::where('pengajuan_spj_id', $bundle->id)
+                ->where('kode_dokumen', $kodeDokumen)
+                ->firstOrFail();
+
+            $path = $doc->file_path;
+            $doc->delete();
+
+            if ($path && Storage::disk('local')->exists($path)) {
+                Storage::disk('local')->delete($path);
+            }
+        });
+    }
+
+    /**
+     * Mengambil metadata dokumen bundel untuk preview aman (dengan validasi unit kerja).
+     */
+    public function getBundleDocumentForPreview(int|string $bundleId, string $kodeDokumen, User $actor): PengajuanSpjDokumen
+    {
+        if (! preg_match('/^[A-Z0-9_-]+$/', $kodeDokumen)) {
+            throw new InvalidArgumentException('Format kode dokumen tidak valid.');
+        }
+
+        $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId);
+
+        if ($actor->isKelurahanScoped() && (int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id) {
+            throw new InvalidArgumentException('Anda tidak berwenang mengakses dokumen bundel dari unit kerja lain.');
+        }
+
+        return PengajuanSpjDokumen::where('pengajuan_spj_id', $bundle->id)
+            ->where('kode_dokumen', $kodeDokumen)
+            ->firstOrFail();
+    }
+
+    /**
+     * Meresolve checklist dokumen bundel: live untuk DRAFT/MENUNGGU_PPK, snapshot untuk DISETUJUI_PPK/SYNCED_SIPD.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function resolveChecklistForBundle(PengajuanSpj $bundle, ?Collection $preloadedConfigs = null): array
+    {
+        $uploadedByCode = $bundle->relationLoaded('dokumen')
+            ? $bundle->dokumen->keyBy('kode_dokumen')
+            : $bundle->dokumen()->get()->keyBy('kode_dokumen');
+
+        $formatUpload = static function (?PengajuanSpjDokumen $doc) use ($bundle): ?array {
+            if (! $doc) {
+                return null;
+            }
+
+            return [
+                'id' => $doc->id,
+                'file_name' => $doc->file_name,
+                'file_size' => (int) $doc->file_size,
+                'mime_type' => $doc->mime_type,
+                'preview_url' => "/api/v1/bundles/{$bundle->id}/documents/{$doc->kode_dokumen}/preview",
+            ];
+        };
+
+        if (in_array($bundle->status_bundel, ['DISETUJUI_PPK', 'SYNCED_SIPD'], true) && ! empty($bundle->checklist_bagian_a)) {
+            return array_map(function (array $item) use ($uploadedByCode, $formatUpload) {
+                $kode = $item['id'] ?? '';
+                $item['uploaded_file'] = $formatUpload($uploadedByCode->get($kode));
+
+                return $item;
+            }, $bundle->checklist_bagian_a);
+        }
+
+        $configs = $preloadedConfigs
+            ? ($preloadedConfigs->get($bundle->jenis_bundel) ?? collect())
+            : MasterDokumenBundel::active()->forJenisBundel($bundle->jenis_bundel)->get();
+
+        if ($configs->isEmpty()) {
+            return array_map(function (array $item) use ($uploadedByCode, $formatUpload) {
+                $item['uploaded_file'] = $formatUpload($uploadedByCode->get($item['id']));
+
+                return $item;
+            }, $this->defaultChecklistBagianA);
+        }
+
+        return $configs->map(function (MasterDokumenBundel $cfg) use ($uploadedByCode, $formatUpload) {
+            return [
+                'id' => $cfg->kode_dokumen,
+                'name' => $cfg->nama_dokumen,
+                'required' => (bool) $cfg->is_required,
+                'checked' => true,
+                'uploaded_file' => $formatUpload($uploadedByCode->get($cfg->kode_dokumen)),
+            ];
+        })->values()->all();
     }
 
     /**
