@@ -111,7 +111,7 @@ function handlePrint() {
                         Jalan Simpang No. 1, Tarogong Kidul, Kabupaten Garut, Jawa Barat 44151
                     </p>
                     <p class="text-xs text-ink-muted font-mono mt-0.5">
-                        E - Verifikatur Kecamatan Tarogong Kidul
+                        FORDIGIS Kecamatan Tarogong Kidul
                     </p>
                 </div>
 
@@ -226,7 +226,7 @@ function handlePrint() {
                     <div class="flex items-center gap-2">
                         <span class="w-3 h-3 rounded-md bg-semantic-success [print-color-adjust:exact]"></span>
                         <h4 class="text-xs font-bold text-ink print:text-black">
-                            Kesimpulan Verifikasi Pre-Audit E - Verifikatur:
+                            Kesimpulan Verifikasi Pre-Audit FORDIGIS:
                         </h4>
                     </div>
                     <p class="text-xs font-bold text-emerald-800 print:text-black">

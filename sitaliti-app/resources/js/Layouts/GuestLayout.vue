@@ -23,7 +23,7 @@ import { Link } from '@inertiajs/vue3';
             <div class="max-w-md space-y-6">
                 <div class="space-y-3">
                     <h1 class="text-3xl font-semibold tracking-tight text-white">
-                        E - Verifikatur
+                        FORDIGIS
                     </h1>
                     <div class="w-12 h-1 rounded-full bg-[#F97316]"></div>
                     <p class="text-sm text-white/85 leading-relaxed">
@@ -64,7 +64,7 @@ import { Link } from '@inertiajs/vue3';
                     />
                     <div class="space-y-0.5">
                         <h1 class="text-lg font-semibold tracking-tight text-ink">
-                            E - Verifikatur
+                            FORDIGIS
                         </h1>
                         <p class="text-xs text-ink-muted">
                             Kecamatan Tarogong Kidul · Pre-Audit Gateway SPJ

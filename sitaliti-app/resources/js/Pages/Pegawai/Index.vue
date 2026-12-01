@@ -205,7 +205,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Head title="Master Pegawai | E-Verifikatur" />
+  <Head title="Master Pegawai | FORDIGIS" />
 
   <GovAppLayout title="Master Pegawai">
     <template #header>

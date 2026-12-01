@@ -387,7 +387,7 @@
     </table>
 
     <div class="footer-note">
-        Dokumen Lembar Kendali ini diterbitkan secara elektronik oleh E - Verifikatur Kecamatan Tarogong Kidul.<br>
+        Dokumen Lembar Kendali ini diterbitkan secara elektronik oleh FORDIGIS Kecamatan Tarogong Kidul.<br>
         Keabsahan fisik dokumen dapat diuji melalui pemindaian QR Code di atas menggunakan aplikasi resmi Pemkab Garut tanpa memerlukan stempel basah.
     </div>
 

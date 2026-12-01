@@ -21,7 +21,7 @@ import {
 defineProps({
     title: {
         type: String,
-        default: 'E - Verifikatur Kecamatan Tarogong Kidul',
+        default: 'FORDIGIS Kecamatan Tarogong Kidul',
     },
 });
 
@@ -205,7 +205,7 @@ function isNavActive(item) {
                                 />
                             </div>
                             <div class="leading-tight min-w-0">
-                                <span class="font-semibold tracking-tight text-white text-base block truncate">E - Verifikatur</span>
+                                <span class="font-semibold tracking-tight text-white text-base block truncate">FORDIGIS</span>
                                 <p class="text-xs text-white/75 font-normal truncate">
                                     {{ user.is_kelurahan_scoped && user.unit_kerja ? `${user.unit_kerja.nama_unit} • Kec. Tarogong Kidul` : 'Kecamatan Tarogong Kidul • Kab. Garut' }}
                                 </p>

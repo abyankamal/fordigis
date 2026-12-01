@@ -31,7 +31,7 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Masuk ke E - Verifikatur Kecamatan Tarogong Kidul" />
+        <Head title="Masuk ke FORDIGIS Kecamatan Tarogong Kidul" />
 
         <div class="mb-6">
             <h2 class="text-lg font-semibold tracking-tight text-ink">

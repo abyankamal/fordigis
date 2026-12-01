@@ -18,7 +18,7 @@ const props = defineProps({
 </script>
 
 <template>
-    <Head title="Verifikasi Keabsahan Dokumen SPJ - E - Verifikatur Kecamatan Tarogong Kidul" />
+    <Head title="Verifikasi Keabsahan Dokumen SPJ - FORDIGIS Kecamatan Tarogong Kidul" />
 
     <div class="min-h-screen bg-canvas flex flex-col justify-between font-sans text-ink">
         <!-- Header Resmi Pemerintah -->
@@ -36,7 +36,7 @@ const props = defineProps({
                     </div>
                 </div>
                 <span class="text-xs bg-raised text-ink-secondary px-2.5 py-1 rounded-md font-mono border border-hairline">
-                    E - Verifikatur
+                    FORDIGIS
                 </span>
             </div>
         </header>
@@ -148,7 +148,7 @@ const props = defineProps({
                 </div>
                 <h2 class="text-lg font-bold text-ink mb-2">QR Code Tidak Valid</h2>
                 <p class="text-xs text-ink-secondary max-w-sm mx-auto mb-4 leading-relaxed">
-                    {{ error || 'Dokumen Lembar Kendali tidak ditemukan dalam database resmi E - Verifikatur Kecamatan Tarogong Kidul. Mohon pastikan dokumen fisik asli dan diterbitkan secara resmi.' }}
+                    {{ error || 'Dokumen Lembar Kendali tidak ditemukan dalam database resmi FORDIGIS Kecamatan Tarogong Kidul. Mohon pastikan dokumen fisik asli dan diterbitkan secara resmi.' }}
                 </p>
                 <p class="text-xs text-ink-muted max-w-sm mx-auto">
                     Silakan periksa kembali kode QR pada Lembar Kendali fisik atau hubungi Subbagian Keuangan Kecamatan Tarogong Kidul.
@@ -158,7 +158,7 @@ const props = defineProps({
 
         <!-- Footer -->
         <footer class="py-4 text-center text-xs text-ink-muted">
-            E - Verifikatur Kecamatan Tarogong Kidul<br/>
+            FORDIGIS Kecamatan Tarogong Kidul<br/>
             Kecamatan Tarogong Kidul &amp; 5 Kelurahan · Kabupaten Garut © 2026
         </footer>
     </div>

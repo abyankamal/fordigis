@@ -150,7 +150,7 @@
 
     <div class="doc-title">
         <h3>Rekapitulasi Data Kuitansi &amp; Perpajakan</h3>
-        <p>E - Verifikatur Kecamatan Tarogong Kidul</p>
+        <p>FORDIGIS Kecamatan Tarogong Kidul</p>
     </div>
 
     <div class="filter-box">
@@ -235,7 +235,7 @@
     </table>
 
     <div class="footer-note">
-        Dokumen rekapitulasi ini diterbitkan secara elektronik oleh E - Verifikatur Kecamatan Tarogong Kidul.
+        Dokumen rekapitulasi ini diterbitkan secara elektronik oleh FORDIGIS Kecamatan Tarogong Kidul.
     </div>
 </body>
 </html>

@@ -134,7 +134,7 @@
             <td class="header-title">
                 <h1>Pemerintah Kabupaten Garut</h1>
                 <h2>Kecamatan Tarogong Kidul</h2>
-                <p>E - Verifikatur Kecamatan Tarogong Kidul • Rekapitulasi Perjalanan Dinas (SPPD)</p>
+                <p>FORDIGIS Kecamatan Tarogong Kidul • Rekapitulasi Perjalanan Dinas (SPPD)</p>
             </td>
             <td style="width: 55px;"></td>
         </tr>
@@ -214,7 +214,7 @@
     </table>
 
     <div class="footer-note">
-        Dokumen rekapitulasi ini dihasilkan secara otomatis oleh sistem E - Verifikatur Kecamatan Tarogong Kidul.
+        Dokumen rekapitulasi ini dihasilkan secara otomatis oleh sistem FORDIGIS Kecamatan Tarogong Kidul.
     </div>
 </body>
 </html>

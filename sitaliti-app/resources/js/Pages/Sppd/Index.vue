@@ -161,7 +161,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Head title="Laporan Rekap SPPD | E-Verifikatur" />
+  <Head title="Laporan Rekap SPPD | FORDIGIS" />
 
   <GovAppLayout title="Laporan Rekap SPPD">
     <template #header>
