@@ -17,7 +17,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->trustProxies(at: '*');
+        $proxies = array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1,REMOTE_ADDR'))
+        )));
+        $middleware->trustProxies(at: $proxies ?: ['127.0.0.1', 'REMOTE_ADDR']);
 
         $middleware->web(append: [
             HandleInertiaRequests::class,
