@@ -307,6 +307,40 @@ const BUNDLE_STATUS_LABELS = {
     'DISETUJUI_PPK': 'Disetujui PPK',
     'SYNCED_SIPD': 'Terverifikasi SIPD-RI',
 };
+
+const uploadingDocKey = ref(null);
+
+async function handleUploadBundleDoc(bundle, doc, event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const key = `${bundle.id}:${doc.id}`;
+    uploadingDocKey.value = key;
+    try {
+        await settlementService.uploadDocument(bundle.id, doc.id, file);
+        toast.success('Berkas Diunggah', `${doc.name} berhasil diunggah.`);
+        await loadBundles();
+    } catch (err) {
+        toast.error('Gagal Unggah', formatApiError(err, 'Gagal mengunggah dokumen bundel.'));
+    } finally {
+        uploadingDocKey.value = null;
+    }
+}
+
+async function handleDeleteBundleDoc(bundle, doc) {
+    await confirm({
+        title: 'Hapus Berkas Dokumen',
+        message: `Hapus berkas "${doc.uploaded_file?.file_name || doc.name}" dari bundel ini?`,
+        variant: 'danger',
+        confirmText: 'Ya, Hapus',
+        onConfirm: async () => {
+            await settlementService.deleteDocument(bundle.id, doc.id);
+            toast.success('Berkas Dihapus', 'Berkas dokumen berhasil dihapus.');
+            await loadBundles();
+        },
+    });
+}
 </script>
 
 <template>
@@ -401,24 +435,64 @@ const BUNDLE_STATUS_LABELS = {
                 </div>
 
                 <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Sisi Kiri: 9 Dokumen Bagian A -->
+                    <!-- Sisi Kiri: Daftar Dokumen Kelengkapan Bundel (Bagian A) -->
                     <div>
-                        <h4 class="text-xs font-bold text-ink  mb-2.5">
-                            Status 9 Dokumen Wajib Pengesahan SPJ (Bagian A)
+                        <h4 class="text-xs font-bold text-ink mb-2.5">
+                            Kelengkapan Dokumen Bundel SPJ (Bagian A)
                         </h4>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                             <div
                                 v-for="(doc, idx) in (bundle.checklist_bagian_a || [])"
                                 :key="doc.id || doc.name || idx"
-                                class="p-2 rounded border border-hairline bg-raised flex items-center justify-between"
+                                class="p-2.5 rounded-lg border border-hairline bg-raised space-y-1.5"
                             >
-                                <span class="truncate pr-2 text-ink-secondary text-xs">{{ doc.name }}</span>
-                                <span
-                                    class="px-1.5 py-0.5 rounded text-xs font-bold font-mono"
-                                    :class="doc.checked ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
-                                >
-                                    {{ doc.checked ? 'LENGKAP' : 'BELUM' }}
-                                </span>
+                                <div class="flex items-start justify-between gap-2">
+                                    <span class="text-ink font-medium leading-snug">{{ doc.name }}</span>
+                                    <span
+                                        class="px-1.5 py-0.5 rounded text-[11px] font-semibold shrink-0"
+                                        :class="doc.required ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'"
+                                    >
+                                        {{ doc.required ? 'Wajib' : 'Opsional' }}
+                                    </span>
+                                </div>
+
+                                <div class="flex items-center justify-between gap-2 pt-0.5">
+                                    <template v-if="doc.uploaded_file">
+                                        <a
+                                            :href="doc.uploaded_file.preview_url"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="text-[11px] font-semibold text-accent hover:underline truncate max-w-[160px]"
+                                            :title="doc.uploaded_file.file_name"
+                                        >
+                                            Lihat Berkas ({{ doc.uploaded_file.file_name }})
+                                        </a>
+                                        <button
+                                            v-if="canCreateBundle && (bundle.status || bundle.status_bundel) === 'DRAFT'"
+                                            type="button"
+                                            @click="handleDeleteBundleDoc(bundle, doc)"
+                                            class="text-[11px] font-semibold text-rose-600 hover:underline shrink-0"
+                                        >
+                                            Hapus
+                                        </button>
+                                    </template>
+                                    <template v-else>
+                                        <span class="text-[11px] text-ink-muted italic">Belum diunggah</span>
+                                        <label
+                                            v-if="canCreateBundle && (bundle.status || bundle.status_bundel) === 'DRAFT'"
+                                            class="text-[11px] font-semibold text-accent hover:underline cursor-pointer shrink-0"
+                                        >
+                                            <span>{{ uploadingDocKey === `${bundle.id}:${doc.id}` ? 'Mengunggah...' : 'Unggah' }}</span>
+                                            <input
+                                                type="file"
+                                                accept=".pdf,.jpg,.jpeg,.png"
+                                                class="sr-only"
+                                                :disabled="uploadingDocKey === `${bundle.id}:${doc.id}`"
+                                                @change="(e) => handleUploadBundleDoc(bundle, doc, e)"
+                                            />
+                                        </label>
+                                    </template>
+                                </div>
                             </div>
                         </div>
                     </div>

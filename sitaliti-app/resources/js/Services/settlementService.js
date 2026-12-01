@@ -59,4 +59,25 @@ export const settlementService = {
         const response = await axios.post(`${API_BASE}/${bundleId}/sp2d`, sp2dPayload);
         return response.data;
     },
+
+    /**
+     * Unggah berkas dokumen kelengkapan bundel (status DRAFT)
+     */
+    async uploadDocument(bundleId, kodeDokumen, file) {
+        const formData = new FormData();
+        formData.append('kode_dokumen', kodeDokumen);
+        formData.append('file', file);
+        const response = await axios.post(`${API_BASE}/${bundleId}/documents`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        return response.data;
+    },
+
+    /**
+     * Hapus berkas dokumen kelengkapan bundel (status DRAFT)
+     */
+    async deleteDocument(bundleId, kodeDokumen) {
+        const response = await axios.delete(`${API_BASE}/${bundleId}/documents/${kodeDokumen}`);
+        return response.data;
+    },
 };
