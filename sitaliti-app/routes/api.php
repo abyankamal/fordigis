@@ -108,6 +108,12 @@ Route::prefix('v1')->group(function () {
                 ->middleware('permission:verification.process_action');
             Route::post('{id}/sp2d', [SettlementApiController::class, 'recordSp2d'])
                 ->middleware('permission:bundle.record_sp2d');
+            Route::post('{id}/documents', [SettlementApiController::class, 'uploadDocument'])
+                ->middleware('permission:bundle.create');
+            Route::delete('{id}/documents/{kodeDokumen}', [SettlementApiController::class, 'deleteDocument'])
+                ->middleware('permission:bundle.create');
+            Route::get('{id}/documents/{kodeDokumen}/preview', [SettlementApiController::class, 'previewDocument'])
+                ->middleware('permission:bundle.view');
         });
 
         // Control Sheet Endpoints

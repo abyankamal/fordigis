@@ -8,7 +8,9 @@ use App\Http\Resources\ApiResponseTrait;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class SettlementApiController extends Controller
@@ -203,5 +205,95 @@ class SettlementApiController extends Controller
         } catch (Throwable $e) {
             return $this->serverErrorResponse('RECORD_SP2D_ERROR', $e);
         }
+    }
+
+    /**
+     * Mengunggah berkas dokumen kelengkapan bundel (POST /api/v1/bundles/{id}/documents).
+     */
+    public function uploadDocument(Request $request, int|string $id): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user || $user->isReadOnlyRole()) {
+            return $this->errorResponse('FORBIDDEN', 'Peran monitoring read-only tidak berwenang mengunggah dokumen bundel.', null, 403);
+        }
+
+        $validated = $request->validate([
+            'kode_dokumen' => ['required', 'string', 'max:40', 'regex:/^[A-Z0-9_-]+$/'],
+            'file' => ['required', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png'],
+        ]);
+
+        try {
+            $uploaded = $this->settlementService->uploadBundleDocument(
+                $id,
+                $validated['kode_dokumen'],
+                $request->file('file'),
+                $user
+            );
+
+            return $this->successResponse($uploaded, 'Dokumen bundel berhasil diunggah.');
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('BUNDLE_NOT_FOUND', 'Bundel SPJ tidak ditemukan.', null, 404);
+        } catch (InvalidArgumentException $e) {
+            $statusCode = str_contains($e->getMessage(), 'tidak berwenang') ? 403 : 422;
+
+            return $this->errorResponse('UPLOAD_BUNDLE_DOC_FAILED', $e->getMessage(), null, $statusCode);
+        } catch (Throwable $e) {
+            return $this->serverErrorResponse('UPLOAD_BUNDLE_DOC_ERROR', $e);
+        }
+    }
+
+    /**
+     * Menghapus berkas dokumen kelengkapan bundel (DELETE /api/v1/bundles/{id}/documents/{kodeDokumen}).
+     */
+    public function deleteDocument(Request $request, int|string $id, string $kodeDokumen): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user || $user->isReadOnlyRole()) {
+            return $this->errorResponse('FORBIDDEN', 'Peran monitoring read-only tidak berwenang menghapus dokumen bundel.', null, 403);
+        }
+
+        try {
+            $this->settlementService->deleteBundleDocument($id, $kodeDokumen, $user);
+
+            return $this->successResponse(null, 'Dokumen bundel berhasil dihapus.');
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('DOCUMENT_NOT_FOUND', 'Bundel atau dokumen tidak ditemukan.', null, 404);
+        } catch (InvalidArgumentException $e) {
+            $statusCode = str_contains($e->getMessage(), 'tidak berwenang') ? 403 : 422;
+
+            return $this->errorResponse('DELETE_BUNDLE_DOC_FAILED', $e->getMessage(), null, $statusCode);
+        } catch (Throwable $e) {
+            return $this->serverErrorResponse('DELETE_BUNDLE_DOC_ERROR', $e);
+        }
+    }
+
+    /**
+     * Mengalirkan file dokumen bundel secara aman dari private storage (GET /api/v1/bundles/{id}/documents/{kodeDokumen}/preview).
+     */
+    public function previewDocument(Request $request, int|string $id, string $kodeDokumen): StreamedResponse
+    {
+        $user = $request->user();
+        if (! $user) {
+            abort(401);
+        }
+
+        try {
+            $doc = $this->settlementService->getBundleDocumentForPreview($id, $kodeDokumen, $user);
+        } catch (InvalidArgumentException $e) {
+            abort(403, $e->getMessage());
+        } catch (ModelNotFoundException) {
+            abort(404, 'Dokumen bundel tidak ditemukan.');
+        }
+
+        if (! Storage::disk('local')->exists($doc->file_path)) {
+            abort(404, 'File dokumen tidak ditemukan pada storage.');
+        }
+
+        $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($doc->file_name)) ?: 'document';
+
+        return Storage::disk('local')->response($doc->file_path, $safeName, [
+            'Content-Disposition' => 'inline; filename="'.$safeName.'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }
