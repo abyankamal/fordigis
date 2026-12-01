@@ -45,7 +45,7 @@ class SppdReportExportService
      */
     private const NUMERIC_COLUMN_INDICES = [0, 3];
 
-    private const PDF_MAX_ROWS = 1000;
+    private const PDF_MAX_ROWS = 250;
 
     public function __construct(
         protected SppdReportService $reportService
@@ -363,6 +363,39 @@ class SppdReportExportService
         }
 
         $bytes = $disk->get($photoPath);
+        if ($bytes === null || $bytes === '') {
+            return $cache[$photoPath] = null;
+        }
+
+        if (function_exists('imagecreatefromstring')) {
+            $img = @imagecreatefromstring($bytes);
+            if ($img === false) {
+                return $cache[$photoPath] = null;
+            }
+
+            $width = imagesx($img);
+            $resized = $width > 320 ? imagescale($img, 320) : $img;
+            if ($resized === false) {
+                imagedestroy($img);
+
+                return $cache[$photoPath] = null;
+            }
+
+            ob_start();
+            imagejpeg($resized, null, 70);
+            $jpegBytes = ob_get_clean();
+
+            if ($resized !== $img) {
+                imagedestroy($resized);
+            }
+            imagedestroy($img);
+
+            if (! is_string($jpegBytes) || $jpegBytes === '') {
+                return $cache[$photoPath] = null;
+            }
+
+            return $cache[$photoPath] = 'data:image/jpeg;base64,'.base64_encode($jpegBytes);
+        }
 
         return $cache[$photoPath] = 'data:'.$mime.';base64,'.base64_encode($bytes);
     }
