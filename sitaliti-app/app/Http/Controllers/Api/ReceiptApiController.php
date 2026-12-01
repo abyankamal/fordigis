@@ -112,7 +112,7 @@ class ReceiptApiController extends Controller
     public function validateDraft(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'anggaran_rekening_id' => ['required'],
+            'anggaran_rekening_id' => ['required', 'integer', 'exists:anggaran_rekening,id'],
             'bulan_anggaran' => ['nullable', 'integer', 'between:1,12'],
             'tahun_anggaran' => ['nullable', 'integer', 'between:2020,2100'],
             'tanggal_transaksi' => ['nullable', 'date'],
@@ -134,9 +134,13 @@ class ReceiptApiController extends Controller
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memeriksa kuota RAK atau simulasi draft untuk rekening unit kerja lain.', null, 403);
         }
 
-        $result = $this->receiptService->validateDraft($validated);
+        try {
+            $result = $this->receiptService->validateDraft($validated);
 
-        return $this->successResponse($result, 'Simulasi validasi draft kuitansi berhasil');
+            return $this->successResponse($result, 'Simulasi validasi draft kuitansi berhasil');
+        } catch (PaguOverlimitException $e) {
+            return $this->errorResponse('PAGU_OVERLIMIT', $e->getMessage(), null, 422);
+        }
     }
 
     /**

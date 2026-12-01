@@ -48,7 +48,8 @@ class ReceiptService
     {
         $rekeningId = (string) ($data['anggaran_rekening_id'] ?? '');
         $bulan = (int) ($data['bulan_anggaran'] ?? (int) date('n'));
-        $kategori = (string) ($data['kategori_belanja'] ?? 'B1_ATK');
+        $rekening = AnggaranRekening::find($rekeningId);
+        $kategori = $rekening?->kategori_belanja ?? (string) ($data['kategori_belanja'] ?? 'B1_ATK');
         $hasNpwp = (bool) ($data['has_npwp'] ?? ! empty($data['npwp_penerima']));
         $golonganAsn = $data['golongan_asn'] ?? null;
 
@@ -60,6 +61,7 @@ class ReceiptService
             $harga = (float) ($item['harga_satuan'] ?? 0);
             $totalBruto += round($volume * $harga, 2);
         }
+        $totalBruto = round($totalBruto, 2);
 
         $tahunAnggaran = $this->resolveTahunAnggaran($data);
 
@@ -122,6 +124,7 @@ class ReceiptService
         $maxAttempts = $isAutoNumber ? 3 : 1;
 
         for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $newlyStoredPaths = [];
             try {
                 return DB::transaction(function () use (
                     $prefix,
@@ -139,7 +142,8 @@ class ReceiptService
                     $itemsToSave,
                     $taxCalc,
                     $processedAttachments,
-                    $isAutoNumber
+                    $isAutoNumber,
+                    &$newlyStoredPaths
                 ) {
                     $nomorKuitansi = $isAutoNumber ? $this->generateNextNomorKuitansi($prefix) : (string) $data['nomor_kuitansi'];
 
@@ -165,7 +169,7 @@ class ReceiptService
                     ]);
 
                     $this->syncReceiptItemsAndTaxes($kuitansi, $itemsToSave, $taxCalc);
-                    $this->storeAttachments($kuitansi, $rekening->id, $processedAttachments, $tahun, $bulanStr);
+                    $this->storeAttachments($kuitansi, $rekening->id, $processedAttachments, $tahun, $bulanStr, $newlyStoredPaths);
 
                     if ($this->sppdService->isSppdRekening($rekening) && $this->hasSppdPayload($data)) {
                         $this->sppdService->syncParticipantsAndPhotos(
@@ -194,9 +198,20 @@ class ReceiptService
                     return $kuitansi->load(['items', 'pajak', 'lampiran', 'rekening', 'unitKerja', 'sppdPeserta.pegawai']);
                 });
             } catch (QueryException $e) {
+                $this->cleanupStoredFiles($newlyStoredPaths);
+
+                if ($this->isAutoNumberUniqueViolation($e, 'uq_rekening_file_hash')) {
+                    throw ValidationException::withMessages([
+                        'attachments' => 'Berkas lampiran duplikat terdeteksi pada rekening anggaran ini.',
+                    ]);
+                }
+
                 if (! $isAutoNumber || $attempt >= $maxAttempts || ! $this->isAutoNumberUniqueViolation($e, 'nomor_kuitansi')) {
                     throw $e;
                 }
+            } catch (\Throwable $e) {
+                $this->cleanupStoredFiles($newlyStoredPaths);
+                throw $e;
             }
         }
 
@@ -300,19 +315,35 @@ class ReceiptService
 
             $tahun = date('Y');
             $bulanStr = str_pad((string) $targetBulan, 2, '0', STR_PAD_LEFT);
-            $this->storeAttachments($kuitansi, $rekening->id, $processedAttachments, $tahun, $bulanStr);
+            $newlyStoredPaths = [];
+            try {
+                $this->storeAttachments($kuitansi, $rekening->id, $processedAttachments, $tahun, $bulanStr, $newlyStoredPaths);
 
-            if ($this->sppdService->isSppdRekening($rekening)) {
-                if ($this->hasSppdPayload($data)) {
-                    $this->sppdService->syncParticipantsAndPhotos(
-                        $kuitansi,
-                        is_array($data['sppd_peserta'] ?? null) ? $data['sppd_peserta'] : [],
-                        ($data['sppd_foto'] ?? null) instanceof UploadedFile ? $data['sppd_foto'] : null,
-                        filter_var($data['sppd_foto_remove'] ?? false, FILTER_VALIDATE_BOOLEAN)
-                    );
+                if ($this->sppdService->isSppdRekening($rekening)) {
+                    if ($this->hasSppdPayload($data)) {
+                        $this->sppdService->syncParticipantsAndPhotos(
+                            $kuitansi,
+                            is_array($data['sppd_peserta'] ?? null) ? $data['sppd_peserta'] : [],
+                            ($data['sppd_foto'] ?? null) instanceof UploadedFile ? $data['sppd_foto'] : null,
+                            filter_var($data['sppd_foto_remove'] ?? false, FILTER_VALIDATE_BOOLEAN)
+                        );
+                    }
+                } else {
+                    $this->clearSppdDataWhenNonSppd($kuitansi);
                 }
-            } else {
-                $this->clearSppdDataWhenNonSppd($kuitansi);
+            } catch (QueryException $e) {
+                $this->cleanupStoredFiles($newlyStoredPaths);
+
+                if ($this->isAutoNumberUniqueViolation($e, 'uq_rekening_file_hash')) {
+                    throw ValidationException::withMessages([
+                        'attachments' => 'Berkas lampiran duplikat terdeteksi pada rekening anggaran ini.',
+                    ]);
+                }
+
+                throw $e;
+            } catch (\Throwable $e) {
+                $this->cleanupStoredFiles($newlyStoredPaths);
+                throw $e;
             }
 
             $this->auditTrailService->log(
@@ -726,12 +757,13 @@ class ReceiptService
      *
      * @param  array<int, array{file: UploadedFile, hash: string, checklist_code: string, nama_dokumen: string}>  $processedAttachments
      */
-    private function storeAttachments(Kuitansi $kuitansi, int $rekeningId, array $processedAttachments, string $tahun, string $bulanStr): void
+    private function storeAttachments(Kuitansi $kuitansi, int $rekeningId, array $processedAttachments, string $tahun, string $bulanStr, array &$newlyStoredPaths = []): void
     {
         foreach ($processedAttachments as $att) {
             /** @var UploadedFile $uploadedFile */
             $uploadedFile = $att['file'];
             $path = $uploadedFile->store("receipts/{$tahun}/{$bulanStr}", 'local');
+            $newlyStoredPaths[] = $path;
 
             KuitansiLampiran::create([
                 'kuitansi_id' => $kuitansi->id,
@@ -744,6 +776,16 @@ class ReceiptService
                 'mime_type' => $uploadedFile->getMimeType() ?? 'application/octet-stream',
                 'file_hash' => $att['hash'],
             ]);
+        }
+    }
+
+    /**
+     * @param  list<string>  $paths
+     */
+    private function cleanupStoredFiles(array $paths): void
+    {
+        foreach ($paths as $path) {
+            Storage::disk('local')->delete($path);
         }
     }
 }
