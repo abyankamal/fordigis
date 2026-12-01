@@ -126,13 +126,15 @@ class ControlSheetGeneratorService implements ControlSheetGeneratorServiceInterf
             throw new ModelNotFoundException('Dokumen Lembar Kendali tidak ditemukan atau token QR tidak valid.');
         }
 
-        $validStatuses = ['LOLOS_VERIFIKASI', 'DIBUNDEL', 'SELESAI_SP2D'];
+        $validStatuses = ['LOLOS_VERIFIKASI', 'TERVERIFIKASI', 'DIBUNDEL', 'SELESAI_SP2D', 'SYNCED_SIPD'];
         $isValid = in_array($kuitansi->status, $validStatuses, true);
 
         $statusLabels = [
             'LOLOS_VERIFIKASI' => 'Lolos Verifikasi Akuntabel',
+            'TERVERIFIKASI' => 'Terverifikasi Akuntabel',
             'DIBUNDEL' => 'Tergabung dalam Pengajuan SPP/LPJ',
             'SELESAI_SP2D' => 'Sah dan Telah Terbit SP2D SIPD-RI',
+            'SYNCED_SIPD' => 'Tersinkronisasi SIPD-RI',
             'REVISI_MINOR' => 'Perlu Revisi Minor',
             'REVISI_MAYOR' => 'Dikembalikan / Revisi Mayor',
             'DRAFT' => 'Belum Diverifikasi',
@@ -149,25 +151,24 @@ class ControlSheetGeneratorService implements ControlSheetGeneratorServiceInterf
             'status_label' => $statusLabels[$kuitansi->status] ?? $kuitansi->status,
             'unit_kerja' => $kuitansi->unitKerja?->nama_unit ?? 'Pemerintah Kabupaten Garut',
             'tipe_unit' => $kuitansi->unitKerja?->tipe ?? 'KECAMATAN',
-            'sub_kegiatan' => $kuitansi->rekening?->nama_sub_kegiatan ?? '-',
-            'kode_rekening' => $kuitansi->rekening?->kode_rekening ?? '-',
-            'nama_rekening' => $kuitansi->rekening?->nama_rekening ?? '-',
-            'kategori_belanja' => $kuitansi->rekening?->kategori_belanja ?? 'B.1',
-            'uraian' => $kuitansi->uraian,
-            'tanggal_transaksi' => $kuitansi->tanggal_transaksi?->format('Y-m-d'),
-            'tanggal_verifikasi' => $kuitansi->tanggal_verifikasi?->format('Y-m-d H:i:s'),
-            'verifikator' => [
+            'sub_kegiatan' => $isValid ? ($kuitansi->rekening?->nama_sub_kegiatan ?? '-') : null,
+            'kode_rekening' => $isValid ? ($kuitansi->rekening?->kode_rekening ?? '-') : null,
+            'nama_rekening' => $isValid ? ($kuitansi->rekening?->nama_rekening ?? '-') : null,
+            'kategori_belanja' => $isValid ? ($kuitansi->rekening?->kategori_belanja ?? 'B.1') : null,
+            'uraian' => $isValid ? $kuitansi->uraian : null,
+            'tanggal_transaksi' => $isValid ? $kuitansi->tanggal_transaksi?->format('Y-m-d') : null,
+            'tanggal_verifikasi' => $isValid ? $kuitansi->tanggal_verifikasi?->format('Y-m-d H:i:s') : null,
+            'verifikator' => $isValid ? [
                 'nama' => $kuitansi->verifikator?->name ?? 'Tim Verifikasi Kecamatan Tarogong Kidul',
                 'nip' => $kuitansi->verifikator?->nip ? $this->redactSensitiveData($kuitansi->verifikator->nip, 'NIP') : '-',
                 'jabatan' => $kuitansi->verifikator?->jabatan ?? 'Verifikator SPJ',
-            ],
-            'nominal_bruto' => (float) $kuitansi->nominal_bruto,
-            'total_pajak' => (float) $kuitansi->total_pajak,
-            'nominal_neto' => (float) $kuitansi->nominal_neto,
-            'nama_penerima_redacted' => $this->redactSensitiveData($kuitansi->nama_penerima, 'NAMA'),
-            'npwp_penerima_redacted' => $this->redactSensitiveData($kuitansi->npwp_penerima, 'NPWP'),
+            ] : null,
+            'nominal_bruto' => $isValid ? (float) $kuitansi->nominal_bruto : null,
+            'total_pajak' => $isValid ? (float) $kuitansi->total_pajak : null,
+            'nominal_neto' => $isValid ? (float) $kuitansi->nominal_neto : null,
+            'nama_penerima_redacted' => $isValid ? $this->redactSensitiveData($kuitansi->nama_penerima, 'NAMA') : null,
+            'npwp_penerima_redacted' => $isValid ? $this->redactSensitiveData($kuitansi->npwp_penerima, 'NPWP') : null,
             'is_sensored' => true,
-            'catatan_verifikasi' => $kuitansi->catatan_verifikasi,
         ];
     }
 

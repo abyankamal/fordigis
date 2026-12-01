@@ -21,7 +21,7 @@ class QrVerificationPublicController extends Controller
      * Bebas login, namun data sensitif vendor (PII) diredaksi untuk privasi.
      * Mendukung format HTML (Inertia) dan JSON API.
      */
-    public function show(Request $request, string $qrToken): Response|JsonResponse
+    public function show(Request $request, string $qrToken): Response|JsonResponse|\Symfony\Component\HttpFoundation\Response
     {
         try {
             $verification = $this->controlSheetService->getPublicVerificationData($qrToken);
@@ -50,7 +50,7 @@ class QrVerificationPublicController extends Controller
             return Inertia::render('Public/VerifyReceipt', [
                 'verification' => null,
                 'error' => 'Dokumen Lembar Kendali tidak ditemukan atau token QR tidak valid.',
-            ]);
+            ])->toResponse($request)->setStatusCode(404);
         }
     }
 }
