@@ -18,7 +18,7 @@ class SppdPhotoController extends Controller
         $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($kuitansiId);
 
         $user = $request->user();
-        if ($user && ! $user->canAccessReceipt($kuitansi)) {
+        if (! $user || ! $user->canAccessReceipt($kuitansi)) {
             abort(403, 'Anda tidak memiliki hak akses untuk foto keberangkatan kuitansi ini.');
         }
 
@@ -40,10 +40,12 @@ class SppdPhotoController extends Controller
             abort(404, 'Foto keberangkatan tidak ditemukan pada storage.');
         }
 
+        $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($fileName)) ?: 'foto-keberangkatan.jpg';
         $headers = [
-            'Content-Disposition' => 'inline; filename="'.basename($fileName).'"',
+            'Content-Disposition' => 'inline; filename="'.$safeName.'"',
+            'X-Content-Type-Options' => 'nosniff',
         ];
 
-        return Storage::disk('local')->response($filePath, $fileName, $headers);
+        return Storage::disk('local')->response($filePath, $safeName, $headers);
     }
 }

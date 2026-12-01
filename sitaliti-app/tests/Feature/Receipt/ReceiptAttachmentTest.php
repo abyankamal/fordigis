@@ -300,4 +300,50 @@ class ReceiptAttachmentTest extends TestCase
         Storage::disk('local')->assertExists($path);
         $this->assertDatabaseHas('kuitansi_lampiran', ['id' => $att->id]);
     }
+
+    public function test_preview_sanitizes_content_disposition_and_sets_nosniff_header(): void
+    {
+        Storage::fake('local');
+        $rekening = AnggaranRekening::firstOrFail();
+        $operator = User::factory()->create([
+            'role' => 'BPP',
+            'unit_kerja_id' => $rekening->unit_kerja_id,
+        ]);
+
+        $draft = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-HDR-001',
+            'unit_kerja_id' => $operator->unit_kerja_id,
+            'anggaran_rekening_id' => $rekening->id,
+            'user_id' => $operator->id,
+            'bulan_anggaran' => 5,
+            'tanggal_transaksi' => '2026-05-10',
+            'uraian' => 'Uji Header Preview',
+            'nama_penerima' => 'Toko Uji',
+            'nominal_bruto' => 100000,
+            'total_pajak' => 0,
+            'nominal_neto' => 100000,
+            'status' => 'DRAFT',
+        ]);
+
+        $path = 'receipts/test-hdr.pdf';
+        Storage::disk('local')->put($path, '%PDF-1.4 test');
+
+        $att = KuitansiLampiran::create([
+            'kuitansi_id' => $draft->id,
+            'anggaran_rekening_id' => $rekening->id,
+            'nama_dokumen' => 'Nota Uji',
+            'file_name' => 'nota";evil=1.pdf',
+            'file_path' => $path,
+            'file_hash' => hash('sha256', '%PDF-1.4 test'),
+            'mime_type' => 'application/pdf',
+            'file_size' => 13,
+        ]);
+
+        $response = $this->actingAs($operator)
+            ->get("/receipts/{$draft->id}/attachments/{$att->id}/preview")
+            ->assertOk();
+
+        $response->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertStringContainsString('nota__evil_1.pdf', (string) $response->headers->get('Content-Disposition'));
+    }
 }

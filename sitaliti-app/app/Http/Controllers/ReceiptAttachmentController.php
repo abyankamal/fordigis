@@ -19,7 +19,7 @@ class ReceiptAttachmentController extends Controller
         $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($kuitansiId);
 
         $user = $request->user();
-        if ($user && ! $user->canAccessReceipt($kuitansi)) {
+        if (! $user || ! $user->canAccessReceipt($kuitansi)) {
             abort(403, 'Anda tidak memiliki hak akses untuk lampiran kuitansi ini.');
         }
 
@@ -31,11 +31,13 @@ class ReceiptAttachmentController extends Controller
             abort(404, 'File lampiran tidak ditemukan pada storage.');
         }
 
+        $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($lampiran->file_name)) ?: 'document';
         $headers = [
-            'Content-Disposition' => 'inline; filename="'.basename($lampiran->file_name).'"',
+            'Content-Disposition' => 'inline; filename="'.$safeName.'"',
+            'X-Content-Type-Options' => 'nosniff',
         ];
 
-        return Storage::disk('local')->response($lampiran->file_path, $lampiran->file_name, $headers);
+        return Storage::disk('local')->response($lampiran->file_path, $safeName, $headers);
     }
 
     /**
@@ -46,7 +48,7 @@ class ReceiptAttachmentController extends Controller
         $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($kuitansiId);
 
         $user = $request->user();
-        if ($user && ! $user->canAccessReceipt($kuitansi)) {
+        if (! $user || ! $user->canAccessReceipt($kuitansi)) {
             abort(403, 'Anda tidak memiliki hak akses untuk bukti setor pajak kuitansi ini.');
         }
 
@@ -58,10 +60,11 @@ class ReceiptAttachmentController extends Controller
             abort(404, 'File bukti setor pajak tidak ditemukan pada storage.');
         }
 
-        $filename = basename($pajak->bukti_setor_path);
+        $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($pajak->bukti_setor_path)) ?: 'tax-receipt';
 
-        return Storage::disk('local')->response($pajak->bukti_setor_path, $filename, [
-            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+        return Storage::disk('local')->response($pajak->bukti_setor_path, $safeName, [
+            'Content-Disposition' => 'inline; filename="'.$safeName.'"',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 }
