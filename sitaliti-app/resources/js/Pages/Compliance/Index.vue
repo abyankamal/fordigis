@@ -1,6 +1,6 @@
 <script setup>
-import { ref, onMounted } from 'vue';
-import { Head } from '@inertiajs/vue3';
+import { ref, computed, onMounted } from 'vue';
+import { Head, usePage } from '@inertiajs/vue3';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovCard from '@/Components/UI/GovCard.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
@@ -11,14 +11,37 @@ import { useConfirm } from '@/Composables/useConfirm';
 
 const toast = useToast();
 const { confirm } = useConfirm();
+const page = usePage();
+const isPpk = computed(() => page.props.auth?.user?.role === 'VERIFIKATOR');
 
-const activeTab = ref('settings'); // 'settings' | 'tax' | 'sbm'
+const activeTab = ref('settings'); // 'settings' | 'tax' | 'sbm' | 'bundle_docs'
 const tahunAnggaran = ref(new Date().getFullYear());
 const loading = ref(true);
 
 const settings = ref([]);
 const taxRates = ref([]);
 const sbmItems = ref([]);
+const bundleDocs = ref([]);
+const selectedJenisBundel = ref('SPP_GU');
+const newBundleDocForm = ref({
+    kode_dokumen: '',
+    nama_dokumen: '',
+    is_required: true,
+});
+const isSavingBundleDoc = ref(false);
+const editingDocId = ref(null);
+const editingDocName = ref('');
+
+const BUNDLE_TYPE_TABS = [
+    { id: 'SPP_GU', label: 'SPP-GU' },
+    { id: 'SPP_TU', label: 'SPP-TU' },
+    { id: 'SPP_LS', label: 'SPP-LS' },
+    { id: 'LPJ_BPP', label: 'LPJ-BPP (Kelurahan)' },
+];
+
+const filteredBundleDocs = computed(() =>
+    bundleDocs.value.filter((d) => d.jenis_bundel === selectedJenisBundel.value)
+);
 
 const taxForm = ref({
     kode_pajak: 'PPN_11',
@@ -43,10 +66,14 @@ const isSavingSbm = ref(false);
 async function loadData() {
     loading.value = true;
     try {
-        const data = await complianceService.getOverview(tahunAnggaran.value);
+        const [data, docs] = await Promise.all([
+            complianceService.getOverview(tahunAnggaran.value),
+            complianceService.getBundleDocuments(),
+        ]);
         settings.value = data.settings || [];
         taxRates.value = data.tax_rates || [];
         sbmItems.value = data.sbm_items || [];
+        bundleDocs.value = docs || [];
     } catch (err) {
         toast.error('Gagal Memuat Data', err.response?.data?.message || 'Tidak dapat memuat pengaturan kepatuhan.');
     } finally {
@@ -148,6 +175,72 @@ async function submitSbmItem() {
     }
 }
 
+async function handleCreateBundleDoc() {
+    if (!newBundleDocForm.value.nama_dokumen?.trim()) {
+        toast.error('Validasi', 'Nama dokumen wajib diisi.');
+        return;
+    }
+    isSavingBundleDoc.value = true;
+    try {
+        await complianceService.createBundleDocument({
+            jenis_bundel: selectedJenisBundel.value,
+            kode_dokumen: newBundleDocForm.value.kode_dokumen?.trim() || null,
+            nama_dokumen: newBundleDocForm.value.nama_dokumen.trim(),
+            is_required: Boolean(newBundleDocForm.value.is_required),
+        });
+        toast.success('Berhasil', 'Dokumen bundel baru ditambahkan.');
+        newBundleDocForm.value = { kode_dokumen: '', nama_dokumen: '', is_required: true };
+        bundleDocs.value = await complianceService.getBundleDocuments();
+    } catch (err) {
+        toast.error('Gagal', err?.response?.data?.message || 'Gagal menambah dokumen bundel.');
+    } finally {
+        isSavingBundleDoc.value = false;
+    }
+}
+
+async function handleToggleBundleDocField(doc, field) {
+    if (!isPpk.value) return;
+    try {
+        const res = await complianceService.updateBundleDocument(doc.id, {
+            [field]: !doc[field],
+        });
+        const updated = res?.data;
+        if (updated) {
+            const idx = bundleDocs.value.findIndex((d) => d.id === doc.id);
+            if (idx !== -1) bundleDocs.value[idx] = updated;
+        }
+        toast.success('Diperbarui', 'Aturan dokumen bundel berhasil diperbarui.');
+    } catch (err) {
+        toast.error('Gagal', err?.response?.data?.message || 'Gagal memperbarui aturan dokumen.');
+    }
+}
+
+function startEditDocName(doc) {
+    editingDocId.value = doc.id;
+    editingDocName.value = doc.nama_dokumen;
+}
+
+async function saveEditDocName(doc) {
+    if (!editingDocName.value?.trim()) {
+        toast.error('Validasi', 'Nama dokumen tidak boleh kosong.');
+        return;
+    }
+    try {
+        const res = await complianceService.updateBundleDocument(doc.id, {
+            nama_dokumen: editingDocName.value.trim(),
+        });
+        const updated = res?.data;
+        if (updated) {
+            const idx = bundleDocs.value.findIndex((d) => d.id === doc.id);
+            if (idx !== -1) bundleDocs.value[idx] = updated;
+        }
+        editingDocId.value = null;
+        toast.success('Diperbarui', 'Nama dokumen berhasil diperbarui.');
+    } catch (err) {
+        toast.error('Gagal', err?.response?.data?.message || 'Gagal memperbarui nama dokumen.');
+    }
+}
+
 onMounted(loadData);
 </script>
 
@@ -170,6 +263,7 @@ onMounted(loadData);
                             { id: 'settings', label: 'Kebijakan Gerbang' },
                             { id: 'tax', label: 'Tarif Pajak per Tahun' },
                             { id: 'sbm', label: 'Master SBM / SSH' },
+                            { id: 'bundle_docs', label: 'Dokumen Bundel SPJ' },
                         ]"
                         :key="tab.id"
                         type="button"
@@ -351,6 +445,166 @@ onMounted(loadData);
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+                </GovCard>
+            </div>
+
+            <!-- Tab 4: Dokumen Bundel SPJ -->
+            <div v-show="activeTab === 'bundle_docs'" class="space-y-4">
+                <div
+                    v-if="!isPpk"
+                    class="p-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-xs"
+                >
+                    Mode baca saja: hanya <strong>PPK Kecamatan (Verifikator)</strong> yang berwenang menambah atau mengubah aturan wajib/opsional dokumen bundel.
+                </div>
+
+                <GovCard title="Aturan Kelengkapan Dokumen Bundel per Jenis Pengajuan">
+                    <div class="space-y-4">
+                        <!-- Sub-tab Jenis Bundel -->
+                        <div class="flex flex-wrap items-center gap-2 border-b border-hairline pb-3">
+                            <button
+                                v-for="bt in BUNDLE_TYPE_TABS"
+                                :key="bt.id"
+                                type="button"
+                                @click="selectedJenisBundel = bt.id"
+                                :class="[
+                                    'px-3 py-1.5 rounded-md text-xs font-semibold transition-colors',
+                                    selectedJenisBundel === bt.id
+                                        ? 'bg-accent text-white'
+                                        : 'bg-raised text-ink-secondary hover:text-ink',
+                                ]"
+                            >
+                                {{ bt.label }}
+                            </button>
+                        </div>
+
+                        <!-- Form Tambah Dokumen Baru (Khusus PPK) -->
+                        <form
+                            v-if="isPpk"
+                            @submit.prevent="handleCreateBundleDoc"
+                            class="grid grid-cols-1 md:grid-cols-12 gap-3 p-3 rounded-lg border border-hairline bg-raised/60 items-end text-xs"
+                        >
+                            <div class="md:col-span-2">
+                                <label class="block font-medium text-ink-secondary mb-1">Kode (Opsional)</label>
+                                <input
+                                    v-model="newBundleDocForm.kode_dokumen"
+                                    type="text"
+                                    placeholder="Auto (DOC_xx)"
+                                    class="w-full h-9 rounded-md border-hairline bg-surface px-2.5 text-xs font-mono uppercase"
+                                />
+                            </div>
+                            <div class="md:col-span-6">
+                                <label class="block font-medium text-ink-secondary mb-1">Nama Dokumen *</label>
+                                <input
+                                    v-model="newBundleDocForm.nama_dokumen"
+                                    type="text"
+                                    required
+                                    placeholder="Contoh: Pakta Integritas / Berita Acara Serah Terima"
+                                    class="w-full h-9 rounded-md border-hairline bg-surface px-2.5 text-xs"
+                                />
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block font-medium text-ink-secondary mb-1">Sifat</label>
+                                <select
+                                    v-model="newBundleDocForm.is_required"
+                                    class="w-full h-9 rounded-md border-hairline bg-surface px-2.5 text-xs"
+                                >
+                                    <option :value="true">Wajib</option>
+                                    <option :value="false">Opsional</option>
+                                </select>
+                            </div>
+                            <div class="md:col-span-2">
+                                <GovButton
+                                    type="submit"
+                                    variant="primary"
+                                    size="sm"
+                                    class="w-full h-9"
+                                    :loading="isSavingBundleDoc"
+                                >
+                                    + Tambah
+                                </GovButton>
+                            </div>
+                        </form>
+
+                        <!-- Tabel Daftar Dokumen -->
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-hairline text-xs">
+                                <thead class="bg-raised">
+                                    <tr>
+                                        <th class="px-3 py-2 text-left font-semibold text-ink-secondary">Kode</th>
+                                        <th class="px-3 py-2 text-left font-semibold text-ink-secondary">Nama Dokumen</th>
+                                        <th class="px-3 py-2 text-center font-semibold text-ink-secondary">Sifat</th>
+                                        <th class="px-3 py-2 text-center font-semibold text-ink-secondary">Status</th>
+                                        <th v-if="isPpk" class="px-3 py-2 text-right font-semibold text-ink-secondary">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-hairline">
+                                    <tr v-if="filteredBundleDocs.length === 0">
+                                        <td :colspan="isPpk ? 5 : 4" class="px-3 py-6 text-center text-ink-muted">
+                                            Belum ada konfigurasi dokumen untuk jenis bundel ini.
+                                        </td>
+                                    </tr>
+                                    <tr v-for="doc in filteredBundleDocs" :key="doc.id" :class="{ 'opacity-60': !doc.is_active }">
+                                        <td class="px-3 py-2 font-mono font-semibold text-ink">{{ doc.kode_dokumen }}</td>
+                                        <td class="px-3 py-2">
+                                            <div v-if="editingDocId === doc.id" class="flex items-center gap-2">
+                                                <input
+                                                    v-model="editingDocName"
+                                                    type="text"
+                                                    class="flex-1 h-8 rounded border-hairline bg-surface px-2 text-xs"
+                                                    @keyup.enter="saveEditDocName(doc)"
+                                                    @keyup.esc="editingDocId = null"
+                                                />
+                                                <button type="button" @click="saveEditDocName(doc)" class="text-emerald-700 font-semibold hover:underline">Simpan</button>
+                                                <button type="button" @click="editingDocId = null" class="text-ink-muted hover:underline">Batal</button>
+                                            </div>
+                                            <span v-else class="text-ink">{{ doc.nama_dokumen }}</span>
+                                        </td>
+                                        <td class="px-3 py-2 text-center">
+                                            <button
+                                                type="button"
+                                                :disabled="!isPpk"
+                                                @click="handleToggleBundleDocField(doc, 'is_required')"
+                                                :class="[
+                                                    'px-2 py-0.5 rounded font-semibold text-xs transition-colors',
+                                                    doc.is_required
+                                                        ? 'bg-rose-100 text-rose-800'
+                                                        : 'bg-slate-100 text-slate-700',
+                                                    isPpk ? 'cursor-pointer hover:opacity-80' : 'cursor-default',
+                                                ]"
+                                            >
+                                                {{ doc.is_required ? 'Wajib' : 'Opsional' }}
+                                            </button>
+                                        </td>
+                                        <td class="px-3 py-2 text-center">
+                                            <button
+                                                type="button"
+                                                :disabled="!isPpk"
+                                                @click="handleToggleBundleDocField(doc, 'is_active')"
+                                                :class="[
+                                                    'px-2 py-0.5 rounded font-semibold text-xs transition-colors',
+                                                    doc.is_active
+                                                        ? 'bg-emerald-100 text-emerald-800'
+                                                        : 'bg-amber-100 text-amber-800',
+                                                    isPpk ? 'cursor-pointer hover:opacity-80' : 'cursor-default',
+                                                ]"
+                                            >
+                                                {{ doc.is_active ? 'Aktif' : 'Nonaktif' }}
+                                            </button>
+                                        </td>
+                                        <td v-if="isPpk" class="px-3 py-2 text-right">
+                                            <button
+                                                type="button"
+                                                @click="startEditDocName(doc)"
+                                                class="text-accent font-semibold hover:underline"
+                                            >
+                                                Edit Nama
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </GovCard>
             </div>

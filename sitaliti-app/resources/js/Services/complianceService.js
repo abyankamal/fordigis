@@ -24,4 +24,21 @@ export const complianceService = {
         const response = await axios.post(`${API_BASE}/sbm-items`, payload);
         return response.data;
     },
+
+    async getBundleDocuments(jenisBundel = null) {
+        const response = await axios.get(`${API_BASE}/bundle-documents`, {
+            params: jenisBundel ? { jenis_bundel: jenisBundel } : {},
+        });
+        return response.data?.data || [];
+    },
+
+    async createBundleDocument(payload) {
+        const response = await axios.post(`${API_BASE}/bundle-documents`, payload);
+        return response.data;
+    },
+
+    async updateBundleDocument(id, payload) {
+        const response = await axios.put(`${API_BASE}/bundle-documents/${id}`, payload);
+        return response.data;
+    },
 };
