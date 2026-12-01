@@ -612,34 +612,41 @@ class ReceiptApiController extends Controller
         ]];
 
         $requestedIds = collect($items)->pluck('kuitansi_pajak_id')->map(fn ($v) => (int) $v)->all();
-        $taxRows = KuitansiPajak::where('kuitansi_id', $kuitansi->id)
-            ->whereIn('id', $requestedIds)
-            ->get()
-            ->keyBy('id');
-
-        foreach ($requestedIds as $pajakId) {
-            if (! $taxRows->has($pajakId)) {
-                return $this->errorResponse(
-                    'TAX_ROW_NOT_FOUND',
-                    "Baris pajak ID {$pajakId} tidak ditemukan pada kuitansi ini.",
-                    null,
-                    422
-                );
-            }
-        }
-
         $newlyStoredPaths = [];
         $replacedOldPaths = [];
 
         try {
-            DB::transaction(function () use ($items, $taxRows, $request, $kuitansi, $user, &$newlyStoredPaths, &$replacedOldPaths): void {
+            $earlyError = DB::transaction(function () use ($items, $requestedIds, $request, $kuitansi, $user, &$newlyStoredPaths, &$replacedOldPaths): ?JsonResponse {
+                $lockedKuitansi = Kuitansi::whereKey($kuitansi->id)->lockForUpdate()->firstOrFail();
+                if ($lockedKuitansi->status === 'SELESAI_SP2D') {
+                    return $this->errorResponse('RECEIPT_SETTLED_LOCKED', 'Kuitansi yang telah selesai SP2D tidak dapat diubah data setoran pajaknya.', null, 422);
+                }
+
+                $taxRows = KuitansiPajak::where('kuitansi_id', $lockedKuitansi->id)
+                    ->whereIn('id', $requestedIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($requestedIds as $pajakId) {
+                    if (! $taxRows->has($pajakId)) {
+                        return $this->errorResponse(
+                            'TAX_ROW_NOT_FOUND',
+                            "Baris pajak ID {$pajakId} tidak ditemukan pada kuitansi ini.",
+                            null,
+                            422
+                        );
+                    }
+                }
+
                 foreach ($items as $idx => $entry) {
                     $pajak = $taxRows->get((int) $entry['kuitansi_pajak_id']);
                     $file = $entry['bukti_setor'] ?? $request->file("settlements.{$idx}.bukti_setor");
                     $buktiPath = $pajak->bukti_setor_path;
 
                     if ($file instanceof UploadedFile) {
-                        $newPath = $file->store("tax-settlements/{$kuitansi->id}", 'local');
+                        $newPath = $file->store("tax-settlements/{$lockedKuitansi->id}", 'local');
                         $newlyStoredPaths[] = $newPath;
                         if ($buktiPath && $buktiPath !== $newPath) {
                             $replacedOldPaths[] = $buktiPath;
@@ -665,7 +672,13 @@ class ReceiptApiController extends Controller
                         }
                     });
                 }
+
+                return null;
             });
+
+            if ($earlyError instanceof JsonResponse) {
+                return $earlyError;
+            }
         } catch (Throwable $e) {
             foreach ($newlyStoredPaths as $path) {
                 Storage::disk('local')->delete($path);
