@@ -76,6 +76,11 @@ class PengajuanSpj extends Model
         return $this->hasMany(PengajuanSpjItem::class, 'pengajuan_spj_id')->where('status_item', 'AKTIF');
     }
 
+    public function dokumen(): HasMany
+    {
+        return $this->hasMany(PengajuanSpjDokumen::class, 'pengajuan_spj_id');
+    }
+
     /**
      * Menghitung ulang total nominal kuitansi aktif di dalam bundel ini.
      */
