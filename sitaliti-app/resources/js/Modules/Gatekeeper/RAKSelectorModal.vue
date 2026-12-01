@@ -1,7 +1,7 @@
 <script setup>
-import { ref, computed, watch, onMounted, nextTick } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { usePage } from '@inertiajs/vue3';
-import { Lock, X, Check } from 'lucide-vue-next';
+import { Lock, X, Check, Search, ChevronDown } from 'lucide-vue-next';
 import GovButton from '@/Components/UI/GovButton.vue';
 import GovBadge from '@/Components/UI/GovBadge.vue';
 import { budgetService } from '@/Services/budgetService';
@@ -110,6 +110,61 @@ watch(selectedSubActivityId, (newVal) => {
     } else {
         accounts.value = [];
     }
+});
+
+// Searchable dropdown state untuk Subkegiatan
+const subActivityDropdownOpen = ref(false);
+const subActivitySearch = ref('');
+const subActivityDropdownRef = ref(null);
+const subActivitySearchInputRef = ref(null);
+
+const selectedSubActivity = computed(() => {
+    return subActivities.value.find(s => String(s.id) === String(selectedSubActivityId.value)) || null;
+});
+
+const filteredSubActivities = computed(() => {
+    const q = subActivitySearch.value.trim().toLowerCase();
+    if (!q) return subActivities.value;
+    return subActivities.value.filter(s => `${s.code} ${s.name}`.toLowerCase().includes(q));
+});
+
+async function toggleSubActivityDropdown() {
+    if (!selectedUnitId.value) return;
+    subActivityDropdownOpen.value = !subActivityDropdownOpen.value;
+    if (subActivityDropdownOpen.value) {
+        subActivitySearch.value = '';
+        await nextTick();
+        subActivitySearchInputRef.value?.focus();
+    }
+}
+
+function selectSubActivity(sub) {
+    selectedSubActivityId.value = sub.id;
+    subActivityDropdownOpen.value = false;
+    subActivitySearch.value = '';
+}
+
+function handleClickOutsideSubActivity(event) {
+    if (
+        subActivityDropdownOpen.value &&
+        subActivityDropdownRef.value &&
+        !subActivityDropdownRef.value.contains(event.target)
+    ) {
+        subActivityDropdownOpen.value = false;
+    }
+}
+
+onMounted(() => {
+    document.addEventListener('mousedown', handleClickOutsideSubActivity);
+});
+
+onBeforeUnmount(() => {
+    document.removeEventListener('mousedown', handleClickOutsideSubActivity);
+});
+
+watch(selectedUnitId, () => {
+    subActivityDropdownOpen.value = false;
+    subActivitySearch.value = '';
 });
 
 // Watch pergantian Rekening atau Bulan RAK
@@ -224,21 +279,74 @@ function handleConfirm() {
                             </select>
                         </div>
 
-                        <!-- Select 2: Subkegiatan -->
-                        <div>
+                        <!-- Select 2: Subkegiatan (Searchable) -->
+                        <div ref="subActivityDropdownRef" class="relative">
                             <label class="block text-xs font-medium text-ink-secondary mb-1.5">
                                 2. Program & Subkegiatan <span class="text-semantic-danger">*</span>
                             </label>
-                            <select
-                                v-model="selectedSubActivityId"
+                            <button
+                                type="button"
                                 :disabled="!selectedUnitId"
-                                class="w-full h-10 text-xs rounded-lg border-hairline bg-surface px-3 focus:border-accent focus:ring-1 focus:ring-accent text-ink font-medium disabled:bg-raised disabled:text-ink-muted"
+                                @click="toggleSubActivityDropdown"
+                                class="w-full h-10 text-xs rounded-lg border border-hairline bg-surface px-3 flex items-center justify-between gap-2 text-left focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent font-medium disabled:bg-raised disabled:text-ink-muted disabled:cursor-not-allowed"
+                                :class="selectedSubActivity ? 'text-ink' : 'text-ink-muted'"
                             >
-                                <option value="" disabled>-- Pilih Subkegiatan --</option>
-                                <option v-for="s in subActivities" :key="s.id" :value="s.id">
-                                    {{ s.code }} - {{ s.name }}
-                                </option>
-                            </select>
+                                <span class="truncate">
+                                    {{ selectedSubActivity ? `${selectedSubActivity.code} - ${selectedSubActivity.name}` : '-- Pilih Subkegiatan --' }}
+                                </span>
+                                <ChevronDown
+                                    class="w-4 h-4 shrink-0 text-ink-muted transition-transform duration-150"
+                                    :class="{ 'rotate-180': subActivityDropdownOpen }"
+                                />
+                            </button>
+
+                            <div
+                                v-if="subActivityDropdownOpen"
+                                class="absolute z-30 mt-1 w-full rounded-lg border border-hairline bg-surface shadow-lg overflow-hidden"
+                            >
+                                <div class="p-2 border-b border-hairline bg-raised/50">
+                                    <div class="relative">
+                                        <Search class="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                        <input
+                                            ref="subActivitySearchInputRef"
+                                            v-model="subActivitySearch"
+                                            type="text"
+                                            placeholder="Cari kode atau nama subkegiatan..."
+                                            @keydown.esc.stop="subActivityDropdownOpen = false"
+                                            class="w-full h-8 pl-8 pr-7 text-xs rounded-md border border-hairline bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+                                        />
+                                        <button
+                                            v-if="subActivitySearch"
+                                            type="button"
+                                            @click="subActivitySearch = ''"
+                                            class="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+                                            aria-label="Hapus pencarian"
+                                        >
+                                            <X class="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <ul class="max-h-56 overflow-y-auto py-1">
+                                    <li v-if="filteredSubActivities.length === 0" class="px-3 py-2.5 text-xs text-ink-muted text-center">
+                                        Subkegiatan tidak ditemukan
+                                    </li>
+                                    <li v-for="s in filteredSubActivities" :key="s.id">
+                                        <button
+                                            type="button"
+                                            @click="selectSubActivity(s)"
+                                            class="w-full px-3 py-2 text-left text-xs flex items-start justify-between gap-2 hover:bg-raised transition-colors"
+                                            :class="String(s.id) === String(selectedSubActivityId) ? 'bg-accent/10 text-accent font-semibold' : 'text-ink'"
+                                        >
+                                            <span class="leading-snug">{{ s.code }} - {{ s.name }}</span>
+                                            <Check
+                                                v-if="String(s.id) === String(selectedSubActivityId)"
+                                                class="w-3.5 h-3.5 shrink-0 mt-0.5 text-accent"
+                                            />
+                                        </button>
+                                    </li>
+                                </ul>
+                            </div>
                         </div>
 
                         <!-- Select 3: Rekening Belanja -->
