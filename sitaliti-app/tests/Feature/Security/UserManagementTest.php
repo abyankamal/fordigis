@@ -3,6 +3,7 @@
 namespace Tests\Feature\Security;
 
 use App\Models\PptkSubkegiatanAssignment;
+use App\Models\SppdAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -286,5 +287,40 @@ class UserManagementTest extends TestCase
                 'pejabat_nama' => 'Bypass',
             ])
             ->assertForbidden();
+    }
+
+    public function test_admin_cannot_self_demote_or_delete_user_with_sppd_assignments(): void
+    {
+        $this->actingAs($this->adminUser)
+            ->putJson('/api/v1/users/'.$this->adminUser->id, [
+                'name' => $this->adminUser->name,
+                'username' => $this->adminUser->username,
+                'email' => $this->adminUser->email,
+                'role' => 'BPP',
+                'unit_kerja_id' => $this->pataruman->id,
+            ])
+            ->assertStatus(422);
+
+        $sppdCreator = User::factory()->create([
+            'role' => 'BPP',
+            'unit_kerja_id' => $this->pataruman->id,
+        ]);
+
+        SppdAssignment::create([
+            'unit_kerja_id' => $this->pataruman->id,
+            'user_id' => $sppdCreator->id,
+            'maksud_perjalanan' => 'Koordinasi',
+            'tempat_berangkat' => 'Pataruman',
+            'tempat_tujuan' => 'Garut',
+            'tanggal_berangkat' => '2026-10-01',
+            'tanggal_kembali' => '2026-10-01',
+            'pemberi_perintah_nama' => 'Camat',
+            'pemberi_perintah_jabatan' => 'Camat Tarogong Kidul',
+            'status' => 'DRAFT',
+        ]);
+
+        $this->actingAs($this->adminUser)
+            ->deleteJson('/api/v1/users/'.$sppdCreator->id)
+            ->assertStatus(422);
     }
 }

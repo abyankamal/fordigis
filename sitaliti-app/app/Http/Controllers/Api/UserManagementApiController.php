@@ -10,6 +10,7 @@ use App\Models\KuitansiRiwayat;
 use App\Models\KuitansiVerifikasiChecklist;
 use App\Models\PengajuanSpj;
 use App\Models\PptkSubkegiatanAssignment;
+use App\Models\SppdAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -164,6 +165,17 @@ class UserManagementApiController extends Controller
 
         $this->validateRoleUnitCompatibility($validated['role'], (int) $validated['unit_kerja_id']);
 
+        if ($user->id === $request->user()->id
+            && ($validated['role'] !== $user->role || (int) $validated['unit_kerja_id'] !== (int) $user->unit_kerja_id)
+        ) {
+            return response()->json([
+                'success' => false,
+                'error' => [
+                    'message' => 'Anda tidak dapat mengubah peran atau unit kerja akun Anda sendiri.',
+                ],
+            ], 422);
+        }
+
         return DB::transaction(function () use ($user, $validated) {
             $updateData = [
                 'name' => $validated['name'],
@@ -235,7 +247,8 @@ class UserManagementApiController extends Controller
                 ->exists()
             || KuitansiRiwayat::where('user_id', $user->id)->exists()
             || KuitansiVerifikasiChecklist::where('verified_by', $user->id)->exists()
-            || AnggaranAuditLog::where('user_id', $user->id)->exists();
+            || AnggaranAuditLog::where('user_id', $user->id)->exists()
+            || SppdAssignment::where('user_id', $user->id)->exists();
 
         if ($hasTransactions) {
             return response()->json([
