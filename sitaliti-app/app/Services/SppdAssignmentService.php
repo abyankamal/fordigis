@@ -64,9 +64,13 @@ class SppdAssignmentService
      */
     public function create(User $user, array $data): SppdAssignment
     {
-        $unitKerjaId = $user->isSkpdWide() && ! empty($data['unit_kerja_id'])
+        $unitKerjaId = $user->canInputCrossUnit() && ! empty($data['unit_kerja_id'])
             ? (int) $data['unit_kerja_id']
-            : (int) $user->unit_kerja_id;
+            : (int) ($user->unit_kerja_id ?? 0);
+
+        if ($unitKerjaId <= 0) {
+            throw new \InvalidArgumentException('Unit kerja pengguna belum ditentukan.');
+        }
 
         $unitKerja = UnitKerja::findOrFail($unitKerjaId);
         $this->assertValidAssignmentRekening($unitKerja, $data['anggaran_rekening_id'] ?? null);

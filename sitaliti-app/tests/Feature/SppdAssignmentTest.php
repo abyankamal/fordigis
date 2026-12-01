@@ -286,5 +286,29 @@ class SppdAssignmentTest extends TestCase
                 'kuitansi_id' => $kuitansiKelB->id,
             ])
             ->assertForbidden();
+
+        // 4. BP Kecamatan ditolak 403 saat membuat SPPD atas nama Kelurahan lain
+        $this->actingAs($bpKec)->postJson('/api/v1/sppd-assignments', [
+            'unit_kerja_id' => $kelA->id,
+            'maksud_perjalanan' => 'SPPD Lintas Unit oleh BP',
+            'tempat_berangkat' => 'Tarogong Kidul',
+            'tempat_tujuan' => 'Bandung',
+            'tanggal_berangkat' => '2026-10-26',
+            'tanggal_kembali' => '2026-10-26',
+            'peserta' => [['pegawai_id' => $pegawaiA->id]],
+        ])->assertForbidden();
+
+        // 5. KPA, SEKMAT, dan BP berwenang melihat detail SPPD Kelurahan (API & Web)
+        foreach ([$kpa, $sekmat, $bpKec] as $skpdReader) {
+            $this->actingAs($skpdReader)->getJson("/api/v1/sppd-assignments/{$id}")->assertOk();
+            $this->actingAs($skpdReader)->get("/sppd-assignments/{$id}")->assertOk();
+        }
+
+        // 6. Role read-only ditolak 403 pada check-conflicts
+        $this->actingAs($lurahA)->postJson('/api/v1/sppd-assignments/check-conflicts', [
+            'tanggal_berangkat' => '2026-10-01',
+            'tanggal_kembali' => '2026-10-31',
+            'peserta' => [['pegawai_id' => $pegawaiA->id]],
+        ])->assertForbidden();
     }
 }

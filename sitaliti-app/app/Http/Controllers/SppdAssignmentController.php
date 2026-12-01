@@ -30,8 +30,15 @@ class SppdAssignmentController extends Controller
         ]);
     }
 
-    public function show(int $id): InertiaResponse
+    public function show(Request $request, int $id): InertiaResponse
     {
+        $user = $request->user();
+        $assignment = SppdAssignment::findOrFail($id);
+
+        if (! $user || (! $user->isSkpdWide() && (int) $assignment->unit_kerja_id !== (int) $user->unit_kerja_id)) {
+            abort(403, 'Anda tidak berwenang mengakses penugasan SPPD unit kerja lain.');
+        }
+
         return Inertia::render('SppdAssignments/Show', [
             'assignmentId' => $id,
         ]);
@@ -41,6 +48,11 @@ class SppdAssignmentController extends Controller
     {
         $user = $request->user();
         abort_if(! $user || $user->isReadOnlyRole(), 403, 'Role Anda hanya memiliki akses monitoring.');
+
+        $assignment = SppdAssignment::findOrFail($id);
+        if (! $user->canInputCrossUnit() && (int) $assignment->unit_kerja_id !== (int) $user->unit_kerja_id) {
+            abort(403, 'Anda tidak berwenang mengubah penugasan SPPD unit kerja lain.');
+        }
 
         return Inertia::render('SppdAssignments/Form', [
             'assignmentId' => $id,

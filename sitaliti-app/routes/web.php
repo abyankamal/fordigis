@@ -70,17 +70,22 @@ Route::middleware('auth')->group(function () {
     })->middleware('permission:kuitansi.view')->name('sppd.report.index');
 
     Route::get('/sppd-assignments', [SppdAssignmentController::class, 'index'])
+        ->middleware('permission:kuitansi.view')
         ->name('sppd-assignments.index');
     Route::get('/sppd-assignments/create', [SppdAssignmentController::class, 'create'])
+        ->middleware('permission:kuitansi.create|kuitansi.edit')
         ->name('sppd-assignments.create');
     Route::get('/sppd-assignments/{id}', [SppdAssignmentController::class, 'show'])
         ->whereNumber('id')
+        ->middleware('permission:kuitansi.view')
         ->name('sppd-assignments.show');
     Route::get('/sppd-assignments/{id}/edit', [SppdAssignmentController::class, 'edit'])
         ->whereNumber('id')
+        ->middleware('permission:kuitansi.create|kuitansi.edit')
         ->name('sppd-assignments.edit');
     Route::get('/sppd-assignments/{id}/pdf', [SppdAssignmentController::class, 'pdf'])
         ->whereNumber('id')
+        ->middleware('permission:kuitansi.view')
         ->name('sppd-assignments.pdf');
 
     // Routes Bundles / SPP

@@ -50,6 +50,13 @@ class SppdAssignmentApiController extends Controller
         }
 
         $validated = $request->validated();
+        if (! $user->canInputCrossUnit()
+            && ! empty($validated['unit_kerja_id'])
+            && (int) $validated['unit_kerja_id'] !== (int) $user->unit_kerja_id
+        ) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang membuat penugasan SPPD untuk unit kerja lain.', null, 403);
+        }
+
         if (! empty($validated['anggaran_rekening_id'])) {
             $rekening = AnggaranRekening::with('unitKerja')->find((int) $validated['anggaran_rekening_id']);
             if (! $rekening || ! $user->canInputRekening($rekening)) {
@@ -137,6 +144,11 @@ class SppdAssignmentApiController extends Controller
 
     public function checkConflicts(Request $request): JsonResponse
     {
+        $user = $request->user();
+        if (! $user || $user->isReadOnlyRole()) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memeriksa bentrok jadwal SPPD.', null, 403);
+        }
+
         $validated = $request->validate([
             'exclude_sppd_assignment_id' => ['nullable', 'integer'],
             'exclude_kuitansi_id' => ['nullable', 'integer'],
@@ -223,7 +235,7 @@ class SppdAssignmentApiController extends Controller
             return false;
         }
 
-        if ($user->canInputCrossUnit()) {
+        if ($user->isSkpdWide()) {
             return true;
         }
 

@@ -145,14 +145,22 @@ Route::prefix('v1')->group(function () {
 
         // Penugasan SPPD Pra-Kuitansi Endpoints
         Route::prefix('sppd-assignments')->group(function () {
-            Route::get('/', [SppdAssignmentApiController::class, 'index']);
-            Route::post('/', [SppdAssignmentApiController::class, 'store']);
-            Route::post('check-conflicts', [SppdAssignmentApiController::class, 'checkConflicts']);
-            Route::get('{id}', [SppdAssignmentApiController::class, 'show']);
-            Route::put('{id}', [SppdAssignmentApiController::class, 'update']);
-            Route::delete('{id}', [SppdAssignmentApiController::class, 'destroy']);
-            Route::post('{id}/convert-kuitansi', [SppdAssignmentApiController::class, 'convertToKuitansi']);
-            Route::post('{id}/link-kuitansi', [SppdAssignmentApiController::class, 'linkKuitansi']);
+            Route::get('/', [SppdAssignmentApiController::class, 'index'])
+                ->middleware('permission:kuitansi.view');
+            Route::post('/', [SppdAssignmentApiController::class, 'store'])
+                ->middleware('permission:kuitansi.create|kuitansi.edit');
+            Route::post('check-conflicts', [SppdAssignmentApiController::class, 'checkConflicts'])
+                ->middleware('permission:kuitansi.create|kuitansi.edit');
+            Route::get('{id}', [SppdAssignmentApiController::class, 'show'])
+                ->middleware('permission:kuitansi.view');
+            Route::put('{id}', [SppdAssignmentApiController::class, 'update'])
+                ->middleware('permission:kuitansi.create|kuitansi.edit');
+            Route::delete('{id}', [SppdAssignmentApiController::class, 'destroy'])
+                ->middleware('permission:kuitansi.create|kuitansi.edit');
+            Route::post('{id}/convert-kuitansi', [SppdAssignmentApiController::class, 'convertToKuitansi'])
+                ->middleware('permission:kuitansi.create|kuitansi.edit');
+            Route::post('{id}/link-kuitansi', [SppdAssignmentApiController::class, 'linkKuitansi'])
+                ->middleware('permission:kuitansi.create|kuitansi.edit');
         });
 
         // Master Pegawai Endpoints (Dropdown terbuka untuk view/create; CRUD untuk BP, BPP, & Kasubag/VERIFIKATOR)
