@@ -5,6 +5,7 @@ namespace Tests\Feature\Budget;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\MasterRekapBelanjaOperasi;
+use App\Models\PptkSubkegiatanAssignment;
 use App\Models\RekapBelanjaOperasiRekening;
 use App\Models\UnitKerja;
 use App\Models\User;
@@ -274,5 +275,60 @@ class RekapBelanjaOperasiReportAndExportTest extends TestCase
         $drillRes->assertOk()
             ->assertJsonCount(1, 'data.kuitansi')
             ->assertJsonPath('data.kuitansi.0.nomor_kuitansi', 'KWT-MID');
+    }
+
+    public function test_kelurahan_pptk_is_scoped_to_assigned_subkegiatan_and_unlinked_user_fails_closed(): void
+    {
+        $kelurahan = UnitKerja::where('tipe', 'KELURAHAN')->firstOrFail();
+
+        AnggaranRekening::create([
+            'unit_kerja_id' => $kelurahan->id,
+            'kode_sub_kegiatan' => '7.01.03.2.02.0002',
+            'nama_sub_kegiatan' => 'Subkegiatan Sarpras',
+            'kode_rekening' => '5.1.02.01.01.0024',
+            'nama_rekening' => 'ATK Sarpras',
+            'pagu_murni' => 4000000,
+            'pagu_perubahan' => 4000000,
+            'kategori_belanja' => 'B.1',
+            'is_leaf' => true,
+        ]);
+
+        AnggaranRekening::create([
+            'unit_kerja_id' => $kelurahan->id,
+            'kode_sub_kegiatan' => '7.01.03.2.02.0003',
+            'nama_sub_kegiatan' => 'Subkegiatan Pemberdayaan',
+            'kode_rekening' => '5.1.02.01.01.0025',
+            'nama_rekening' => 'ATK Pemberdayaan',
+            'pagu_murni' => 6000000,
+            'pagu_perubahan' => 6000000,
+            'kategori_belanja' => 'B.1',
+            'is_leaf' => true,
+        ]);
+
+        $pptkKel = User::factory()->create([
+            'role' => 'PPTK',
+            'unit_kerja_id' => $kelurahan->id,
+        ]);
+        PptkSubkegiatanAssignment::create([
+            'unit_kerja_id' => $kelurahan->id,
+            'user_id' => $pptkKel->id,
+            'kode_sub_kegiatan' => '7.01.03.2.02.0002',
+            'tahun_anggaran' => (int) date('Y'),
+        ]);
+
+        $this->actingAs($pptkKel)
+            ->getJson('/api/v1/rekap-belanja-operasi')
+            ->assertOk()
+            ->assertJsonPath('data.summary.total_pagu_tahunan', 4000000);
+
+        $unlinkedBpp = User::factory()->create([
+            'role' => 'BPP',
+            'unit_kerja_id' => null,
+        ]);
+
+        $this->actingAs($unlinkedBpp)
+            ->getJson('/api/v1/rekap-belanja-operasi')
+            ->assertOk()
+            ->assertJsonPath('data.summary.total_pagu_tahunan', 0);
     }
 }

@@ -250,25 +250,23 @@ class RekapBelanjaOperasiReportService
             ->where('anggaran_rekening.is_leaf', true)
             ->where('anggaran_rekening.kode_rekening', 'like', '5.1.%');
 
-        if ($user->isKelurahanScoped()) {
+        if (! $user->isSkpdWide()) {
             if ($user->unit_kerja_id === null) {
                 $query->whereRaw('1 = 0');
             } else {
                 $query->where('anggaran_rekening.unit_kerja_id', $user->unit_kerja_id);
             }
-        } elseif ($user->role === 'PPTK') {
-            if ($user->unit_kerja_id === null) {
-                $query->whereRaw('1 = 0');
-            } else {
-                $query->where('anggaran_rekening.unit_kerja_id', $user->unit_kerja_id);
-            }
+        } elseif (! empty($filters['unit_kerja_id']) && $user->role !== 'PPTK') {
+            $query->where('anggaran_rekening.unit_kerja_id', (int) $filters['unit_kerja_id']);
+        }
 
+        if ($user->role === 'PPTK') {
             $codes = $user->assignedSubkegiatanCodes();
-            if (! empty($codes)) {
+            if (empty($codes)) {
+                $query->whereRaw('1 = 0');
+            } else {
                 $query->whereIn('anggaran_rekening.kode_sub_kegiatan', $codes);
             }
-        } elseif (! empty($filters['unit_kerja_id'])) {
-            $query->where('anggaran_rekening.unit_kerja_id', (int) $filters['unit_kerja_id']);
         }
 
         if (isset($filters['master_rekap_id']) && $filters['master_rekap_id'] !== '') {
