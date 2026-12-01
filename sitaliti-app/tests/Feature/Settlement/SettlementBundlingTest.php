@@ -28,7 +28,7 @@ class SettlementBundlingTest extends TestCase
         parent::setUp();
 
         $this->seed(UnitKerjaSeeder::class);
-        $this->unit = UnitKerja::first();
+        $this->unit = UnitKerja::where('tipe', 'KECAMATAN')->orderBy('id')->firstOrFail();
 
         $this->bppUser = User::factory()->create([
             'unit_kerja_id' => $this->unit->id,

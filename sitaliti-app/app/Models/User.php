@@ -227,6 +227,9 @@ class User extends Authenticatable
         return $this->pptkSubkegiatanAssignments();
     }
 
+    /** @var list<string>|null */
+    protected ?array $cachedAssignedSubkegiatanCodes = null;
+
     /**
      * Daftar kode subkegiatan yang ditugaskan ke pengguna ini.
      *
@@ -234,7 +237,16 @@ class User extends Authenticatable
      */
     public function assignedSubkegiatanCodes(): array
     {
-        return $this->pptkSubkegiatanAssignments()->pluck('kode_sub_kegiatan')->all();
+        return $this->cachedAssignedSubkegiatanCodes ??= $this->pptkSubkegiatanAssignments()
+            ->pluck('kode_sub_kegiatan')
+            ->all();
+    }
+
+    public function refresh(): static
+    {
+        $this->cachedAssignedSubkegiatanCodes = null;
+
+        return parent::refresh();
     }
 
     /**

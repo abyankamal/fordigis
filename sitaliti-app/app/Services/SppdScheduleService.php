@@ -89,6 +89,54 @@ class SppdScheduleService
             ->get(['id', 'nip', 'nama'])
             ->keyBy('id');
 
+        $starts = [];
+        $ends = [];
+        foreach ($participants as $row) {
+            $s = (string) ($row['tanggal_berangkat'] ?? '');
+            $e = (string) ($row['tanggal_pulang'] ?? $s);
+            if ((int) ($row['pegawai_id'] ?? 0) > 0 && $s !== '' && $e !== '') {
+                $starts[] = $s;
+                $ends[] = $e;
+            }
+        }
+
+        if ($starts === [] || $ends === []) {
+            return $conflicts;
+        }
+
+        $minStart = min($starts);
+        $maxEnd = max($ends);
+
+        $receiptsByPegawai = KuitansiSppdPeserta::query()
+            ->with(['kuitansi.rekening', 'kuitansi.unitKerja'])
+            ->whereIn('pegawai_id', $pegawaiIds)
+            ->whereDate('tanggal_berangkat', '<=', $maxEnd)
+            ->whereDate('tanggal_pulang', '>=', $minStart)
+            ->whereHas('kuitansi', function ($q) use ($excludeKuitansiId) {
+                $q->whereNotIn('status', self::NON_BLOCKING_STATUSES);
+                if ($excludeKuitansiId !== null) {
+                    $q->where('id', '!=', $excludeKuitansiId);
+                }
+            })
+            ->get()
+            ->groupBy('pegawai_id');
+
+        $assignmentsByPegawai = SppdPeserta::query()
+            ->with(['assignment.unitKerja', 'assignment.rekening'])
+            ->whereIn('pegawai_id', $pegawaiIds)
+            ->whereHas('assignment', function ($q) use ($minStart, $maxEnd, $excludeSppdAssignmentId) {
+                $q->whereNull('kuitansi_id')
+                    ->whereIn('status', ['DRAFT', 'TERBIT'])
+                    ->whereDate('tanggal_berangkat', '<=', $maxEnd)
+                    ->whereDate('tanggal_kembali', '>=', $minStart);
+
+                if ($excludeSppdAssignmentId !== null) {
+                    $q->where('id', '!=', $excludeSppdAssignmentId);
+                }
+            })
+            ->get()
+            ->groupBy('pegawai_id');
+
         foreach ($participants as $index => $row) {
             $pegawaiId = (int) ($row['pegawai_id'] ?? 0);
             $start = (string) ($row['tanggal_berangkat'] ?? '');
@@ -98,18 +146,13 @@ class SppdScheduleService
                 continue;
             }
 
-            $overlappingReceipts = KuitansiSppdPeserta::query()
-                ->with(['kuitansi.rekening', 'kuitansi.unitKerja'])
-                ->where('pegawai_id', $pegawaiId)
-                ->whereDate('tanggal_berangkat', '<=', $end)
-                ->whereDate('tanggal_pulang', '>=', $start)
-                ->whereHas('kuitansi', function ($q) use ($excludeKuitansiId) {
-                    $q->whereNotIn('status', self::NON_BLOCKING_STATUSES);
-                    if ($excludeKuitansiId !== null) {
-                        $q->where('id', '!=', $excludeKuitansiId);
-                    }
-                })
-                ->get();
+            $overlappingReceipts = ($receiptsByPegawai->get($pegawaiId) ?? collect())
+                ->filter(function ($item) use ($start, $end) {
+                    $itemStart = $item->tanggal_berangkat?->toDateString();
+                    $itemEnd = $item->tanggal_pulang?->toDateString();
+
+                    return $itemStart !== null && $itemEnd !== null && $itemStart <= $end && $itemEnd >= $start;
+                });
 
             $pegawai = $pegawaiMap->get($pegawaiId);
             $nama = $pegawai?->nama ?? "Pegawai #{$pegawaiId}";
@@ -142,20 +185,17 @@ class SppdScheduleService
                 ];
             }
 
-            $overlappingAssignments = SppdPeserta::query()
-                ->with(['assignment.unitKerja', 'assignment.rekening'])
-                ->where('pegawai_id', $pegawaiId)
-                ->whereHas('assignment', function ($q) use ($start, $end, $excludeSppdAssignmentId) {
-                    $q->whereNull('kuitansi_id')
-                        ->whereIn('status', ['DRAFT', 'TERBIT'])
-                        ->whereDate('tanggal_berangkat', '<=', $end)
-                        ->whereDate('tanggal_kembali', '>=', $start);
-
-                    if ($excludeSppdAssignmentId !== null) {
-                        $q->where('id', '!=', $excludeSppdAssignmentId);
+            $overlappingAssignments = ($assignmentsByPegawai->get($pegawaiId) ?? collect())
+                ->filter(function ($item) use ($start, $end) {
+                    $assignment = $item->assignment;
+                    if (! $assignment) {
+                        return false;
                     }
-                })
-                ->get();
+                    $itemStart = $assignment->tanggal_berangkat?->toDateString();
+                    $itemEnd = $assignment->tanggal_kembali?->toDateString();
+
+                    return $itemStart !== null && $itemEnd !== null && $itemStart <= $end && $itemEnd >= $start;
+                });
 
             foreach ($overlappingAssignments as $overlappingAssignment) {
                 $assignmentBentrok = $overlappingAssignment->assignment;

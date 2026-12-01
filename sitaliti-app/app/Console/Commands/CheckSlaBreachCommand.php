@@ -47,6 +47,7 @@ class CheckSlaBreachCommand extends Command
         foreach ($breachedList as $kuitansi) {
             $alreadyLogged = $kuitansi->riwayat()
                 ->where('action', 'SLA_BREACHED')
+                ->when($kuitansi->tanggal_verifikasi, fn ($q, $ts) => $q->where('created_at', '>=', $ts))
                 ->exists();
 
             if (! $alreadyLogged) {
