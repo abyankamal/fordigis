@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponseTrait;
+use App\Models\MasterDokumenBundel;
 use App\Models\MasterSbmItem;
 use App\Models\MasterTarifPajak;
 use App\Models\PengaturanKepatuhan;
@@ -115,5 +116,123 @@ class MasterComplianceApiController extends Controller
         );
 
         return $this->successResponse($item, 'Item SBM/SSH berhasil disimpan.');
+    }
+
+    /**
+     * Mengambil daftar konfigurasi dokumen kelengkapan bundel SPJ per jenis bundel.
+     */
+    public function bundleDocuments(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'jenis_bundel' => ['nullable', 'string', 'in:SPP_GU,SPP_TU,SPP_LS,LPJ_BPP'],
+        ]);
+
+        $query = MasterDokumenBundel::query()
+            ->orderBy('jenis_bundel')
+            ->orderBy('urutan')
+            ->orderBy('id');
+
+        if (! empty($validated['jenis_bundel'])) {
+            $query->where('jenis_bundel', $validated['jenis_bundel']);
+        }
+
+        return $this->successResponse($query->get(), 'Daftar dokumen bundel berhasil dimuat.');
+    }
+
+    /**
+     * Menambahkan item dokumen baru ke konfigurasi bundel (eksklusif PPK / VERIFIKATOR).
+     */
+    public function storeBundleDocument(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user || ($user->role !== 'VERIFIKATOR' && ! $user->hasRole('VERIFIKATOR'))) {
+            return $this->errorResponse('FORBIDDEN', 'Hanya PPK Kecamatan (Verifikator) yang berwenang mengatur dokumen bundel.', null, 403);
+        }
+
+        $validated = $request->validate([
+            'jenis_bundel' => ['required', 'string', 'in:SPP_GU,SPP_TU,SPP_LS,LPJ_BPP'],
+            'kode_dokumen' => ['nullable', 'string', 'max:40', 'regex:/^[A-Z0-9_-]+$/'],
+            'nama_dokumen' => ['required', 'string', 'max:255'],
+            'is_required' => ['sometimes', 'boolean'],
+        ]);
+
+        $jenis = $validated['jenis_bundel'];
+        $kode = ! empty($validated['kode_dokumen'])
+            ? strtoupper(trim($validated['kode_dokumen']))
+            : $this->generateNextBundleDocumentCode($jenis);
+
+        $exists = MasterDokumenBundel::where('jenis_bundel', $jenis)
+            ->where('kode_dokumen', $kode)
+            ->exists();
+
+        if ($exists) {
+            return $this->errorResponse('DUPLICATE_CODE', "Kode dokumen {$kode} sudah terdaftar pada {$jenis}.", null, 422);
+        }
+
+        $nextUrutan = ((int) MasterDokumenBundel::where('jenis_bundel', $jenis)->max('urutan')) + 1;
+
+        $doc = MasterDokumenBundel::create([
+            'jenis_bundel' => $jenis,
+            'kode_dokumen' => $kode,
+            'nama_dokumen' => trim($validated['nama_dokumen']),
+            'is_required' => $validated['is_required'] ?? true,
+            'is_active' => true,
+            'urutan' => $nextUrutan,
+            'updated_by' => $user->id,
+        ]);
+
+        return $this->successResponse($doc, 'Dokumen bundel berhasil ditambahkan.', 201);
+    }
+
+    /**
+     * Memperbarui nama, status wajib/opsional, atau status aktif dokumen bundel (eksklusif PPK / VERIFIKATOR).
+     */
+    public function updateBundleDocument(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user || ($user->role !== 'VERIFIKATOR' && ! $user->hasRole('VERIFIKATOR'))) {
+            return $this->errorResponse('FORBIDDEN', 'Hanya PPK Kecamatan (Verifikator) yang berwenang mengatur dokumen bundel.', null, 403);
+        }
+
+        $doc = MasterDokumenBundel::findOrFail($id);
+
+        $validated = $request->validate([
+            'nama_dokumen' => ['sometimes', 'required', 'string', 'max:255'],
+            'is_required' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
+            'urutan' => ['sometimes', 'integer', 'min:1', 'max:999'],
+        ]);
+
+        $updates = ['updated_by' => $user->id];
+        if (array_key_exists('nama_dokumen', $validated)) {
+            $updates['nama_dokumen'] = trim($validated['nama_dokumen']);
+        }
+        if (array_key_exists('is_required', $validated)) {
+            $updates['is_required'] = (bool) $validated['is_required'];
+        }
+        if (array_key_exists('is_active', $validated)) {
+            $updates['is_active'] = (bool) $validated['is_active'];
+        }
+        if (array_key_exists('urutan', $validated)) {
+            $updates['urutan'] = (int) $validated['urutan'];
+        }
+
+        $doc->update($updates);
+
+        return $this->successResponse($doc->fresh(), 'Konfigurasi dokumen bundel berhasil diperbarui.');
+    }
+
+    private function generateNextBundleDocumentCode(string $jenisBundel): string
+    {
+        $count = MasterDokumenBundel::where('jenis_bundel', $jenisBundel)->count() + 1;
+        do {
+            $candidate = 'DOC_'.str_pad((string) $count, 2, '0', STR_PAD_LEFT);
+            $exists = MasterDokumenBundel::where('jenis_bundel', $jenisBundel)
+                ->where('kode_dokumen', $candidate)
+                ->exists();
+            $count++;
+        } while ($exists);
+
+        return $candidate;
     }
 }

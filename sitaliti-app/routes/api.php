@@ -202,6 +202,11 @@ Route::prefix('v1')->group(function () {
             Route::post('settings', [MasterComplianceApiController::class, 'updateSetting']);
             Route::post('tax-rates', [MasterComplianceApiController::class, 'upsertTaxRate']);
             Route::post('sbm-items', [MasterComplianceApiController::class, 'upsertSbmItem']);
+            Route::get('bundle-documents', [MasterComplianceApiController::class, 'bundleDocuments']);
+            Route::post('bundle-documents', [MasterComplianceApiController::class, 'storeBundleDocument'])
+                ->middleware('permission:verification.process_action');
+            Route::put('bundle-documents/{id}', [MasterComplianceApiController::class, 'updateBundleDocument'])
+                ->middleware('permission:verification.process_action');
         });
     });
 });
