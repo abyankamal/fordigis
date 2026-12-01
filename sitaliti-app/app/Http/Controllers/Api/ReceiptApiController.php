@@ -93,7 +93,7 @@ class ReceiptApiController extends Controller
             $filters['unit_kerja_id'] = $user->unit_kerja_id;
         }
 
-        $perPage = (int) $request->input('per_page', 15);
+        $perPage = min(max((int) $request->input('per_page', 15), 1), 100);
 
         $paginated = $this->receiptQueryService->getPaginatedReceipts($user, $filters, $perPage);
         $tabCounts = $this->receiptQueryService->getStatusCounts($user, $filters);

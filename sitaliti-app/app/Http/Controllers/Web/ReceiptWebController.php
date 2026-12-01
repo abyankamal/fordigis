@@ -43,7 +43,7 @@ class ReceiptWebController extends Controller
             'tanggal_sampai',
             'search',
         ]);
-        $perPage = (int) $request->input('per_page', 15);
+        $perPage = min(max((int) $request->input('per_page', 15), 1), 100);
 
         if ($user && ! $user->isSkpdWide()) {
             $filters['unit_kerja_id'] = $user->unit_kerja_id;
