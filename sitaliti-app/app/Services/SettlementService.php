@@ -469,7 +469,7 @@ class SettlementService implements SettlementServiceInterface
 
         $limit = min(max((int) ($filters['limit'] ?? 100), 1), 250);
         $bundles = $query->limit($limit)->get();
-        $preloadedConfigs = MasterDokumenBundel::active()
+        $preloadedConfigs = MasterDokumenBundel::query()
             ->orderBy('urutan')
             ->orderBy('id')
             ->get()
@@ -605,31 +605,39 @@ class SettlementService implements SettlementServiceInterface
             $tahun = $bundle->tahun_anggaran ?: date('Y');
             $storedPath = $file->store("bundles/{$tahun}/{$bundle->id}", 'local');
 
-            if ($existing) {
-                $oldPath = $existing->file_path;
-                $existing->update([
-                    'nama_dokumen' => $config->nama_dokumen,
-                    'file_path' => $storedPath,
-                    'file_name' => $file->getClientOriginalName(),
-                    'file_size' => (int) $file->getSize(),
-                    'mime_type' => $file->getMimeType() ?? 'application/pdf',
-                    'uploaded_by' => $actor->id,
-                ]);
-                if ($oldPath && $oldPath !== $storedPath && Storage::disk('local')->exists($oldPath)) {
-                    Storage::disk('local')->delete($oldPath);
+            try {
+                if ($existing) {
+                    $oldPath = $existing->file_path;
+                    $existing->update([
+                        'nama_dokumen' => $config->nama_dokumen,
+                        'file_path' => $storedPath,
+                        'file_name' => $file->getClientOriginalName(),
+                        'file_size' => (int) $file->getSize(),
+                        'mime_type' => $file->getMimeType() ?? 'application/pdf',
+                        'uploaded_by' => $actor->id,
+                    ]);
+                    if ($oldPath && $oldPath !== $storedPath && Storage::disk('local')->exists($oldPath)) {
+                        Storage::disk('local')->delete($oldPath);
+                    }
+                    $record = $existing->fresh();
+                } else {
+                    $record = PengajuanSpjDokumen::create([
+                        'pengajuan_spj_id' => $bundle->id,
+                        'kode_dokumen' => $kodeDokumen,
+                        'nama_dokumen' => $config->nama_dokumen,
+                        'file_path' => $storedPath,
+                        'file_name' => $file->getClientOriginalName(),
+                        'file_size' => (int) $file->getSize(),
+                        'mime_type' => $file->getMimeType() ?? 'application/pdf',
+                        'uploaded_by' => $actor->id,
+                    ]);
                 }
-                $record = $existing->fresh();
-            } else {
-                $record = PengajuanSpjDokumen::create([
-                    'pengajuan_spj_id' => $bundle->id,
-                    'kode_dokumen' => $kodeDokumen,
-                    'nama_dokumen' => $config->nama_dokumen,
-                    'file_path' => $storedPath,
-                    'file_name' => $file->getClientOriginalName(),
-                    'file_size' => (int) $file->getSize(),
-                    'mime_type' => $file->getMimeType() ?? 'application/pdf',
-                    'uploaded_by' => $actor->id,
-                ]);
+            } catch (\Throwable $e) {
+                if ($storedPath && Storage::disk('local')->exists($storedPath)) {
+                    Storage::disk('local')->delete($storedPath);
+                }
+
+                throw $e;
             }
 
             return [
@@ -734,17 +742,19 @@ class SettlementService implements SettlementServiceInterface
             }, $bundle->checklist_bagian_a);
         }
 
-        $configs = $preloadedConfigs
+        $allConfigs = $preloadedConfigs
             ? ($preloadedConfigs->get($bundle->jenis_bundel) ?? collect())
-            : MasterDokumenBundel::active()->forJenisBundel($bundle->jenis_bundel)->get();
+            : MasterDokumenBundel::forJenisBundel($bundle->jenis_bundel)->get();
 
-        if ($configs->isEmpty()) {
+        if ($allConfigs->isEmpty()) {
             return array_map(function (array $item) use ($uploadedByCode, $formatUpload) {
                 $item['uploaded_file'] = $formatUpload($uploadedByCode->get($item['id']));
 
                 return $item;
             }, $this->defaultChecklistBagianA);
         }
+
+        $configs = $allConfigs->filter(fn (MasterDokumenBundel $cfg) => (bool) $cfg->is_active)->values();
 
         return $configs->map(function (MasterDokumenBundel $cfg) use ($uploadedByCode, $formatUpload) {
             return [

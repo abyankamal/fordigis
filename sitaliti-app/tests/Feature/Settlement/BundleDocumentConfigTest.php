@@ -131,6 +131,23 @@ class BundleDocumentConfigTest extends TestCase
         $approvedChecklist = collect($approvedDetail->json('data.checklist_bagian_a'));
         $this->assertCount(1, $approvedChecklist);
         $this->assertSame('Snapshot NPD', $approvedChecklist->first()['name']);
+
+        // PPK tambah dokumen wajib baru, lalu approve-ppk pada bundel MENUNGGU_PPK tanpa payload harus tetap lulus & menyimpan snapshot baru
+        $this->actingAs($this->ppk)
+            ->postJson('/api/v1/compliance/bundle-documents', [
+                'jenis_bundel' => 'SPP_GU',
+                'kode_dokumen' => 'A_10',
+                'nama_dokumen' => 'Pakta Integritas Baru',
+                'is_required' => true,
+            ])
+            ->assertStatus(201);
+
+        $draftBundle->update(['status_bundel' => 'MENUNGGU_PPK']);
+        $approveRes = $this->actingAs($this->ppk)
+            ->postJson("/api/v1/bundles/{$draftBundle->id}/approve-ppk")
+            ->assertStatus(200);
+        $snapChecklist = collect($approveRes->json('data.checklist_bagian_a'));
+        $this->assertSame('Pakta Integritas Baru', $snapChecklist->firstWhere('id', 'A_10')['name']);
     }
 
     public function test_bundle_document_upload_preview_delete_and_idor_protection(): void
