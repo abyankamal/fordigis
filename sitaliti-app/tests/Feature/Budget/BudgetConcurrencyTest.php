@@ -263,9 +263,9 @@ class BudgetConcurrencyTest extends TestCase
      */
     public function test_reserve_budget_concurrency_mencegah_overcommit_saat_pagu_hampir_habis(): void
     {
-        // Alokasi bulan 2 adalah Rp 10.000.000, carry-over bulan 1 adalah Rp 10.000.000. Total tersedia: Rp 20.000.000
-        // Kunci pertama: Rp 18.000.000
-        $this->budgetService->reserveBudget((string) $this->rekening->id, 2, 18000000.00, 2);
+        // Kuota murni bulan 2 adalah Rp 10.000.000 (tanpa carry-over dari bulan 1).
+        // Kunci pertama: Rp 8.000.000
+        $this->budgetService->reserveBudget((string) $this->rekening->id, 2, 8000000.00, 2);
 
         $context = $this->budgetService->getPopupAllocationData((string) $this->rekening->id, 2, 2);
         $this->assertEquals(2000000.00, $context['sisa_dapat_digunakan']);

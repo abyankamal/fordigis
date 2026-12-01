@@ -172,36 +172,12 @@ class BudgetReservationService implements BudgetReservationServiceInterface
         $realisasiCents = (int) round((float) $targetRow->realisasi_bulan * 100);
         $terkunciCents = (int) round((float) $targetRow->terkunci_bulan * 100);
 
-        $cumulativePrevCents = 0;
-        for ($m = 1; $m < $bulanDipilih; $m++) {
-            if ($prevRow = $rows->get($m)) {
-                $cumulativePrevCents += (int) round((float) $prevRow->alokasi_pagu * 100)
-                    - (int) round((float) $prevRow->realisasi_bulan * 100)
-                    - (int) round((float) $prevRow->terkunci_bulan * 100);
-            }
-        }
-
-        $futureCumulativeCents = 0;
-        $minFutureCumulativeCents = 0;
-        for ($k = $bulanDipilih + 1; $k <= 12; $k++) {
-            if ($futureRow = $rows->get($k)) {
-                $futureCumulativeCents += (int) round((float) $futureRow->alokasi_pagu * 100)
-                    - (int) round((float) $futureRow->realisasi_bulan * 100)
-                    - (int) round((float) $futureRow->terkunci_bulan * 100);
-
-                if ($futureCumulativeCents < $minFutureCumulativeCents) {
-                    $minFutureCumulativeCents = $futureCumulativeCents;
-                }
-            }
-        }
-
-        $effectiveCarryOverCents = $cumulativePrevCents + $minFutureCumulativeCents;
-        $totalTersediaCents = $paguMurniCents + $effectiveCarryOverCents;
+        $totalTersediaCents = $paguMurniCents;
         $sisaDapatDigunakanCents = max(0, $totalTersediaCents - $realisasiCents - $terkunciCents);
 
         return [
             'pagu_murni_bulan' => round($paguMurniCents / 100, 2),
-            'carry_over_lalu' => round($effectiveCarryOverCents / 100, 2),
+            'carry_over_lalu' => 0.0,
             'total_tersedia' => round($totalTersediaCents / 100, 2),
             'terkunci_komitmen' => round($terkunciCents / 100, 2),
             'sisa_dapat_digunakan' => round($sisaDapatDigunakanCents / 100, 2),

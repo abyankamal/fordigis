@@ -437,13 +437,6 @@ function handleConfirm() {
                                         </span>
                                     </div>
 
-                                    <div class="flex justify-between py-1 border-b border-dashed border-hairline text-semantic-success">
-                                        <span>(+) Carry-Over Bulan Lalu</span>
-                                        <span class="font-mono font-medium tabular-nums">
-                                            {{ formatRupiah(rakContext.carry_over_lalu) }}
-                                        </span>
-                                    </div>
-
                                     <div class="flex justify-between py-1 border-b border-hairline font-medium text-ink">
                                         <span>Total Plafon Tersedia</span>
                                         <span class="font-mono tabular-nums">

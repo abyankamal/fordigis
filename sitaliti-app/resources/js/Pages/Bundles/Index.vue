@@ -700,7 +700,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
                         </div>
 
                         <div>
-                            <label class="block font-bold text-ink mb-1.5 flex items-center justify-between">
+                            <label class="font-bold text-ink mb-1.5 flex items-center justify-between">
                                 <span>Pilih Kuitansi Lolos Verifikasi (Tier 1) *</span>
                                 <span class="text-ink-muted font-normal">Hanya kuitansi yang sah bertanda Lolos</span>
                             </label>
