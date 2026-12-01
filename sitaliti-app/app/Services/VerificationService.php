@@ -293,6 +293,10 @@ class VerificationService implements VerificationServiceInterface
                         throw new InvalidArgumentException('Kuitansi tidak dapat diloloskan tanpa minimal 1 berkas lampiran bukti.');
                     }
 
+                    if ($statusLama === 'REVISI_MINOR') {
+                        app(SppdScheduleService::class)->validateReadyForSubmission($kuitansi);
+                    }
+
                     $kategori = $kuitansi->rekening?->kategori_belanja ?? 'B.1';
                     $requiredItemIds = MasterChecklistItem::where('kategori_belanja', $kategori)
                         ->where('is_active', true)
@@ -381,6 +385,7 @@ class VerificationService implements VerificationServiceInterface
                     $kuitansi->update([
                         'status' => $newStatus,
                         'catatan_verifikasi' => $notes,
+                        'tenggat_sla' => null,
                         'verifikator_id' => $verifierUserId,
                         'tanggal_verifikasi' => now(),
                     ]);

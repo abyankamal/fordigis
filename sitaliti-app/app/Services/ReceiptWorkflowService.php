@@ -122,6 +122,7 @@ class ReceiptWorkflowService
             $kuitansi->update([
                 'status' => 'MENUNGGU_VERIFIKASI',
                 'tanggal_submit' => now(),
+                'tenggat_sla' => null,
             ]);
 
             $this->auditTrailService->log(
