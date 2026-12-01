@@ -19,15 +19,20 @@ class PegawaiApiController extends Controller
      */
     public function options(Request $request): JsonResponse
     {
+        $user = $request->user();
         $query = Pegawai::query()
             ->with('unitKerja:id,kode_unit,nama_unit');
 
-        if (! $request->boolean('include_inactive')) {
-            $query->where('is_active', true);
+        if (! $user || (! $user->isSkpdWide() && $user->unit_kerja_id === null)) {
+            $query->whereRaw('1 = 0');
+        } elseif (! $user->isSkpdWide()) {
+            $query->where('unit_kerja_id', $user->unit_kerja_id);
+        } elseif ($request->filled('unit_kerja_id')) {
+            $query->where('unit_kerja_id', (int) $request->input('unit_kerja_id'));
         }
 
-        if ($request->filled('unit_kerja_id')) {
-            $query->where('unit_kerja_id', (int) $request->input('unit_kerja_id'));
+        if (! $request->boolean('include_inactive')) {
+            $query->where('is_active', true);
         }
 
         if ($request->filled('search')) {
@@ -38,7 +43,7 @@ class PegawaiApiController extends Controller
 
         $items = $query->orderBy('nama')
             ->limit($limit)
-            ->get(['id', 'unit_kerja_id', 'status_kepegawaian', 'nip', 'nik', 'nama', 'jabatan', 'golongan', 'is_active']);
+            ->get(['id', 'unit_kerja_id', 'status_kepegawaian', 'nip', 'nama', 'jabatan', 'golongan', 'is_active']);
 
         return $this->successResponse($items, 'Daftar opsi pegawai berhasil dimuat');
     }

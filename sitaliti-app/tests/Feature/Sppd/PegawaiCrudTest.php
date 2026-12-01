@@ -181,4 +181,34 @@ class PegawaiCrudTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'PEGAWAI_IN_USE');
     }
+
+    public function test_options_endpoint_scopes_to_unit_kerja_and_omits_nik(): void
+    {
+        $pegawaiA = Pegawai::create([
+            'unit_kerja_id' => $this->kelurahanA->id,
+            'status_kepegawaian' => 'NON_ASN',
+            'nik' => '3205010101900001',
+            'nama' => 'Pegawai Unit A',
+            'jabatan' => 'Staf',
+            'is_active' => true,
+        ]);
+
+        Pegawai::create([
+            'unit_kerja_id' => $this->kelurahanB->id,
+            'status_kepegawaian' => 'NON_ASN',
+            'nik' => '3205010101900002',
+            'nama' => 'Pegawai Unit B',
+            'jabatan' => 'Staf',
+            'is_active' => true,
+        ]);
+
+        $res = $this->actingAs($this->bppA)
+            ->getJson("/api/v1/pegawai/options?unit_kerja_id={$this->kelurahanB->id}")
+            ->assertOk();
+
+        $items = $res->json('data');
+        $this->assertCount(1, $items);
+        $this->assertSame($pegawaiA->id, $items[0]['id']);
+        $this->assertArrayNotHasKey('nik', $items[0]);
+    }
 }
