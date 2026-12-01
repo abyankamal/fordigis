@@ -23,7 +23,7 @@ class BppAndKasubbagUserSeeder extends Seeder
 
         $accounts = [
             [
-                'email' => 'bpp.sukajaya@tarkid.garutkab.go.id',
+                'username' => 'bpp.sukajaya',
                 'name' => 'Fikri Akbar, S.Kom.',
                 'nip' => '199304022025041001',
                 'role' => 'BPP',
@@ -31,7 +31,7 @@ class BppAndKasubbagUserSeeder extends Seeder
                 'kode_unit' => '7.01.0.00.0.00.41.0012',
             ],
             [
-                'email' => 'bpp.pataruman@tarkid.garutkab.go.id',
+                'username' => 'bpp.pataruman',
                 'name' => 'Yadi Permana',
                 'nip' => '197712122014111001',
                 'role' => 'BPP',
@@ -39,7 +39,7 @@ class BppAndKasubbagUserSeeder extends Seeder
                 'kode_unit' => '7.01.0.00.0.00.41.0001',
             ],
             [
-                'email' => 'bpp.sukagalih@tarkid.garutkab.go.id',
+                'username' => 'bpp.sukagalih',
                 'name' => 'Sarip Muslim',
                 'nip' => '197206192014111001',
                 'role' => 'BPP',
@@ -47,7 +47,7 @@ class BppAndKasubbagUserSeeder extends Seeder
                 'kode_unit' => '7.01.0.00.0.00.41.0002',
             ],
             [
-                'email' => 'bpp.sukakarya@tarkid.garutkab.go.id',
+                'username' => 'bpp.sukakarya',
                 'name' => 'Doni Kusmawan',
                 'nip' => '197411152010011002',
                 'role' => 'BPP',
@@ -55,7 +55,7 @@ class BppAndKasubbagUserSeeder extends Seeder
                 'kode_unit' => '7.01.0.00.0.00.41.0009',
             ],
             [
-                'email' => 'bpp.jayawaras@tarkid.garutkab.go.id',
+                'username' => 'bpp.jayawaras',
                 'name' => 'Irvan Malik',
                 'nip' => '197805202010011002',
                 'role' => 'BPP',
@@ -63,7 +63,7 @@ class BppAndKasubbagUserSeeder extends Seeder
                 'kode_unit' => '7.01.0.00.0.00.41.0006',
             ],
             [
-                'email' => 'ppk@tarkid.garutkab.go.id',
+                'username' => 'ppk',
                 'name' => 'Mulfi Akbar',
                 'nip' => null,
                 'role' => 'VERIFIKATOR',
@@ -83,15 +83,16 @@ class BppAndKasubbagUserSeeder extends Seeder
                 : null;
 
             $user = User::updateOrCreate(
-                ['email' => $acc['email']],
+                ['username' => $acc['username']],
                 [
                     'name' => $pegawai?->nama ?? $acc['name'],
+                    'email' => null,
                     'nip' => $pegawai?->nip ?? $acc['nip'],
                     'role' => $acc['role'],
                     'jabatan' => $acc['jabatan'],
                     'unit_kerja_id' => $unit->id,
                     'password' => Hash::make('password'),
-                    'email_verified_at' => now(),
+                    'email_verified_at' => null,
                 ]
             );
 
