@@ -3,7 +3,7 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
-import { Link, useForm, usePage } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 
 defineProps({
     mustVerifyEmail: {
@@ -66,27 +66,6 @@ const form = useForm({
                 />
 
                 <InputError class="mt-2" :message="form.errors.email" />
-            </div>
-
-            <div v-if="mustVerifyEmail && user.email_verified_at === null">
-                <p class="mt-2 text-sm text-ink">
-                    Alamat email Anda belum terverifikasi.
-                    <Link
-                        :href="route('verification.send')"
-                        method="post"
-                        as="button"
-                        class="rounded-md text-sm text-ink-secondary underline hover:text-ink focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 transition-colors duration-150 ease-unslop"
-                    >
-                        Klik di sini untuk mengirim ulang email verifikasi.
-                    </Link>
-                </p>
-
-                <div
-                    v-show="status === 'verification-link-sent'"
-                    class="mt-2 text-sm font-medium text-semantic-success"
-                >
-                    Tautan verifikasi baru telah dikirim ke alamat email Anda.
-                </div>
             </div>
 
             <div class="flex items-center gap-4">

@@ -85,12 +85,6 @@ class DatabaseSeeder extends Seeder
                 'unit_kerja_id' => $kecamatan?->id,
             ],
             [
-                'name' => 'Kasubag Keuangan (PPK Kecamatan) - Alias Verifikator',
-                'email' => 'verifikator@tarkid.garutkab.go.id',
-                'role' => 'VERIFIKATOR',
-                'unit_kerja_id' => $kecamatan?->id,
-            ],
-            [
                 'name' => 'Camat Tarogong Kidul (KPA)',
                 'email' => 'camat@tarkid.garutkab.go.id',
                 'role' => 'KPA',
@@ -128,12 +122,6 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Bendahara Pengeluaran Pembantu (BPP) Kelurahan Pataruman',
                 'email' => 'bpp.pataruman@tarkid.garutkab.go.id',
-                'role' => 'BPP',
-                'unit_kerja_id' => $pataruman?->id,
-            ],
-            [
-                'name' => 'Bendahara Pengeluaran Pembantu (BPP) Kelurahan - Alias',
-                'email' => 'bpp@tarkid.garutkab.go.id',
                 'role' => 'BPP',
                 'unit_kerja_id' => $pataruman?->id,
             ],
