@@ -245,18 +245,58 @@ async function handleRecordSp2d() {
     });
 }
 
+const showSoftWarningModal = ref(false);
+const softWarningBundle = ref(null);
+const softWarningMissingDocs = ref([]);
+const isSubmittingSoftWarning = ref(false);
+
 async function openSubmitPpkModal(bundle) {
+    let targetBundle = bundle;
+    try {
+        const fresh = await settlementService.getBundleDetail(bundle.id);
+        if (fresh) targetBundle = fresh;
+    } catch {
+        // Fallback ke state lokal jika fetch detail gagal
+    }
+
+    const checklist = targetBundle.checklist_bagian_a || [];
+    const missing = checklist.filter((doc) => doc.required && !doc.uploaded_file);
+
+    if (missing.length > 0) {
+        softWarningBundle.value = targetBundle;
+        softWarningMissingDocs.value = missing;
+        showSoftWarningModal.value = true;
+        return;
+    }
+
     await confirm({
         title: 'Ajukan Bundel ke PPK',
-        message: `Ajukan bundel ${bundle.nomor_spp || bundle.nomor_bundel} ke PPK untuk pengesahan sebelum pencatatan SP2D?`,
+        message: `Ajukan bundel ${targetBundle.nomor_spp || targetBundle.nomor_bundel} ke PPK untuk pengesahan sebelum pencatatan SP2D?`,
         variant: 'primary',
         confirmText: 'Ajukan ke PPK',
         onConfirm: async () => {
-            const res = await settlementService.submitPpk(bundle.id);
+            const res = await settlementService.submitPpk(targetBundle.id);
             toast.success('Diajukan ke PPK', res.message || 'Bundel berhasil diajukan ke PPK.');
             await loadBundles();
         },
     });
+}
+
+async function confirmSoftWarningSubmit() {
+    if (!softWarningBundle.value) return;
+    isSubmittingSoftWarning.value = true;
+    try {
+        const res = await settlementService.submitPpk(softWarningBundle.value.id);
+        showSoftWarningModal.value = false;
+        softWarningBundle.value = null;
+        softWarningMissingDocs.value = [];
+        toast.success('Diajukan ke PPK', res.message || 'Bundel berhasil diajukan ke PPK.');
+        await loadBundles();
+    } catch (err) {
+        toast.error('Gagal Mengajukan', formatApiError(err, 'Gagal mengajukan bundel ke PPK.'));
+    } finally {
+        isSubmittingSoftWarning.value = false;
+    }
 }
 
 async function openApprovePpkModal(bundle) {
@@ -861,6 +901,56 @@ async function handleDeleteBundleDoc(bundle, doc) {
                     <GovButton variant="secondary" size="sm" @click="showTaxModal = false">Batal</GovButton>
                     <GovButton variant="primary" size="sm" :loading="isSavingTax" @click="submitTaxSettlement">
                         Simpan NTPN
+                    </GovButton>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Soft Warning Dokumen Wajib Belum Diunggah -->
+        <div
+            v-if="showSoftWarningModal"
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
+        >
+            <div class="bg-surface rounded-xl shadow-floating max-w-lg w-full border border-hairline overflow-hidden">
+                <div class="px-6 py-4 bg-amber-50 border-b border-amber-200 flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-bold text-amber-900">Peringatan Kelengkapan Dokumen Wajib</h3>
+                        <p class="text-xs text-amber-800 mt-0.5 font-mono">
+                            Bundel: {{ softWarningBundle?.nomor_spp || softWarningBundle?.nomor_bundel }}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showSoftWarningModal = false"
+                        class="text-amber-800 hover:text-amber-950 p-1 rounded"
+                        aria-label="Tutup"
+                    >
+                        <X class="w-4 h-4" :stroke-width="1.5" />
+                    </button>
+                </div>
+
+                <div class="p-6 space-y-3 text-xs text-ink">
+                    <p class="text-ink-secondary leading-relaxed">
+                        Dokumen berstatus <strong>Wajib</strong> berikut belum diunggah berkasnya. Anda tetap dapat mengajukan bundel ini ke PPK, atau batalkan untuk melengkapi berkas terlebih dahulu:
+                    </p>
+                    <ul class="list-disc pl-5 space-y-1 text-rose-700 font-medium max-h-48 overflow-y-auto">
+                        <li v-for="doc in softWarningMissingDocs" :key="doc.id || doc.name">
+                            {{ doc.name }}
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="px-6 py-3 bg-raised border-t border-hairline flex justify-end gap-2">
+                    <GovButton variant="secondary" size="sm" @click="showSoftWarningModal = false">
+                        Batal
+                    </GovButton>
+                    <GovButton
+                        variant="primary"
+                        size="sm"
+                        :loading="isSubmittingSoftWarning"
+                        @click="confirmSoftWarningSubmit"
+                    >
+                        Tetap Ajukan
                     </GovButton>
                 </div>
             </div>
