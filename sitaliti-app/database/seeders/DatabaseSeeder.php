@@ -68,28 +68,28 @@ class DatabaseSeeder extends Seeder
             // --- Akun Tingkat Kecamatan ---
             [
                 'name' => 'Bendahara Pengeluaran (BP) Kecamatan',
-                'username' => '',
+                'username' => 'bp',
                 'email' => null,
                 'role' => 'BP',
                 'unit_kerja_id' => $kecamatan?->id,
             ],
             [
                 'name' => 'Pejabat Pelaksana Teknis Kegiatan (PPTK) Kecamatan',
-                'username' => '',
+                'username' => 'pptk',
                 'email' => null,
                 'role' => 'PPTK',
                 'unit_kerja_id' => $kecamatan?->id,
             ],
             [
                 'name' => 'Kasubag Keuangan (PPK Kecamatan)',
-                'username' => '',
+                'username' => 'kasubag.keuangan',
                 'email' => null,
                 'role' => 'VERIFIKATOR',
                 'unit_kerja_id' => $kecamatan?->id,
             ],
             [
                 'name' => 'Camat Tarogong Kidul (KPA)',
-                'username' => '',
+                'username' => 'camat',
                 'email' => null,
                 'role' => 'KPA',
                 'unit_kerja_id' => $kecamatan?->id,
@@ -105,14 +105,14 @@ class DatabaseSeeder extends Seeder
             // --- Akun Tingkat Kelurahan Pataruman ---
             [
                 'name' => 'Lurah Pataruman',
-                'username' => '',
+                'username' => 'lurah.pataruman',
                 'email' => null,
                 'role' => 'LURAH',
                 'unit_kerja_id' => $pataruman?->id,
             ],
             [
                 'name' => 'PPTK Sarpras Kelurahan Pataruman',
-                'username' => '',
+                'username' => 'pptk.sarpras.pataruman',
                 'email' => null,
                 'role' => 'PPTK',
                 'unit_kerja_id' => $pataruman?->id,
@@ -120,7 +120,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'name' => 'PPTK Pemberdayaan Kelurahan Pataruman',
-                'username' => '',
+                'username' => 'pptk.pemberdayaan.pataruman',
                 'email' => null,
                 'role' => 'PPTK',
                 'unit_kerja_id' => $pataruman?->id,
@@ -128,7 +128,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'name' => 'Bendahara Pengeluaran Pembantu (BPP) Kelurahan Pataruman',
-                'username' => '',
+                'username' => 'bpp.pataruman',
                 'email' => null,
                 'role' => 'BPP',
                 'unit_kerja_id' => $pataruman?->id,
@@ -137,7 +137,7 @@ class DatabaseSeeder extends Seeder
             // --- Akun Tingkat Kelurahan Sukagalih ---
             [
                 'name' => 'Lurah Sukagalih',
-                'username' => '',
+                'username' => 'lurah.sukagalih',
                 'email' => null,
                 'role' => 'LURAH',
                 'unit_kerja_id' => $sukagalih?->id,

@@ -31,8 +31,8 @@ class UserManagementTest extends TestCase
         $this->kecamatan = UnitKerja::where('tipe', 'KECAMATAN')->firstOrFail();
         $this->pataruman = UnitKerja::where('nama_unit', 'Kelurahan Pataruman')->firstOrFail();
 
-        $this->adminUser = User::where('email', 'kasubag.keuangan@tarkid.garutkab.go.id')->firstOrFail();
-        $this->operatorUser = User::where('email', 'bp@tarkid.garutkab.go.id')->firstOrFail();
+        $this->adminUser = User::where('username', 'kasubag.keuangan')->firstOrFail();
+        $this->operatorUser = User::where('username', 'bp')->firstOrFail();
     }
 
     public function test_unauthorized_user_cannot_access_user_management_api(): void
@@ -119,7 +119,7 @@ class UserManagementTest extends TestCase
 
     public function test_admin_can_update_user_and_reassign_subkegiatan(): void
     {
-        $pptk = User::where('email', 'pptk.sarpras.pataruman@tarkid.garutkab.go.id')->firstOrFail();
+        $pptk = User::where('username', 'pptk.sarpras.pataruman')->firstOrFail();
 
         $payload = [
             'name' => 'PPTK Sarpras Pataruman Diperbarui',

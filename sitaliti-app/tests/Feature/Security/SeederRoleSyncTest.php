@@ -74,7 +74,7 @@ class SeederRoleSyncTest extends TestCase
         $sukagalih = UnitKerja::where('nama_unit', 'Kelurahan Sukagalih')->firstOrFail();
 
         // 1. Lurah Pataruman
-        $lurahPataruman = User::where('email', 'lurah.pataruman@tarkid.garutkab.go.id')->firstOrFail();
+        $lurahPataruman = User::where('username', 'lurah.pataruman')->firstOrFail();
         $this->assertEquals('LURAH', $lurahPataruman->role);
         $this->assertEquals($pataruman->id, $lurahPataruman->unit_kerja_id);
         $this->assertTrue($lurahPataruman->hasRole('LURAH'));
@@ -82,7 +82,7 @@ class SeederRoleSyncTest extends TestCase
         $this->assertFalse($lurahPataruman->can('kuitansi.lurah_approve'));
 
         // 2. PPTK Sarpras Pataruman
-        $pptkSarpras = User::where('email', 'pptk.sarpras.pataruman@tarkid.garutkab.go.id')->firstOrFail();
+        $pptkSarpras = User::where('username', 'pptk.sarpras.pataruman')->firstOrFail();
         $this->assertEquals('PPTK', $pptkSarpras->role);
         $this->assertEquals($pataruman->id, $pptkSarpras->unit_kerja_id);
         $sarprasAssignment = PptkSubkegiatanAssignment::where('user_id', $pptkSarpras->id)->firstOrFail();
@@ -90,7 +90,7 @@ class SeederRoleSyncTest extends TestCase
         $this->assertEquals($pataruman->id, $sarprasAssignment->unit_kerja_id);
 
         // 3. PPTK Pemberdayaan Pataruman
-        $pptkPemberdayaan = User::where('email', 'pptk.pemberdayaan.pataruman@tarkid.garutkab.go.id')->firstOrFail();
+        $pptkPemberdayaan = User::where('username', 'pptk.pemberdayaan.pataruman')->firstOrFail();
         $this->assertEquals('PPTK', $pptkPemberdayaan->role);
         $this->assertEquals($pataruman->id, $pptkPemberdayaan->unit_kerja_id);
         $pemberdayaanAssignment = PptkSubkegiatanAssignment::where('user_id', $pptkPemberdayaan->id)->firstOrFail();
@@ -98,7 +98,7 @@ class SeederRoleSyncTest extends TestCase
         $this->assertEquals($pataruman->id, $pemberdayaanAssignment->unit_kerja_id);
 
         // 4. Lurah Sukagalih
-        $lurahSukagalih = User::where('email', 'lurah.sukagalih@tarkid.garutkab.go.id')->firstOrFail();
+        $lurahSukagalih = User::where('username', 'lurah.sukagalih')->firstOrFail();
         $this->assertEquals('LURAH', $lurahSukagalih->role);
         $this->assertEquals($sukagalih->id, $lurahSukagalih->unit_kerja_id);
     }
@@ -111,17 +111,17 @@ class SeederRoleSyncTest extends TestCase
         $kecamatan = UnitKerja::where('tipe', 'KECAMATAN')->firstOrFail();
 
         $accounts = [
-            'bp@tarkid.garutkab.go.id' => 'BP',
-            'pptk@tarkid.garutkab.go.id' => 'PPTK',
-            'kasubag.keuangan@tarkid.garutkab.go.id' => 'VERIFIKATOR',
-            'camat@tarkid.garutkab.go.id' => 'KPA',
+            'bp' => 'BP',
+            'pptk' => 'PPTK',
+            'kasubag.keuangan' => 'VERIFIKATOR',
+            'camat' => 'KPA',
         ];
 
-        $this->assertNull(User::where('email', 'operator@tarkid.garutkab.go.id')->first());
-        $this->assertNull(User::where('email', 'operator.pataruman@tarkid.garutkab.go.id')->first());
+        $this->assertNull(User::where('username', 'operator')->first());
+        $this->assertNull(User::where('username', 'operator.pataruman')->first());
 
         foreach ($accounts as $email => $role) {
-            $user = User::where('email', $email)->firstOrFail();
+            $user = User::where('username', $email)->firstOrFail();
             $this->assertEquals($role, $user->role);
             $this->assertEquals($kecamatan->id, $user->unit_kerja_id);
             $this->assertTrue($user->hasRole($role));
@@ -140,7 +140,7 @@ class SeederRoleSyncTest extends TestCase
         $customNoEmail = User::create([
             'name' => 'Staf Tanpa Email',
             'username' => 'staf.tanpa.email',
-            'email' => null,
+            'username' => null,
             'role' => 'BPP',
             'unit_kerja_id' => $pataruman->id,
             'password' => Hash::make('SecretPass!1'),
@@ -156,7 +156,7 @@ class SeederRoleSyncTest extends TestCase
 
     public function test_reseeding_does_not_overwrite_existing_user_password(): void
     {
-        $user = User::where('email', 'bp@tarkid.garutkab.go.id')->firstOrFail();
+        $user = User::where('username', 'bp')->firstOrFail();
         $user->update(['password' => Hash::make('MyCustomStrongPass!99')]);
 
         $this->seed(DatabaseSeeder::class);
@@ -168,7 +168,7 @@ class SeederRoleSyncTest extends TestCase
 
     public function test_changing_user_role_revokes_previous_spatie_role(): void
     {
-        $user = User::where('email', 'bp@tarkid.garutkab.go.id')->firstOrFail();
+        $user = User::where('username', 'bp')->firstOrFail();
         $this->assertTrue($user->hasRole('BP'));
 
         $user->update(['role' => 'PPTK']);
@@ -195,7 +195,7 @@ class SeederRoleSyncTest extends TestCase
 
     public function test_production_seeder_skips_test_user_and_uses_configured_password(): void
     {
-        User::where('email', 'test@example.com')->delete();
+        User::where('username', 'test@example.com')->delete();
 
         $originalEnv = app()->environment();
         app()->detectEnvironment(fn () => 'production');
@@ -204,17 +204,17 @@ class SeederRoleSyncTest extends TestCase
             config(['app.seed_initial_password' => 'ProdInitialPass#2026']);
             $this->artisan('db:seed', ['--force' => true])->assertSuccessful();
 
-            $this->assertNull(User::where('email', 'test@example.com')->first());
+            $this->assertNull(User::where('username', 'test@example.com')->first());
 
             // Akun baru (jika belum ada) akan memakai configured password;
             // akun yang sudah ada di setUp tetap tidak tertimpa password-nya.
-            $operator = User::where('email', 'bp@tarkid.garutkab.go.id')->firstOrFail();
+            $operator = User::where('username', 'bp')->firstOrFail();
             $this->assertTrue(Hash::check('password', $operator->password));
 
             // Verifikasi pembuatan user baru di production memakai configured password
             $operator->delete();
             $this->artisan('db:seed', ['--force' => true])->assertSuccessful();
-            $recreated = User::where('email', 'bp@tarkid.garutkab.go.id')->firstOrFail();
+            $recreated = User::where('username', 'bp')->firstOrFail();
             $this->assertTrue(Hash::check('ProdInitialPass#2026', $recreated->password));
         } finally {
             app()->detectEnvironment(fn () => $originalEnv);

@@ -285,11 +285,11 @@ class BudgetReservationTest extends TestCase
 
         $rekeningId = (string) $rekening->id;
 
-        // 1. Validasi alokasi popup membaca database dan menghitung carry-over
+        // 1. Validasi alokasi popup membaca database sesuai kuota murni bulan (tanpa carry-over)
         $data = $this->service->getPopupAllocationData($rekeningId, 2, 2);
-        $this->assertEquals(4000000.00, $data['carry_over_lalu']);
-        $this->assertEquals(19000000.00, $data['total_tersedia']);
-        $this->assertEquals(19000000.00, $data['sisa_dapat_digunakan']);
+        $this->assertEquals(0.0, $data['carry_over_lalu']);
+        $this->assertEquals(15000000.00, $data['total_tersedia']);
+        $this->assertEquals(15000000.00, $data['sisa_dapat_digunakan']);
 
         // 2. Reserve budget mengunci baris database secara atomik
         $this->service->reserveBudget($rekeningId, 2, 3000000.00, 2);
@@ -399,12 +399,13 @@ class BudgetReservationTest extends TestCase
 
         $rekeningId = (string) $rekening->id;
 
-        $this->service->reserveBudget($rekeningId, 2, 18000000.00, 3);
+        $this->service->reserveBudget($rekeningId, 2, 8000000.00, 3);
 
+        // Bulan 3 tetap murni sesuai jatahnya Rp 10 jt (tanpa carry-over dari Bulan 1 maupun Bulan 2)
         $dataBulan3 = $this->service->getPopupAllocationData($rekeningId, 3, 3);
-        $this->assertEquals(2000000.0, $dataBulan3['carry_over_lalu']);
-        $this->assertEquals(12000000.0, $dataBulan3['total_tersedia']);
-        $this->assertEquals(12000000.0, $dataBulan3['sisa_dapat_digunakan']);
+        $this->assertEquals(0.0, $dataBulan3['carry_over_lalu']);
+        $this->assertEquals(10000000.0, $dataBulan3['total_tersedia']);
+        $this->assertEquals(10000000.0, $dataBulan3['sisa_dapat_digunakan']);
 
         $this->expectException(PaguOverlimitException::class);
         $this->service->reserveBudget($rekeningId, 3, 15000000.00, 3);
@@ -439,20 +440,17 @@ class BudgetReservationTest extends TestCase
 
         $rekeningId = (string) $rekening->id;
 
-        // Bulan 3 mengunci Rp 15 jt lebih dulu
-        $this->service->reserveBudget($rekeningId, 3, 15000000.00, 3);
+        // Bulan 3 mengunci sesuai jatah murni bulan 3 (Rp 10 jt), dan Bulan 2 tetap murni Rp 10 jt
+        $this->service->reserveBudget($rekeningId, 3, 10000000.00, 3);
 
         $dataBulan2 = $this->service->getPopupAllocationData($rekeningId, 2, 3);
-        $this->assertEquals(5000000.0, $dataBulan2['carry_over_lalu']);
-        $this->assertEquals(
-            $dataBulan2['pagu_murni_bulan'] + $dataBulan2['carry_over_lalu'],
-            $dataBulan2['total_tersedia']
-        );
+        $this->assertEquals(0.0, $dataBulan2['carry_over_lalu']);
+        $this->assertEquals($dataBulan2['pagu_murni_bulan'], $dataBulan2['total_tersedia']);
         $this->assertEquals(
             $dataBulan2['total_tersedia'] - $dataBulan2['terkunci_komitmen'],
             $dataBulan2['sisa_dapat_digunakan']
         );
-        $this->assertEquals(15000000.0, $dataBulan2['sisa_dapat_digunakan']);
+        $this->assertEquals(10000000.0, $dataBulan2['sisa_dapat_digunakan']);
 
         // Bulan 4 tetap LOCKED_FUTURE dengan sisa 0
         $dataBulan4 = $this->service->getPopupAllocationData($rekeningId, 4, 3);
