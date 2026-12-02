@@ -385,11 +385,16 @@ class SettlementService implements SettlementServiceInterface
      */
     public function recordSipdSp2d(int|string $bundleId, string $nomorSp2d, ?string $nomorSpp = null, ?string $tanggalSp2d = null, ?User $actor = null): PengajuanSpj
     {
-        if ($actor && ($actor->isReadOnlyRole() || $actor->isKelurahanScoped())) {
+        if ($actor && ($actor->isReadOnlyRole() || $actor->isKelurahanScoped() || ($actor->role !== 'BP' && ! $actor->hasRole('BP')))) {
             throw new InvalidArgumentException('Hanya BP Kecamatan yang berwenang mencatat nomor SP2D SIPD-RI.');
         }
 
-        return DB::transaction(function () use ($bundleId, $nomorSp2d, $nomorSpp, $tanggalSp2d, $actor) {
+        $normalizedNomorSp2d = trim($nomorSp2d);
+        if ($normalizedNomorSp2d === '') {
+            throw new InvalidArgumentException('Nomor SP2D SIPD-RI wajib diisi.');
+        }
+
+        return DB::transaction(function () use ($bundleId, $normalizedNomorSp2d, $nomorSpp, $tanggalSp2d, $actor) {
             $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId, ['activeItems.kuitansi'], lockForUpdate: true);
 
             if ($bundle->status_bundel === 'SYNCED_SIPD') {
@@ -400,16 +405,59 @@ class SettlementService implements SettlementServiceInterface
                 throw new InvalidArgumentException("Bundel {$bundle->nomor_bundel} harus berstatus DISETUJUI_PPK sebelum dapat dicatat SP2D. Status saat ini: {$bundle->status_bundel}.");
             }
 
+            $duplicateExists = PengajuanSpj::whereRaw('LOWER(nomor_sp2d_sipd) = ?', [mb_strtolower($normalizedNomorSp2d, 'UTF-8')])
+                ->where('id', '!=', $bundle->id)
+                ->exists();
+
+            if ($duplicateExists) {
+                throw new InvalidArgumentException("Nomor SP2D SIPD-RI '{$normalizedNomorSp2d}' sudah tercatat pada bundel SPJ lain.");
+            }
+
+            // Agregasi total bruto dalam sen integer per (anggaran_rekening_id, bulan_anggaran)
+            // dan urutkan secara numerik untuk menjaga urutan lock deterministik anti-deadlock.
+            $aggregatedBuckets = [];
+            foreach ($bundle->activeItems as $item) {
+                $kuitansi = $item->kuitansi;
+                if (! $kuitansi) {
+                    continue;
+                }
+
+                $rekeningId = (int) $kuitansi->anggaran_rekening_id;
+                $bulan = (int) $kuitansi->bulan_anggaran;
+                $bucketKey = "{$rekeningId}:{$bulan}";
+
+                if (! isset($aggregatedBuckets[$bucketKey])) {
+                    $aggregatedBuckets[$bucketKey] = [
+                        'rekening_id' => $rekeningId,
+                        'bulan' => $bulan,
+                        'cents' => 0,
+                    ];
+                }
+
+                $aggregatedBuckets[$bucketKey]['cents'] += (int) round((float) $kuitansi->nominal_bruto * 100);
+            }
+
+            $sortedBuckets = array_values($aggregatedBuckets);
+            usort($sortedBuckets, static function (array $a, array $b): int {
+                return [$a['rekening_id'], $a['bulan']] <=> [$b['rekening_id'], $b['bulan']];
+            });
+
+            foreach ($sortedBuckets as $bucket) {
+                if ($bucket['cents'] <= 0) {
+                    continue;
+                }
+
+                // Eksekusi pemindahan kuncian pagu menjadi realisasi definitif di ledger & RAK
+                $this->budgetService->settleBudget(
+                    (string) $bucket['rekening_id'],
+                    $bucket['bulan'],
+                    $bucket['cents'] / 100
+                );
+            }
+
             foreach ($bundle->activeItems as $item) {
                 $kuitansi = $item->kuitansi;
                 if ($kuitansi) {
-                    // Eksekusi pemindahan kuncian pagu menjadi realisasi definitif di ledger & RAK
-                    $this->budgetService->settleBudget(
-                        (string) $kuitansi->anggaran_rekening_id,
-                        $kuitansi->bulan_anggaran,
-                        (float) $kuitansi->nominal_bruto
-                    );
-
                     $kuitansi->update(['status' => 'SELESAI_SP2D']);
 
                     $this->auditTrailService->log(
@@ -417,10 +465,10 @@ class SettlementService implements SettlementServiceInterface
                         'SP2D_SETTLED',
                         'DIBUNDEL',
                         'SELESAI_SP2D',
-                        "Pencairan SP2D SIPD-RI terkonfirmasi: {$nomorSp2d}",
+                        "Pencairan SP2D SIPD-RI terkonfirmasi: {$normalizedNomorSp2d}",
                         $actor,
                         [
-                            'nomor_sp2d' => $nomorSp2d,
+                            'nomor_sp2d' => $normalizedNomorSp2d,
                             'nomor_spp' => $nomorSpp ?? $bundle->nomor_spp_sipd,
                             'pengajuan_spj_id' => $bundle->id,
                             'realisasi_pagu' => (float) $kuitansi->nominal_bruto,
@@ -429,12 +477,21 @@ class SettlementService implements SettlementServiceInterface
                 }
             }
 
-            $bundle->update([
-                'status_bundel' => 'SYNCED_SIPD',
-                'nomor_sp2d_sipd' => $nomorSp2d,
-                'nomor_spp_sipd' => $nomorSpp ?? $bundle->nomor_spp_sipd,
-                'tanggal_sp2d' => $tanggalSp2d ?? now()->toDateString(),
-            ]);
+            try {
+                $bundle->update([
+                    'status_bundel' => 'SYNCED_SIPD',
+                    'nomor_sp2d_sipd' => $normalizedNomorSp2d,
+                    'nomor_spp_sipd' => $nomorSpp ?? $bundle->nomor_spp_sipd,
+                    'tanggal_sp2d' => $tanggalSp2d ?? now()->toDateString(),
+                ]);
+            } catch (QueryException $e) {
+                $sqlState = $e->errorInfo[0] ?? $e->getCode();
+                if (in_array((string) $sqlState, ['23000', '23505'], true)) {
+                    throw new InvalidArgumentException("Nomor SP2D SIPD-RI '{$normalizedNomorSp2d}' sudah tercatat pada bundel SPJ lain.");
+                }
+
+                throw $e;
+            }
 
             return $bundle->fresh(['unitKerja', 'creator', 'activeItems.kuitansi']);
         });
