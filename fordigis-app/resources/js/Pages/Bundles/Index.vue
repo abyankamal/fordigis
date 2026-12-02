@@ -225,22 +225,41 @@ function openSp2dModal(bundle) {
     showSp2dModal.value = true;
 }
 
+function closeSp2dModal() {
+    showSp2dModal.value = false;
+    selectedBundleForSp2d.value = null;
+}
+
 async function handleRecordSp2d() {
-    if (!sp2dForm.value.nomor_sp2d?.trim()) {
+    const trimmedNomorSp2d = sp2dForm.value.nomor_sp2d?.trim() || '';
+    if (!trimmedNomorSp2d) {
         toast.error('Nomor SP2D Wajib', 'Nomor SP2D SIPD-RI wajib diisi.');
         return;
     }
 
+    const bundleId = selectedBundleForSp2d.value?.id;
+    if (!bundleId) return;
+
     await confirm({
         title: 'Konfirmasi Pembukuan SP2D',
-        message: `Catat SP2D ${sp2dForm.value.nomor_sp2d}? Tindakan ini akan memindahkan anggaran terkunci menjadi realisasi belanja definitif di sistem.`,
+        message: `Catat SP2D ${trimmedNomorSp2d}? Tindakan ini akan memindahkan anggaran terkunci menjadi realisasi belanja definitif di sistem.`,
         variant: 'primary',
         confirmText: 'Ya, Catat SP2D',
         onConfirm: async () => {
-            const res = await settlementService.recordSp2d(selectedBundleForSp2d.value.id, sp2dForm.value);
-            showSp2dModal.value = false;
-            toast.success('SP2D Dicatat', res.message || 'Nomor SP2D SIPD-RI berhasil dicatat.');
-            await loadBundles();
+            isSubmittingSp2d.value = true;
+            try {
+                const payload = {
+                    ...sp2dForm.value,
+                    nomor_sp2d: trimmedNomorSp2d,
+                    nomor_spp: sp2dForm.value.nomor_spp?.trim() || '',
+                };
+                const res = await settlementService.recordSp2d(bundleId, payload);
+                closeSp2dModal();
+                toast.success('SP2D Dicatat', res.message || 'Nomor SP2D SIPD-RI berhasil dicatat.');
+                await loadBundles();
+            } finally {
+                isSubmittingSp2d.value = false;
+            }
         },
     });
 }
@@ -749,7 +768,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
 
         <!-- Modal Pencatatan Nomor SP2D SIPD-RI (Camat / KPA) -->
         <div v-if="showSp2dModal" class="fixed inset-0 z-50 overflow-y-auto">
-            <div class="fixed inset-0 bg-ink/40" @click="showSp2dModal = false"></div>
+            <div class="fixed inset-0 bg-ink/40" @click="closeSp2dModal"></div>
             <div class="flex min-h-full items-center justify-center p-4">
                 <div class="relative w-full max-w-lg rounded-xl bg-surface shadow-floating border border-hairline overflow-hidden">
                     <div class="bg-surface text-ink border-b border-hairline px-6 py-4 flex items-center justify-between">
@@ -761,7 +780,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                 Bundel: {{ selectedBundleForSp2d?.nomor_bundel || selectedBundleForSp2d?.nomor_spp }}
                             </p>
                         </div>
-                        <button type="button" @click="showSp2dModal = false" class="text-ink-muted hover:text-ink p-1 rounded" aria-label="Tutup"><X class="w-4 h-4" :stroke-width="1.5" /></button>
+                        <button type="button" @click="closeSp2dModal" class="text-ink-muted hover:text-ink p-1 rounded" aria-label="Tutup"><X class="w-4 h-4" :stroke-width="1.5" /></button>
                     </div>
 
                     <div class="p-6 space-y-4 text-xs">
@@ -817,7 +836,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
                     </div>
 
                     <div class="bg-raised px-6 py-4 border-t border-hairline flex justify-end gap-3">
-                        <GovButton variant="secondary" size="sm" @click="showSp2dModal = false">Batal</GovButton>
+                        <GovButton variant="secondary" size="sm" @click="closeSp2dModal">Batal</GovButton>
                         <GovButton
                             variant="success"
                             size="sm"
