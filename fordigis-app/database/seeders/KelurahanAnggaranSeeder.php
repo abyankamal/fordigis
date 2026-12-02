@@ -73,7 +73,7 @@ class KelurahanAnggaranSeeder extends Seeder
                 if (isset($account['assignment_subkegiatan'])) {
                     PptkSubkegiatanAssignment::firstOrCreate([
                         'user_id' => $user->id,
-                        'kode_subkegiatan' => $account['assignment_subkegiatan'],
+                        'kode_sub_kegiatan' => $account['assignment_subkegiatan'],
                     ]);
                 }
             }
