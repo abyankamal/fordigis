@@ -136,17 +136,41 @@ class BudgetReservationService implements BudgetReservationServiceInterface
      */
     public function settleBudget(string $anggaranRekeningId, int $bulan, float $nominalRealisasi): void
     {
+        if ($bulan < 1 || $bulan > 12) {
+            throw new InvalidArgumentException("Bulan anggaran tidak valid: {$bulan}. Harus antara 1 dan 12.");
+        }
+
+        if ($nominalRealisasi <= 0.0) {
+            throw new InvalidArgumentException('Nominal realisasi belanja harus lebih besar dari nol.');
+        }
+
         DB::transaction(function () use ($anggaranRekeningId, $bulan, $nominalRealisasi) {
             $targetRow = AnggaranKasBulanan::where('anggaran_rekening_id', $anggaranRekeningId)
                 ->where('bulan', $bulan)
                 ->lockForUpdate()
                 ->first();
 
-            if ($targetRow) {
-                $targetRow->terkunci_bulan = max(0.0, (float) $targetRow->terkunci_bulan - $nominalRealisasi);
-                $targetRow->realisasi_bulan = (float) $targetRow->realisasi_bulan + $nominalRealisasi;
-                $targetRow->save();
+            if (! $targetRow) {
+                throw new PaguOverlimitException("Alokasi RAK bulan {$bulan} untuk rekening {$anggaranRekeningId} belum tersedia.");
             }
+
+            $nominalCents = (int) round($nominalRealisasi * 100);
+            $terkunciCents = (int) round((float) $targetRow->terkunci_bulan * 100);
+            $realisasiCents = (int) round((float) $targetRow->realisasi_bulan * 100);
+
+            if ($terkunciCents < $nominalCents) {
+                throw new PaguOverlimitException(
+                    sprintf(
+                        'Pagu terkunci tidak mencukupi untuk dibukukan menjadi realisasi. Terkunci: Rp %s, Realisasi: Rp %s.',
+                        number_format($terkunciCents / 100, 2, ',', '.'),
+                        number_format($nominalCents / 100, 2, ',', '.')
+                    )
+                );
+            }
+
+            $targetRow->terkunci_bulan = ($terkunciCents - $nominalCents) / 100;
+            $targetRow->realisasi_bulan = ($realisasiCents + $nominalCents) / 100;
+            $targetRow->save();
         });
     }
 
