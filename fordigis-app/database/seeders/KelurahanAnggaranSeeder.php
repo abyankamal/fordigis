@@ -2,81 +2,95 @@
 
 namespace Database\Seeders;
 
-use App\Models\AnggaranRekening;
+use App\Models\PptkSubkegiatanAssignment;
 use App\Models\UnitKerja;
+use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class KelurahanAnggaranSeeder extends Seeder
 {
     /**
-     * Seed semua unit kerja kelurahan, akun BPP kelurahan, serta kode rekening & anggarannya.
+     * Seed akun seluruh kelurahan beserta kode rekening dan anggaran dari file RAK Excel.
      */
     public function run(): void
     {
-        $this->call([
-            UnitKerjaSeeder::class,
-            BppAndKasubbagUserSeeder::class,
-        ]);
+        $isLocalOrTesting = app()->environment(['local', 'testing']);
+        $seedPassword = config('app.seed_initial_password');
 
+        if (! $isLocalOrTesting && (empty($seedPassword) || $seedPassword === 'password')) {
+            throw new \RuntimeException('SEED_INITIAL_PASSWORD wajib disetel (dan bukan "password") pada environment non-local.');
+        }
+
+        $plainPassword = is_string($seedPassword) && $seedPassword !== '' ? $seedPassword : 'password';
+
+        // 1. Pastikan semua akun untuk 5 kelurahan tersedia
         $kelurahans = UnitKerja::where('tipe', 'KELURAHAN')->get();
 
-        $kodeRekenings = [
-            [
-                'kode_sub_kegiatan' => '7.01.03.2.01.0001',
-                'nama_sub_kegiatan' => 'Kegiatan Pemberdayaan Kelurahan',
-                'kode_rekening' => '5.1.02.01.01.0024',
-                'nama_rekening' => 'Belanja Alat/Bahan untuk Kegiatan Kantor - Alat Tulis Kantor',
-                'pagu_murni' => 15000000,
-                'pagu_perubahan' => 15000000,
-                'kategori_belanja' => 'OPERASI',
-            ],
-            [
-                'kode_sub_kegiatan' => '7.01.03.2.01.0001',
-                'nama_sub_kegiatan' => 'Kegiatan Pemberdayaan Kelurahan',
-                'kode_rekening' => '5.1.02.01.01.0052',
-                'nama_rekening' => 'Belanja Makanan dan Minuman Rapat',
-                'pagu_murni' => 25000000,
-                'pagu_perubahan' => 25000000,
-                'kategori_belanja' => 'OPERASI',
-            ],
-            [
-                'kode_sub_kegiatan' => '7.01.03.2.01.0001',
-                'nama_sub_kegiatan' => 'Kegiatan Pemberdayaan Kelurahan',
-                'kode_rekening' => '5.1.02.02.01.0003',
-                'nama_rekening' => 'Honorarium Narasumber atau Pembahas, Moderator, Pembawa Acara, dan Panitia',
-                'pagu_murni' => 20000000,
-                'pagu_perubahan' => 20000000,
-                'kategori_belanja' => 'OPERASI',
-            ],
-            [
-                'kode_sub_kegiatan' => '7.01.03.2.01.0001',
-                'nama_sub_kegiatan' => 'Kegiatan Pemberdayaan Kelurahan',
-                'kode_rekening' => '5.1.02.04.01.0001',
-                'nama_rekening' => 'Belanja Perjalanan Dinas Biasa',
-                'pagu_murni' => 10000000,
-                'pagu_perubahan' => 10000000,
-                'kategori_belanja' => 'OPERASI',
-            ],
-        ];
-
         foreach ($kelurahans as $kelurahan) {
-            foreach ($kodeRekenings as $rek) {
-                AnggaranRekening::updateOrCreate(
+            $slug = Str::slug(str_replace('Kelurahan ', '', $kelurahan->nama_unit), '');
+            $namaSingkat = str_replace('Kelurahan ', '', $kelurahan->nama_unit);
+
+            $accounts = [
+                [
+                    'name' => "Lurah {$namaSingkat}",
+                    'username' => "lurah.{$slug}",
+                    'role' => 'LURAH',
+                ],
+                [
+                    'name' => "Bendahara Pengeluaran Pembantu (BPP) Kelurahan {$namaSingkat}",
+                    'username' => "bpp.{$slug}",
+                    'role' => 'BPP',
+                ],
+                [
+                    'name' => "PPTK Sarpras Kelurahan {$namaSingkat}",
+                    'username' => "pptk.sarpras.{$slug}",
+                    'role' => 'PPTK',
+                    'assignment_subkegiatan' => '7.01.03.2.02.0002',
+                ],
+                [
+                    'name' => "PPTK Pemberdayaan Kelurahan {$namaSingkat}",
+                    'username' => "pptk.pemberdayaan.{$slug}",
+                    'role' => 'PPTK',
+                    'assignment_subkegiatan' => '7.01.03.2.02.0003',
+                ],
+            ];
+
+            foreach ($accounts as $account) {
+                $user = User::updateOrCreate(
+                    ['username' => $account['username']],
                     [
+                        'name' => $account['name'],
+                        'email' => null,
+                        'password' => Hash::make($plainPassword),
                         'unit_kerja_id' => $kelurahan->id,
-                        'kode_sub_kegiatan' => $rek['kode_sub_kegiatan'],
-                        'kode_rekening' => $rek['kode_rekening'],
-                    ],
-                    [
-                        'nama_sub_kegiatan' => $rek['nama_sub_kegiatan'],
-                        'nama_rekening' => $rek['nama_rekening'],
-                        'pagu_murni' => $rek['pagu_murni'],
-                        'pagu_perubahan' => $rek['pagu_perubahan'],
-                        'kategori_belanja' => $rek['kategori_belanja'],
-                        'is_leaf' => true,
+                        'is_active' => true,
                     ]
                 );
+
+                $user->syncRoles([$account['role']]);
+
+                if (isset($account['assignment_subkegiatan'])) {
+                    PptkSubkegiatanAssignment::firstOrCreate([
+                        'user_id' => $user->id,
+                        'kode_subkegiatan' => $account['assignment_subkegiatan'],
+                    ]);
+                }
             }
+        }
+
+        // 2. Import kode rekening dan anggaran dari file RAK Excel
+        $rakFilename = 'RAK_Belanja_7.01.0.00.0.00.41.0000 - Kecamatan Tarogong Kidul.xlsx';
+        $rakPath = collect([
+            storage_path('app/rak/'.$rakFilename),
+            base_path('../'.$rakFilename),
+        ])->first(fn (string $path) => file_exists($path));
+
+        if ($rakPath) {
+            $this->command->call('sitaliti:import-rak', ['file' => $rakPath]);
+        } else {
+            $this->command?->warn("File RAK tidak ditemukan: {$rakFilename}");
         }
     }
 }
