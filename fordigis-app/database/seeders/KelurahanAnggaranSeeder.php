@@ -65,7 +65,6 @@ class KelurahanAnggaranSeeder extends Seeder
                         'email' => null,
                         'password' => Hash::make($plainPassword),
                         'unit_kerja_id' => $kelurahan->id,
-                        'is_active' => true,
                     ]
                 );
 
