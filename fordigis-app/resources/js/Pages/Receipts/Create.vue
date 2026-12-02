@@ -26,20 +26,36 @@ const isValidatingTax = ref(false);
 const validationResult = ref(null);
 
 // Form State
-const form = ref({
-    nomor_bukti: '',
-    tanggal_bukti: new Date().toISOString().split('T')[0],
-    nama_penerima: '',
-    npwp_penerima: '',
-    has_npwp: false,
-    golongan_asn: 'GOLONGAN_III',
-    is_sewa_kendaraan: false,
-    is_pkp: true,
-    uraian_belanja: '',
-    items: [
-        { nama_barang: '', volume: 1, satuan: 'Pcs', harga_satuan: 0 },
-    ],
-});
+function createDefaultForm() {
+    return {
+        nomor_bukti: '',
+        tanggal_bukti: new Date().toISOString().split('T')[0],
+        nama_penerima: '',
+        npwp_penerima: '',
+        has_npwp: false,
+        golongan_asn: 'GOLONGAN_III',
+        is_sewa_kendaraan: false,
+        is_pkp: true,
+        uraian_belanja: '',
+        items: [
+            { nama_barang: '', volume: 1, satuan: 'Pcs', harga_satuan: 0 },
+        ],
+    };
+}
+
+const form = ref(createDefaultForm());
+
+function resetForm() {
+    sessionStorage.removeItem('sitaliti_budget_context');
+    savedReceiptId.value = null;
+    validationResult.value = null;
+    form.value = createDefaultForm();
+    checklistItems.value = [];
+    sppdPeserta.value = [];
+    sppdGroupPhoto.value = null;
+    sppdRemoveGroupPhoto.value = false;
+    sppdHasConflict.value = false;
+}
 
 const categoryCode = computed(() => {
     const raw = String(budgetContext.value?.account?.kategori || 'B.1').toUpperCase();
@@ -325,6 +341,7 @@ async function handleSubmitDraft(andSubmit = true) {
         if (andSubmit) {
             await receiptService.submitReceipt(receiptId);
         }
+        resetForm();
         router.visit(route('receipts.index'));
     } catch (err) {
         const errData = err.response?.data?.error;
