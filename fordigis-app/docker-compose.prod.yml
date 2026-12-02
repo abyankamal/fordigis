@@ -1,6 +1,6 @@
 services:
-    sitaliti.app:
-        image: 'sitaliti-app:prod'
+    fordigis.app:
+        image: 'fordigis-app:prod'
         build:
             context: .
             dockerfile: docker/prod/Dockerfile
@@ -13,13 +13,13 @@ services:
         volumes:
             - '.:/var/www/html'
         networks:
-            - sitaliti
+            - fordigis
         depends_on:
             pgsql:
                 condition: service_healthy
 
-    sitaliti.scheduler:
-        image: 'sitaliti-app:prod'
+    fordigis.scheduler:
+        image: 'fordigis-app:prod'
         restart: unless-stopped
         env_file:
             - .env
@@ -28,7 +28,7 @@ services:
         volumes:
             - '.:/var/www/html'
         networks:
-            - sitaliti
+            - fordigis
         depends_on:
             pgsql:
                 condition: service_healthy
@@ -38,29 +38,29 @@ services:
         restart: unless-stopped
         environment:
             PGPASSWORD: '${DB_PASSWORD:?DB_PASSWORD wajib diisi di .env}'
-            POSTGRES_DB: '${DB_DATABASE:-sitaliti}'
-            POSTGRES_USER: '${DB_USERNAME:-sitaliti}'
+            POSTGRES_DB: '${DB_DATABASE:-fordigis}'
+            POSTGRES_USER: '${DB_USERNAME:-fordigis}'
             POSTGRES_PASSWORD: '${DB_PASSWORD:?DB_PASSWORD wajib diisi di .env}'
         volumes:
-            - 'sitaliti-pgsql:/var/lib/postgresql/data'
+            - 'fordigis-pgsql:/var/lib/postgresql/data'
         networks:
-            - sitaliti
+            - fordigis
         healthcheck:
             test:
                 - CMD
                 - pg_isready
                 - '-q'
                 - '-d'
-                - '${DB_DATABASE:-sitaliti}'
+                - '${DB_DATABASE:-fordigis}'
                 - '-U'
-                - '${DB_USERNAME:-sitaliti}'
+                - '${DB_USERNAME:-fordigis}'
             retries: 5
             timeout: 5s
 
 networks:
-    sitaliti:
+    fordigis:
         driver: bridge
 
 volumes:
-    sitaliti-pgsql:
+    fordigis-pgsql:
         driver: local

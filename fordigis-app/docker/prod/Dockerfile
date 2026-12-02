@@ -19,8 +19,8 @@ RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
     && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
-    && printf '<Directory /var/www/html/public>\n\tOptions Indexes FollowSymLinks\n\tAllowOverride All\n\tRequire all granted\n</Directory>\n' > /etc/apache2/conf-available/sitaliti.conf \
-    && a2enconf sitaliti
+    && printf '<Directory /var/www/html/public>\n\tOptions Indexes FollowSymLinks\n\tAllowOverride All\n\tRequire all granted\n</Directory>\n' > /etc/apache2/conf-available/fordigis.conf \
+    && a2enconf fordigis
 
 # PHP upload & memory configuration
 COPY docker/prod/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
