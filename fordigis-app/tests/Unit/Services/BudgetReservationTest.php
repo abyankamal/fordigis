@@ -457,4 +457,36 @@ class BudgetReservationTest extends TestCase
         $this->assertEquals('LOCKED_FUTURE', $dataBulan4['status_lock']);
         $this->assertEquals(0.0, $dataBulan4['sisa_dapat_digunakan']);
     }
+
+    /**
+     * Test 14: settleBudget melempar PaguOverlimitException jika baris RAK tidak ditemukan.
+     */
+    public function test_settle_budget_melempar_pagu_overlimit_jika_rak_tidak_ditemukan(): void
+    {
+        $this->expectException(PaguOverlimitException::class);
+
+        $this->service->settleBudget('999999', 5, 100000.00);
+    }
+
+    /**
+     * Test 15: settleBudget melempar PaguOverlimitException jika terkunci_bulan lebih kecil dari nominal realisasi.
+     */
+    public function test_settle_budget_menolak_underflow_terkunci_bulan(): void
+    {
+        $rekeningId = (string) $this->defaultRekening->id;
+        $this->service->reserveBudget($rekeningId, 2, 1000000.00);
+
+        $this->expectException(PaguOverlimitException::class);
+        $this->service->settleBudget($rekeningId, 2, 1500000.00);
+    }
+
+    /**
+     * Test 16: settleBudget menolak nominal <= 0 atau bulan di luar 1..12.
+     */
+    public function test_settle_budget_menolak_nominal_non_positif(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->service->settleBudget((string) $this->defaultRekening->id, 2, 0.00);
+    }
 }

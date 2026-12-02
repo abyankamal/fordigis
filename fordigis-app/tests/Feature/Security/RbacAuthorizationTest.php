@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Security;
 
+use App\Contracts\BudgetReservationServiceInterface;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
@@ -231,7 +232,14 @@ class RbacAuthorizationTest extends TestCase
 
     public function test_bpp_can_create_bundle_and_kpa_can_record_sp2d(): void
     {
-        // 1. Buat kuitansi lolos verifikasi
+        // 1. Siapkan alokasi RAK, kunci pagu, dan buat kuitansi lolos verifikasi
+        AnggaranKasBulanan::updateOrCreate(
+            ['anggaran_rekening_id' => $this->rekening->id, 'bulan' => 2],
+            ['alokasi_pagu' => 10000000.00, 'terkunci_bulan' => 0.00, 'realisasi_bulan' => 0.00]
+        );
+        app(BudgetReservationServiceInterface::class)
+            ->reserveBudget((string) $this->rekening->id, 2, 5000000.00);
+
         $kuitansi = Kuitansi::create([
             'unit_kerja_id' => $this->unit->id,
             'anggaran_rekening_id' => $this->rekening->id,

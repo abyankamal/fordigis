@@ -3,6 +3,7 @@
 namespace Tests\Feature\Settlement;
 
 use App\Contracts\BudgetReservationServiceInterface;
+use App\Contracts\SettlementServiceInterface;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
@@ -334,5 +335,118 @@ class SettlementBundlingTest extends TestCase
             'jenis_bundel' => 'SPP_GU',
             'unit_kerja_id' => 999999,
         ])->assertStatus(422);
+    }
+
+    /**
+     * Test retry pada bundel SYNCED_SIPD dengan nomor SP2D sama mengembalikan 422 INVALID_BUNDLE_STATE,
+     * dan duplikasi nomor SP2D pada bundel berbeda (termasuk beda huruf besar/kecil & spasi) ditolak 422.
+     */
+    public function test_record_sp2d_menolak_duplikasi_case_insensitive_dan_menjaga_state_synced_sipd(): void
+    {
+        $budgetService = app(BudgetReservationServiceInterface::class);
+        $verifikator = User::factory()->create(['unit_kerja_id' => $this->unit->id, 'role' => 'VERIFIKATOR']);
+
+        // Bundel 1
+        $budgetService->reserveBudget((string) $this->rekening->id, 5, 1000000.00);
+        $k1 = $this->createKuitansiLolos('KW-DUP-SP2D-1', 1000000.00);
+        $b1Id = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
+            'kuitansi_ids' => [$k1->id],
+            'jenis_bundel' => 'SPP_GU',
+        ])->json('data.id');
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$b1Id}/submit-ppk")->assertStatus(200);
+        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$b1Id}/approve-ppk")->assertStatus(200);
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$b1Id}/sp2d", [
+            'nomor_sp2d' => '0451/SP2D-GU/UNIK/2026',
+        ])->assertStatus(200);
+
+        // Retry pada bundel yang sudah SYNCED_SIPD dengan nomor yang sama -> INVALID_BUNDLE_STATE
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$b1Id}/sp2d", [
+            'nomor_sp2d' => '0451/SP2D-GU/UNIK/2026',
+        ])->assertStatus(422)->assertJsonPath('error.code', 'INVALID_BUNDLE_STATE');
+
+        // Bundel 2 mencoba memakai nomor SP2D sama dengan variasi huruf kecil & spasi -> ditolak 422
+        $budgetService->reserveBudget((string) $this->rekening->id, 5, 1000000.00);
+        $k2 = $this->createKuitansiLolos('KW-DUP-SP2D-2', 1000000.00);
+        $b2Id = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
+            'kuitansi_ids' => [$k2->id],
+            'jenis_bundel' => 'SPP_GU',
+        ])->json('data.id');
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$b2Id}/submit-ppk")->assertStatus(200);
+        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$b2Id}/approve-ppk")->assertStatus(200);
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$b2Id}/sp2d", [
+            'nomor_sp2d' => '  0451/sp2d-gu/unik/2026  ',
+        ])->assertStatus(422)->assertJsonPath('error.code', 'INVALID_BUNDLE_STATE');
+    }
+
+    /**
+     * Test recordSipdSp2d menolak role Kecamatan non-BP dan mengembalikan 422 PAGU_OVERLIMIT bila RAK hilang.
+     */
+    public function test_record_sp2d_menolak_non_bp_kecamatan_dan_rak_hilang(): void
+    {
+        $verifikator = User::factory()->create(['unit_kerja_id' => $this->unit->id, 'role' => 'VERIFIKATOR']);
+        $settlementService = app(SettlementServiceInterface::class);
+
+        $k = $this->createKuitansiLolos('KW-NON-BP-SP2D', 1000000.00);
+        $bId = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
+            'kuitansi_ids' => [$k->id],
+            'jenis_bundel' => 'SPP_GU',
+        ])->json('data.id');
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bId}/submit-ppk")->assertStatus(200);
+        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$bId}/approve-ppk")->assertStatus(200);
+
+        // Non-BP Kecamatan (VERIFIKATOR) ditolak 403 di API & InvalidArgumentException di service
+        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$bId}/sp2d", [
+            'nomor_sp2d' => '0452/SP2D-GU/NONBP/2026',
+        ])->assertStatus(403);
+
+        try {
+            $settlementService->recordSipdSp2d($bId, '0452/SP2D-GU/NONBP/2026', null, null, $verifikator);
+            $this->fail('Expected InvalidArgumentException for non-BP actor.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('Hanya BP Kecamatan', $e->getMessage());
+        }
+
+        // Hapus baris RAK bulan 5 agar memicu PaguOverlimitException -> HTTP 422 PAGU_OVERLIMIT (bukan 404/500)
+        AnggaranKasBulanan::where('anggaran_rekening_id', $this->rekening->id)->where('bulan', 5)->delete();
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bId}/sp2d", [
+            'nomor_sp2d' => '0452/SP2D-GU/RAK-HILANG/2026',
+        ])->assertStatus(422)->assertJsonPath('error.code', 'PAGU_OVERLIMIT');
+    }
+
+    /**
+     * Test bundel multi-rekening dengan bulan 2-digit (2 dan 10) membukukan realisasi dengan akurat.
+     */
+    public function test_record_sp2d_multi_rekening_dan_bulan_dua_digit(): void
+    {
+        $budgetService = app(BudgetReservationServiceInterface::class);
+        $verifikator = User::factory()->create(['unit_kerja_id' => $this->unit->id, 'role' => 'VERIFIKATOR']);
+
+        $budgetService->reserveBudget((string) $this->rekening->id, 2, 1000000.00);
+        $budgetService->reserveBudget((string) $this->rekening->id, 10, 2000000.00);
+
+        $kBulan2 = $this->createKuitansiLolos('KW-BLN-02', 1000000.00);
+        $kBulan2->update(['bulan_anggaran' => 2]);
+
+        $kBulan10 = $this->createKuitansiLolos('KW-BLN-10', 2000000.00);
+        $kBulan10->update(['bulan_anggaran' => 10]);
+
+        $bId = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
+            'kuitansi_ids' => [$kBulan10->id, $kBulan2->id],
+            'jenis_bundel' => 'SPP_GU',
+        ])->json('data.id');
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bId}/submit-ppk")->assertStatus(200);
+        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$bId}/approve-ppk")->assertStatus(200);
+
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bId}/sp2d", [
+            'nomor_sp2d' => '0453/SP2D-GU/MULTI/2026',
+        ])->assertStatus(200)->assertJsonPath('data.status_bundel', 'SYNCED_SIPD');
+
+        $kas2 = AnggaranKasBulanan::where('anggaran_rekening_id', $this->rekening->id)->where('bulan', 2)->first();
+        $kas10 = AnggaranKasBulanan::where('anggaran_rekening_id', $this->rekening->id)->where('bulan', 10)->first();
+
+        $this->assertEquals(0.00, (float) $kas2->terkunci_bulan);
+        $this->assertEquals(1000000.00, (float) $kas2->realisasi_bulan);
+        $this->assertEquals(0.00, (float) $kas10->terkunci_bulan);
+        $this->assertEquals(2000000.00, (float) $kas10->realisasi_bulan);
     }
 }
