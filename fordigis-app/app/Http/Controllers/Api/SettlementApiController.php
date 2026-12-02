@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Contracts\SettlementServiceInterface;
+use App\Exceptions\PaguOverlimitException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponseTrait;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -175,7 +176,7 @@ class SettlementApiController extends Controller
     public function recordSp2d(Request $request, int|string $id): JsonResponse
     {
         $user = $request->user();
-        if ($user && ($user->isReadOnlyRole() || $user->isKelurahanScoped())) {
+        if (! $user || $user->isReadOnlyRole() || $user->isKelurahanScoped() || ($user->role !== 'BP' && ! $user->hasRole('BP'))) {
             return $this->errorResponse('FORBIDDEN', 'Hanya BP Kecamatan yang berwenang mencatat nomor SP2D SIPD-RI.', null, 403);
         }
 
@@ -197,6 +198,8 @@ class SettlementApiController extends Controller
             return $this->successResponse($bundle, 'Nomor SP2D SIPD-RI berhasil dicatat dan anggaran definitif telah dibukukan');
         } catch (ModelNotFoundException $e) {
             return $this->errorResponse('BUNDLE_NOT_FOUND', 'Bundel SPJ tidak ditemukan.', null, 404);
+        } catch (PaguOverlimitException $e) {
+            return $this->errorResponse('PAGU_OVERLIMIT', $e->getMessage(), null, 422);
         } catch (InvalidArgumentException $e) {
             $statusCode = str_contains($e->getMessage(), 'tidak berwenang') ? 403 : 422;
             $errorCode = $statusCode === 403 ? 'FORBIDDEN' : 'INVALID_BUNDLE_STATE';
