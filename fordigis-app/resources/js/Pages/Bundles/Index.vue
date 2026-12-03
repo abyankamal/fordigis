@@ -22,8 +22,8 @@ const isKelurahanScoped = computed(() => !!currentUser.value?.is_kelurahan_scope
 const isKelurahanBpp = computed(() => !!currentUser.value?.is_kelurahan_bpp || (userRole.value === 'BPP' && isKelurahanScoped.value));
 const isLurah = computed(() => userRole.value === 'LURAH');
 const isKpa = computed(() => userRole.value === 'KPA');
-const isReadOnly = computed(() => Boolean(currentUser.value?.is_read_only) || isLurah.value || isKpa.value || userRole.value === 'SEKMAT');
-const isVerifikator = computed(() => userRole.value === 'VERIFIKATOR');
+const isReadOnly = computed(() => Boolean(currentUser.value?.is_read_only) || isLurah.value || isKpa.value);
+const isVerifikator = computed(() => ['VERIFIKATOR', 'SEKMAT'].includes(userRole.value));
 const isBp = computed(() => userRole.value === 'BP');
 const isBpp = computed(() => userRole.value === 'BPP' && isKelurahanScoped.value);
 

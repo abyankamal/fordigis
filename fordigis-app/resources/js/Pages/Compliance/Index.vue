@@ -12,7 +12,7 @@ import { useConfirm } from '@/Composables/useConfirm';
 const toast = useToast();
 const { confirm } = useConfirm();
 const page = usePage();
-const isPpk = computed(() => page.props.auth?.user?.role === 'VERIFIKATOR');
+const isPpk = computed(() => ['VERIFIKATOR', 'SEKMAT'].includes(page.props.auth?.user?.role));
 
 const activeTab = ref('settings'); // 'settings' | 'tax' | 'sbm' | 'bundle_docs'
 const tahunAnggaran = ref(new Date().getFullYear());

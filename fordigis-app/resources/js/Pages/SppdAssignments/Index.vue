@@ -11,7 +11,7 @@ import { Plus, Search, FileText, Eye, Trash2 } from 'lucide-vue-next';
 
 const page = usePage();
 const currentUser = computed(() => page.props.auth?.user || {});
-const isReadOnly = computed(() => Boolean(currentUser.value?.is_read_only) || ['LURAH', 'KPA', 'SEKMAT'].includes(currentUser.value?.role));
+const isReadOnly = computed(() => Boolean(currentUser.value?.is_read_only) || ['LURAH', 'KPA', 'PPTK_KEL'].includes(currentUser.value?.role));
 
 const items = ref([]);
 const pagination = ref({ current_page: 1, last_page: 1, total: 0 });
