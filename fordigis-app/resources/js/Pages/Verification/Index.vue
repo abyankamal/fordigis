@@ -42,7 +42,7 @@ async function loadQueue() {
 }
 
 onMounted(() => {
-    if (userRole.value === 'PPTK') {
+    if (['PPTK_KEC', 'PPTK_KEL'].includes(userRole.value)) {
         activeTab.value = 'MENUNGGU_PPTK';
     } else if (userRole.value === 'LURAH') {
         activeTab.value = 'MENUNGGU_LURAH';
@@ -300,7 +300,7 @@ async function openAuthModal(item, role, action) {
                                         <!-- Aksi Spesifik PPTK jika status MENUNGGU_PPTK -->
                                         <div v-if="item.status === 'MENUNGGU_PPTK'" class="flex items-center justify-center gap-1.5">
                                             <button
-                                                v-if="userRole === 'PPTK'"
+                                                v-if="['PPTK_KEC', 'PPTK_KEL'].includes(userRole)"
                                                 @click="openAuthModal(item, 'PPTK', 'APPROVE')"
                                                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-semantic-success text-white hover:bg-emerald-800 shadow-subtle focus-visible:ring-2 focus-visible:ring-emerald-700"
                                                 title="Setujui dan teruskan ke tahapan berikutnya"
@@ -309,7 +309,7 @@ async function openAuthModal(item, role, action) {
                                                 Setujui
                                             </button>
                                             <button
-                                                v-if="userRole === 'PPTK'"
+                                                v-if="['PPTK_KEC', 'PPTK_KEL'].includes(userRole)"
                                                 @click="openAuthModal(item, 'PPTK', 'REJECT')"
                                                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-semantic-danger text-white hover:bg-red-800 shadow-subtle focus-visible:ring-2 focus-visible:ring-red-700"
                                                 title="Tolak dan pulihkan pagu kas"

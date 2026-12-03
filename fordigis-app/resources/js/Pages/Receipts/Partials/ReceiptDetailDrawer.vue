@@ -35,9 +35,9 @@ const canMutateReceipt = computed(() => {
     if (typeof receipt.value.can_mutate === 'boolean') {
         return receipt.value.can_mutate;
     }
-    if (currentUser.value?.is_read_only || ['LURAH', 'KPA', 'SEKMAT'].includes(userRole.value)) return false;
-    if (userRole.value === 'VERIFIKATOR') return true;
-    if (['BPP', 'BP', 'PPTK'].includes(userRole.value)) {
+    if (currentUser.value?.is_read_only || ['LURAH', 'KPA', 'PPTK_KEL'].includes(userRole.value)) return false;
+    if (['VERIFIKATOR', 'SEKMAT'].includes(userRole.value)) return true;
+    if (['BPP', 'BP', 'PPTK_KEC'].includes(userRole.value)) {
         return Number(receipt.value.unit_kerja_id) === Number(currentUser.value?.unit_kerja_id);
     }
     return false;
@@ -45,7 +45,7 @@ const canMutateReceipt = computed(() => {
 
 const canDeleteReceipt = computed(() => Boolean(receipt.value?.can_delete));
 
-const canVerifyReceipt = computed(() => ['BP', 'VERIFIKATOR'].includes(userRole.value));
+const canVerifyReceipt = computed(() => ['BP', 'VERIFIKATOR', 'SEKMAT'].includes(userRole.value));
 
 const receipt = ref(null);
 const isLoading = ref(false);
@@ -569,7 +569,7 @@ function getStatusBadge(status) {
                             <!-- Aksi BPP / PPTK: Self-Recall ke DRAFT jika belum masuk siklus SLA Revisi Minor -->
                             <GovButton
                                 v-if="
-                                    ['BPP', 'PPTK'].includes(userRole)
+                                    ['BPP', 'PPTK_KEC'].includes(userRole)
                                     && canMutateReceipt
                                     && (['MENUNGGU_PPTK', 'MENUNGGU_LURAH'].includes(receipt.status) || (receipt.status === 'MENUNGGU_VERIFIKASI' && !receipt.tenggat_sla))
                                 "
@@ -582,7 +582,7 @@ function getStatusBadge(status) {
                             </GovButton>
 
                             <!-- Aksi PPTK: Quick Approve & Reject jika MENUNGGU_PPTK -->
-                            <template v-if="userRole === 'PPTK' && receipt.status === 'MENUNGGU_PPTK'">
+                            <template v-if="['PPTK_KEC', 'PPTK_KEL'].includes(userRole) && receipt.status === 'MENUNGGU_PPTK'">
                                 <GovButton
                                     @click="openRejectModal('PPTK')"
                                     variant="danger"

@@ -29,8 +29,8 @@ const props = defineProps({
 const page = usePage();
 const currentUser = computed(() => page.props.auth?.user || {});
 const userRole = computed(() => currentUser.value.role || '');
-const isVerifikator = computed(() => ['BP', 'VERIFIKATOR'].includes(userRole.value));
-const isPptk = computed(() => userRole.value === 'PPTK');
+const isVerifikator = computed(() => ['BP', 'VERIFIKATOR', 'SEKMAT'].includes(userRole.value));
+const isPptk = computed(() => ['PPTK_KEC', 'PPTK_KEL'].includes(userRole.value));
 
 const detail = ref(null);
 const loading = ref(true);
