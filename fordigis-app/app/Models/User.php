@@ -57,6 +57,25 @@ class User extends Authenticatable
      */
     public static function defaultRolePermissions(?string $role = null): array
     {
+        $verifierPermissions = [
+            'kuitansi.view',
+            'kuitansi.create',
+            'kuitansi.edit',
+            'kuitansi.delete',
+            'kuitansi.submit_pptk',
+            'verification.queue',
+            'verification.audit',
+            'verification.process_action',
+            'verification.generate_qr',
+            'bundle.view',
+            'user.manage',
+            'budget.manage',
+            'rekap_belanja_operasi.manage',
+            'dashboard.view_all',
+            'pegawai.manage',
+            'tax_settlement.manage',
+        ];
+
         $all = [
             'BPP' => [
                 'kuitansi.view',
@@ -91,7 +110,7 @@ class User extends Authenticatable
                 'pegawai.manage',
                 'tax_settlement.manage',
             ],
-            'PPTK' => [
+            'PPTK_KEC' => [
                 'kuitansi.view',
                 'kuitansi.create',
                 'kuitansi.edit',
@@ -103,24 +122,14 @@ class User extends Authenticatable
                 'verification.queue',
                 'verification.audit',
             ],
-            'VERIFIKATOR' => [
+            'PPTK_KEL' => [
                 'kuitansi.view',
-                'kuitansi.create',
-                'kuitansi.edit',
-                'kuitansi.delete',
-                'kuitansi.submit_pptk',
+                'kuitansi.pptk_approve',
+                'kuitansi.pptk_reject',
                 'verification.queue',
                 'verification.audit',
-                'verification.process_action',
-                'verification.generate_qr',
-                'bundle.view',
-                'user.manage',
-                'budget.manage',
-                'rekap_belanja_operasi.manage',
-                'dashboard.view_all',
-                'pegawai.manage',
-                'tax_settlement.manage',
             ],
+            'VERIFIKATOR' => $verifierPermissions,
             'LURAH' => [
                 'kuitansi.view',
                 'bundle.view',
@@ -132,12 +141,7 @@ class User extends Authenticatable
                 'budget.view',
                 'dashboard.view_all',
             ],
-            'SEKMAT' => [
-                'kuitansi.view',
-                'bundle.view',
-                'budget.view',
-                'dashboard.view_all',
-            ],
+            'SEKMAT' => $verifierPermissions,
         ];
 
         if ($role === null) {
@@ -272,6 +276,22 @@ class User extends Authenticatable
     }
 
     /**
+     * Apakah pengguna merupakan peran PPTK (Kecamatan atau Kelurahan).
+     */
+    public function isPptkRole(): bool
+    {
+        return in_array($this->role, ['PPTK_KEC', 'PPTK_KEL'], true);
+    }
+
+    /**
+     * Apakah pengguna merupakan peran PPK / Verifikator SKPD (Kasubag Keuangan atau Sekmat).
+     */
+    public function isVerifierSkpdRole(): bool
+    {
+        return in_array($this->role, ['VERIFIKATOR', 'SEKMAT'], true);
+    }
+
+    /**
      * Apakah pengguna memiliki akses baca/monitoring lintas seluruh SKPD (Verifikator, KPA Camat, Sekmat, BP Kecamatan).
      */
     public function isSkpdWide(): bool
@@ -280,11 +300,11 @@ class User extends Authenticatable
     }
 
     /**
-     * Apakah pengguna dapat menginput kuitansi dan mengelola pagu lintas seluruh unit kerja (Kasubag Keuangan).
+     * Apakah pengguna dapat menginput kuitansi dan mengelola pagu lintas seluruh unit kerja (Kasubag Keuangan & Sekmat/PPK).
      */
     public function canInputCrossUnit(): bool
     {
-        return $this->role === 'VERIFIKATOR';
+        return $this->isVerifierSkpdRole();
     }
 
     /**
@@ -292,7 +312,7 @@ class User extends Authenticatable
      */
     public function canAutoFinalizeReceipt(): bool
     {
-        return in_array($this->role, ['BP', 'VERIFIKATOR'], true);
+        return $this->role === 'BP' || $this->isVerifierSkpdRole();
     }
 
     /**
@@ -300,15 +320,15 @@ class User extends Authenticatable
      */
     public function canVerifyReceipt(): bool
     {
-        return in_array($this->role, ['BP', 'VERIFIKATOR'], true);
+        return $this->role === 'BP' || $this->isVerifierSkpdRole();
     }
 
     /**
-     * Apakah pengguna merupakan peran monitoring read-only murni (Lurah, Camat/KPA, atau Sekmat).
+     * Apakah pengguna merupakan peran monitoring read-only murni (Lurah atau Camat/KPA).
      */
     public function isReadOnlyRole(): bool
     {
-        return in_array($this->role, ['LURAH', 'KPA', 'SEKMAT'], true);
+        return in_array($this->role, ['LURAH', 'KPA'], true);
     }
 
     /**
@@ -332,7 +352,7 @@ class User extends Authenticatable
             return true;
         }
 
-        if ($this->role === 'PPTK') {
+        if ($this->role === 'PPTK_KEC') {
             return $this->canAccessReceipt($kuitansi);
         }
 
@@ -376,7 +396,7 @@ class User extends Authenticatable
             return false;
         }
 
-        if ($this->role === 'PPTK') {
+        if ($this->role === 'PPTK_KEC') {
             if ($this->canAccessPptkSubkegiatan((int) $rekening->unit_kerja_id, (string) $rekening->kode_sub_kegiatan)) {
                 return true;
             }
@@ -447,7 +467,7 @@ class User extends Authenticatable
 
         $unitId = (int) $kuitansi->unit_kerja_id;
 
-        if ($this->role === 'PPTK') {
+        if ($this->isPptkRole()) {
             $kuitansi->loadMissing('rekening.unitKerja');
             if (
                 (int) $this->unit_kerja_id === $unitId
@@ -482,7 +502,7 @@ class User extends Authenticatable
             return false;
         }
 
-        if ($this->role === 'PPTK') {
+        if ($this->isPptkRole()) {
             if ($this->canAccessPptkSubkegiatan((int) $rekening->unit_kerja_id, (string) $rekening->kode_sub_kegiatan)) {
                 return true;
             }
