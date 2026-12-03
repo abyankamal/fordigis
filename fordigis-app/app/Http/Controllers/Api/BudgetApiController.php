@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Contracts\BudgetReservationServiceInterface;
+use App\Exceptions\PaguOverlimitException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponseTrait;
 use App\Models\AnggaranKasBulanan;
@@ -13,6 +14,7 @@ use App\Models\UnitKerja;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class BudgetApiController extends Controller
 {
@@ -435,8 +437,15 @@ class BudgetApiController extends Controller
         }
 
         $month = (int) ($request->input('month', date('n')));
-        $data = $this->budgetService->getPopupAllocationData((string) $rekeningId, $month);
 
-        return $this->successResponse($data, 'Data kuota RAK bulanan berhasil dimuat');
+        try {
+            $data = $this->budgetService->getPopupAllocationData((string) $rekeningId, $month);
+
+            return $this->successResponse($data, 'Data kuota RAK bulanan berhasil dimuat');
+        } catch (PaguOverlimitException $e) {
+            return $this->errorResponse('PAGU_OVERLIMIT', $e->getMessage(), null, 422);
+        } catch (InvalidArgumentException $e) {
+            return $this->errorResponse('INVALID_RAK_REQUEST', $e->getMessage(), null, 422);
+        }
     }
 }

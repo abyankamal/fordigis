@@ -474,7 +474,7 @@ class BudgetReservationTest extends TestCase
     public function test_settle_budget_menolak_underflow_terkunci_bulan(): void
     {
         $rekeningId = (string) $this->defaultRekening->id;
-        $this->service->reserveBudget($rekeningId, 2, 1000000.00);
+        $this->service->reserveBudget($rekeningId, 2, 1000000.00, 2);
 
         $this->expectException(PaguOverlimitException::class);
         $this->service->settleBudget($rekeningId, 2, 1500000.00);
