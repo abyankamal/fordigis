@@ -99,7 +99,7 @@ class UserManagementApiController extends Controller
             'username' => ['required', 'string', 'max:60', 'regex:/^[a-zA-Z0-9._-]+$/', 'unique:users,username'],
             'email' => 'nullable|email|max:255|unique:users,email',
             'password' => 'required|string|min:8',
-            'role' => ['required', 'string', Rule::in(['BPP', 'BP', 'PPTK', 'VERIFIKATOR', 'LURAH', 'KPA', 'SEKMAT'])],
+            'role' => ['required', 'string', Rule::in(['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'LURAH', 'KPA', 'SEKMAT'])],
             'unit_kerja_id' => ['required', Rule::exists('master_unit_kerja', 'id')->where('is_active', true)],
             'nip' => 'nullable|string|max:50',
             'jabatan' => 'nullable|string|max:100',
@@ -121,7 +121,7 @@ class UserManagementApiController extends Controller
                 'jabatan' => $validated['jabatan'] ?? null,
             ]);
 
-            if ($user->role === 'PPTK' && ! empty($validated['sub_kegiatan_codes'])) {
+            if ($user->isPptkRole() && ! empty($validated['sub_kegiatan_codes'])) {
                 foreach ($validated['sub_kegiatan_codes'] as $code) {
                     PptkSubkegiatanAssignment::create([
                         'user_id' => $user->id,
@@ -155,7 +155,7 @@ class UserManagementApiController extends Controller
             'username' => ['required', 'string', 'max:60', 'regex:/^[a-zA-Z0-9._-]+$/', Rule::unique('users', 'username')->ignore($user->id)],
             'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'password' => 'nullable|string|min:8',
-            'role' => ['required', 'string', Rule::in(['BPP', 'BP', 'PPTK', 'VERIFIKATOR', 'LURAH', 'KPA', 'SEKMAT'])],
+            'role' => ['required', 'string', Rule::in(['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'LURAH', 'KPA', 'SEKMAT'])],
             'unit_kerja_id' => ['required', Rule::exists('master_unit_kerja', 'id')->where('is_active', true)],
             'nip' => 'nullable|string|max:50',
             'jabatan' => 'nullable|string|max:100',
@@ -193,7 +193,7 @@ class UserManagementApiController extends Controller
 
             $user->update($updateData);
 
-            if ($user->role === 'PPTK') {
+            if ($user->isPptkRole()) {
                 PptkSubkegiatanAssignment::where('user_id', $user->id)->delete();
 
                 if (! empty($validated['sub_kegiatan_codes'])) {
@@ -343,15 +343,15 @@ class UserManagementApiController extends Controller
     {
         $unit = UnitKerja::findOrFail($unitKerjaId);
 
-        if (in_array($role, ['BP', 'VERIFIKATOR', 'KPA', 'SEKMAT'], true) && $unit->tipe !== 'KECAMATAN') {
+        if (in_array($role, ['BP', 'PPTK_KEC', 'VERIFIKATOR', 'KPA', 'SEKMAT'], true) && $unit->tipe !== 'KECAMATAN') {
             throw ValidationException::withMessages([
-                'role' => ['Peran BP, VERIFIKATOR, KPA, atau SEKMAT hanya dapat ditetapkan pada unit kerja tipe KECAMATAN.'],
+                'role' => ['Peran BP, PPTK_KEC, VERIFIKATOR, KPA, atau SEKMAT hanya dapat ditetapkan pada unit kerja tipe KECAMATAN.'],
             ]);
         }
 
-        if (in_array($role, ['BPP', 'LURAH'], true) && $unit->tipe !== 'KELURAHAN') {
+        if (in_array($role, ['BPP', 'PPTK_KEL', 'LURAH'], true) && $unit->tipe !== 'KELURAHAN') {
             throw ValidationException::withMessages([
-                'role' => ['Peran BPP atau LURAH hanya dapat ditetapkan pada unit kerja tipe KELURAHAN.'],
+                'role' => ['Peran BPP, PPTK_KEL, atau LURAH hanya dapat ditetapkan pada unit kerja tipe KELURAHAN.'],
             ]);
         }
     }
