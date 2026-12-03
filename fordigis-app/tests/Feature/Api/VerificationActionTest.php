@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Contracts\BudgetReservationServiceInterface;
+use App\Contracts\ControlSheetGeneratorServiceInterface;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
@@ -507,5 +508,71 @@ class VerificationActionTest extends TestCase
             ->assertJsonPath('data.new_status', 'REVISI_MAYOR');
 
         $this->assertEquals(0.00, (float) $kasBulan4->fresh()->terkunci_bulan);
+    }
+
+    /**
+     * Test kuitansi dengan mode Cukup Kuitansi (is_cukup_kuitansi = true) hanya mewajibkan butir kuitansi
+     * baik di getDetailForWorkspace() maupun processAction(), serta menampilkan flag di ControlSheet.
+     */
+    public function test_cukup_kuitansi_allows_verification_with_only_kuitansi_item_checked(): void
+    {
+        $kuitansi = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-CUKUP-001',
+            'unit_kerja_id' => $this->unit->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'user_id' => $this->verifier->id,
+            'bulan_anggaran' => 4,
+            'tanggal_transaksi' => '2026-04-12',
+            'uraian' => 'Pembelian Pelumas Kendaraan Dinas',
+            'nama_penerima' => 'Bengkel Resmi',
+            'nominal_bruto' => 450000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 450000.00,
+            'is_cukup_kuitansi' => true,
+            'status' => 'MENUNGGU_VERIFIKASI',
+        ]);
+
+        KuitansiLampiran::create([
+            'kuitansi_id' => $kuitansi->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'nama_dokumen' => 'Kuitansi Pembayaran',
+            'file_path' => 'receipts/test/kuitansi-pelumas.pdf',
+            'file_name' => 'kuitansi-pelumas.pdf',
+            'file_hash' => hash('sha256', 'kuitansi-pelumas-unique'),
+            'mime_type' => 'application/pdf',
+            'file_size' => 1024,
+        ]);
+
+        // 1. Detail workspace hanya menandai DOC_B1_02 sebagai is_required = true
+        $detailRes = $this->actingAs($this->verifier)
+            ->getJson("/api/v1/verification/{$kuitansi->id}")
+            ->assertOk()
+            ->assertJsonPath('data.is_cukup_kuitansi', true);
+
+        $requiredCodes = collect($detailRes->json('data.checklist'))
+            ->where('is_required', true)
+            ->pluck('kode_item')
+            ->values()
+            ->all();
+        $this->assertEquals(['DOC_B1_02'], $requiredCodes);
+
+        // 2. Lolos verifikasi cukup dengan DOC_B1_02 = SESUAI dan item lain BELUM_DIPERIKSA
+        $kuitansiItem = MasterChecklistItem::where('kode_item', 'DOC_B1_02')->firstOrFail();
+        $otherItem = MasterChecklistItem::where('kategori_belanja', 'B.1')->where('kode_item', '!=', 'DOC_B1_02')->firstOrFail();
+
+        $this->actingAs($this->verifier)
+            ->postJson("/api/v1/verification/{$kuitansi->id}/action", [
+                'action' => 'VERIFIED',
+                'notes' => 'Bukti kuitansi pelumas lengkap.',
+                'checklist_results' => [
+                    ['item_id' => $kuitansiItem->id, 'status' => 'SESUAI', 'notes' => 'Sah'],
+                    ['item_id' => $otherItem->id, 'status' => 'BELUM_DIPERIKSA', 'notes' => null],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.new_status', 'LOLOS_VERIFIKASI');
+
+        $controlData = app(ControlSheetGeneratorServiceInterface::class)->generateData((string) $kuitansi->id);
+        $this->assertTrue($controlData['is_cukup_kuitansi']);
     }
 }

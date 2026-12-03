@@ -435,4 +435,95 @@ class ReceiptApiTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('error.code', 'INVALID_RECEIPT_STATE');
     }
+
+    /**
+     * Test mode Belanja Rutin / Cukup Kuitansi pada B.1, partial update, penolakan B.3, dan kunci REVISI_MINOR.
+     */
+    public function test_cukup_kuitansi_persistence_category_guard_and_revisi_minor_lock(): void
+    {
+        // 1. Simpan kuitansi B.1 dengan is_cukup_kuitansi = true
+        $res = $this->actingAs($this->user)->postJson('/api/v1/receipts', [
+            'anggaran_rekening_id' => $this->rekening->id,
+            'bulan_anggaran' => 2,
+            'tanggal_transaksi' => '2026-02-15',
+            'uraian' => 'Tagihan Listrik & Air Kantor',
+            'nama_penerima' => 'PLN / PDAM',
+            'is_cukup_kuitansi' => true,
+            'items' => [
+                ['nama_barang' => 'Listrik Bulan Februari', 'volume' => 1, 'satuan' => 'Bulan', 'harga_satuan' => 350000],
+            ],
+            'files' => [UploadedFile::fake()->create('struk-listrik.pdf', 20, 'application/pdf')],
+        ])->assertCreated();
+
+        $id = $res->json('data.id');
+        $this->assertTrue((bool) Kuitansi::findOrFail($id)->is_cukup_kuitansi);
+
+        // 2. Partial PUT tanpa is_cukup_kuitansi tetap mempertahankan nilai true
+        $this->actingAs($this->user)->putJson("/api/v1/receipts/{$id}", [
+            'uraian_belanja' => 'Tagihan Listrik & Air Kantor (Revisi Uraian)',
+            'items' => [
+                ['nama_barang' => 'Listrik Bulan Februari', 'volume' => 1, 'satuan' => 'Bulan', 'harga_satuan' => 350000],
+            ],
+        ])->assertOk();
+        $this->assertTrue((bool) Kuitansi::findOrFail($id)->is_cukup_kuitansi);
+
+        // 3. Kategori B.3 dengan is_cukup_kuitansi = true ditolak 422
+        $rekB3 = AnggaranRekening::create([
+            'unit_kerja_id' => $this->rekening->unit_kerja_id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0088',
+            'nama_sub_kegiatan' => 'Subkegiatan Honorarium',
+            'kode_rekening' => '5.1.02.02.01.0003',
+            'nama_rekening' => 'Honorarium Narasumber',
+            'pagu_murni' => 10000000.00,
+            'pagu_perubahan' => 10000000.00,
+            'kategori_belanja' => 'B.3',
+            'is_leaf' => true,
+        ]);
+        AnggaranKasBulanan::create([
+            'anggaran_rekening_id' => $rekB3->id,
+            'bulan' => 2,
+            'alokasi_pagu' => 5000000.00,
+            'terkunci_bulan' => 0.00,
+            'realisasi_bulan' => 0.00,
+        ]);
+
+        $this->actingAs($this->user)->postJson('/api/v1/receipts', [
+            'anggaran_rekening_id' => $rekB3->id,
+            'bulan_anggaran' => 2,
+            'tanggal_transaksi' => '2026-02-15',
+            'uraian' => 'Honor Narasumber',
+            'nama_penerima' => 'Narasumber',
+            'is_cukup_kuitansi' => true,
+            'items' => [
+                ['nama_barang' => 'Honor', 'volume' => 1, 'satuan' => 'OJ', 'harga_satuan' => 500000],
+            ],
+        ])->assertStatus(422);
+
+        // 4. Pada REVISI_MINOR, upaya mengubah is_cukup_kuitansi dari false ke true dikunci
+        $normalKuitansi = Kuitansi::create([
+            'unit_kerja_id' => $this->rekening->unit_kerja_id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'user_id' => $this->user->id,
+            'nomor_kuitansi' => 'KW-REV-LOCK-01',
+            'bulan_anggaran' => 2,
+            'tanggal_transaksi' => '2026-02-16',
+            'uraian' => 'ATK Normal',
+            'nama_penerima' => 'Toko ATK',
+            'nominal_bruto' => 200000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 200000.00,
+            'is_cukup_kuitansi' => false,
+            'status' => 'REVISI_MINOR',
+        ]);
+
+        $this->actingAs($this->user)->putJson("/api/v1/receipts/{$normalKuitansi->id}", [
+            'uraian_belanja' => 'ATK Normal (Coba Bypass)',
+            'is_cukup_kuitansi' => true,
+            'items' => [
+                ['nama_barang' => 'Kertas', 'volume' => 4, 'satuan' => 'Rim', 'harga_satuan' => 50000],
+            ],
+        ])->assertOk();
+
+        $this->assertFalse((bool) $normalKuitansi->fresh()->is_cukup_kuitansi);
+    }
 }

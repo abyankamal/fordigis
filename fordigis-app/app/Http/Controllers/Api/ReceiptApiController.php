@@ -183,9 +183,6 @@ class ReceiptApiController extends Controller
 
         $validated['sppd_peserta_synced'] = $request->boolean('sppd_peserta_synced');
         $validated['sppd_foto_remove'] = $request->boolean('sppd_foto_remove');
-        if ($request->has('is_cukup_kuitansi')) {
-            $validated['is_cukup_kuitansi'] = $request->boolean('is_cukup_kuitansi');
-        }
         $validated['is_cukup_kuitansi'] = $request->boolean('is_cukup_kuitansi');
 
         $user = $request->user();
@@ -360,7 +357,6 @@ class ReceiptApiController extends Controller
         if ($request->has('is_cukup_kuitansi')) {
             $validated['is_cukup_kuitansi'] = $request->boolean('is_cukup_kuitansi');
         }
-        $validated['is_cukup_kuitansi'] = $request->boolean('is_cukup_kuitansi');
 
         $user = $request->user();
         if (! empty($validated['anggaran_rekening_id'])) {
