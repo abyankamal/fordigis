@@ -167,8 +167,16 @@ async function handleApprove() {
 
     const checklistResults = detail.value.checklist.map((item) => ({
         item_id: item.item_id,
-        status: item.ui_status === 'REVISION_NEEDED' ? 'TIDAK_SESUAI' : 'SESUAI',
-        notes: item.catatan || 'Sesuai dengan ketentuan regulasi dan bukti fisik.',
+        status:
+            item.ui_status === 'VALID'
+                ? 'SESUAI'
+                : item.ui_status === 'REVISION_NEEDED'
+                  ? 'TIDAK_SESUAI'
+                  : 'BELUM_DIPERIKSA',
+        notes:
+            item.ui_status === 'PENDING'
+                ? item.catatan || null
+                : item.catatan || 'Sesuai dengan ketentuan regulasi dan bukti fisik.',
     }));
 
     await confirm({
@@ -244,6 +252,9 @@ async function openQuickAuth(type) {
                     <span class="font-semibold text-sm text-ink tracking-wide font-mono truncate">{{ detail.nomor_kuitansi || detail.id }}</span>
                     <GovBadge :variant="getStatusMeta(detail.status).variant">
                         {{ getStatusMeta(detail.status).label }}
+                    </GovBadge>
+                    <GovBadge v-if="detail.is_cukup_kuitansi" variant="warning" size="sm">
+                        Mode: Cukup Kuitansi
                     </GovBadge>
                     <span class="text-xs text-ink-muted tabular-nums">{{ formatTanggalIndo(detail.tanggal_transaksi || detail.tanggal) }}</span>
                 </div>
