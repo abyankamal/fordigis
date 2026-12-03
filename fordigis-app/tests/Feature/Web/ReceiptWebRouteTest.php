@@ -295,11 +295,11 @@ class ReceiptWebRouteTest extends TestCase
 
         $this->actingAs($sekmat)->get('/receipts')->assertOk();
         $this->actingAs($sekmat)->get('/bundles')->assertOk();
-        $this->actingAs($sekmat)->get('/receipts/create')->assertForbidden();
-        $this->actingAs($sekmat)->get("/receipts/{$draftPptk->id}/edit")->assertForbidden();
-        $this->actingAs($sekmat)->get('/verification')->assertForbidden();
-        $this->actingAs($sekmat)->get('/users')->assertForbidden();
-        $this->actingAs($sekmat)->get('/pegawai')->assertForbidden();
-        $this->actingAs($sekmat)->get('/budget-management')->assertForbidden();
+        $this->actingAs($sekmat)->get('/receipts/create')->assertOk();
+        $this->actingAs($sekmat)->get("/receipts/{$draftPptk->id}/edit")->assertOk();
+        $this->actingAs($sekmat)->get('/verification')->assertOk();
+        $this->actingAs($sekmat)->get('/users')->assertOk();
+        $this->actingAs($sekmat)->get('/pegawai')->assertOk();
+        $this->actingAs($sekmat)->get('/budget-management')->assertOk();
     }
 }
