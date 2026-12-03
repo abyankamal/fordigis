@@ -18,9 +18,9 @@ const page = usePage();
 const currentUser = computed(() => page.props.auth?.user);
 const userRole = computed(() => currentUser.value?.role || 'BPP');
 const isKelurahan = computed(() => currentUser.value?.is_kelurahan_scoped);
-const canCreateReceipt = computed(() => ['BPP', 'BP', 'PPTK', 'VERIFIKATOR'].includes(userRole.value));
-const isVerifier = computed(() => userRole.value === 'VERIFIKATOR');
-const isMonitoring = computed(() => Boolean(currentUser.value?.is_read_only) || ['KPA', 'SEKMAT', 'LURAH'].includes(userRole.value));
+const canCreateReceipt = computed(() => ['BPP', 'BP', 'PPTK_KEC', 'VERIFIKATOR', 'SEKMAT'].includes(userRole.value));
+const isVerifier = computed(() => ['VERIFIKATOR', 'SEKMAT'].includes(userRole.value));
+const isMonitoring = computed(() => Boolean(currentUser.value?.is_read_only) || ['KPA', 'LURAH'].includes(userRole.value));
 
 const loading = ref(true);
 const errorMessage = ref('');

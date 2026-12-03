@@ -28,9 +28,10 @@ onUnmounted(() => {
 const ROLES = [
     { value: 'BPP', label: 'BPP Kelurahan' },
     { value: 'BP', label: 'Bendahara Pengeluaran (BP Kecamatan)' },
-    { value: 'PPTK', label: 'PPTK' },
+    { value: 'PPTK_KEC', label: 'PPTK Kecamatan' },
+    { value: 'PPTK_KEL', label: 'PPTK Kelurahan' },
     { value: 'LURAH', label: 'Lurah (Monitoring)' },
-    { value: 'SEKMAT', label: 'Sekretaris Camat / Sekmat (Monitoring)' },
+    { value: 'SEKMAT', label: 'Sekretaris Camat / Sekmat (PPK)' },
     { value: 'VERIFIKATOR', label: 'Kasubag Keuangan (Verifikator)' },
     { value: 'KPA', label: 'Camat / KPA (Monitoring)' },
 ];
@@ -38,7 +39,8 @@ const ROLES = [
 const ROLE_BADGE_MAP = {
     BPP: 'success',
     BP: 'success',
-    PPTK: 'info',
+    PPTK_KEC: 'info',
+    PPTK_KEL: 'info',
     LURAH: 'warning',
     SEKMAT: 'primary',
     VERIFIKATOR: 'primary',
@@ -124,12 +126,14 @@ async function fetchSubActivities(unitId) {
     }
 }
 
+const isPptkRole = (role) => ['PPTK_KEC', 'PPTK_KEL'].includes(role);
+
 watch(
     () => [form.value.role, form.value.unit_kerja_id],
     ([role, unitId]) => {
-        if (showFormModal.value && role === 'PPTK' && unitId) {
+        if (showFormModal.value && isPptkRole(role) && unitId) {
             fetchSubActivities(unitId);
-        } else if (role !== 'PPTK') {
+        } else if (!isPptkRole(role)) {
             subActivities.value = [];
         }
     }
@@ -190,7 +194,7 @@ function openEditModal(user) {
         sub_kegiatan_codes: assignedCodes,
     };
     showFormModal.value = true;
-    if (form.value.role === 'PPTK' && form.value.unit_kerja_id) {
+    if (isPptkRole(form.value.role) && form.value.unit_kerja_id) {
         fetchSubActivities(form.value.unit_kerja_id);
     }
 }
@@ -221,7 +225,7 @@ async function submitForm() {
         unit_kerja_id: form.value.unit_kerja_id,
         nip: form.value.nip || null,
         jabatan: form.value.jabatan || null,
-        sub_kegiatan_codes: form.value.role === 'PPTK' ? form.value.sub_kegiatan_codes : [],
+        sub_kegiatan_codes: isPptkRole(form.value.role) ? form.value.sub_kegiatan_codes : [],
     };
     if (form.value.password) {
         payload.password = form.value.password;
@@ -495,7 +499,7 @@ async function submitUnitProfile() {
                                 </td>
                                 <td class="px-4 py-2.5">
                                     <div
-                                        v-if="u.role === 'PPTK' && u.pptk_subkegiatan_assignments?.length"
+                                        v-if="isPptkRole(u.role) && u.pptk_subkegiatan_assignments?.length"
                                         class="flex flex-wrap gap-1"
                                     >
                                         <span
@@ -709,7 +713,7 @@ async function submitUnitProfile() {
 
                     <!-- Checklist Penugasan Sub-Kegiatan khusus Peran PPTK -->
                     <div
-                        v-if="form.role === 'PPTK'"
+                        v-if="isPptkRole(form.role)"
                         class="rounded-md border border-hairline bg-raised p-3"
                     >
                         <div class="mb-2 flex items-center justify-between">
