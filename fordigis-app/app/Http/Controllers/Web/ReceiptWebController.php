@@ -80,7 +80,7 @@ class ReceiptWebController extends Controller
                 $rekeningBaseQuery->whereRaw('1 = 0');
             }
 
-            if ($user->hasRole('PPTK') || $user->role === 'PPTK') {
+            if ($user->isPptkRole() || $user->hasAnyRole(['PPTK_KEC', 'PPTK_KEL'])) {
                 $assignedCodes = $user->assignedSubkegiatanCodes();
                 if (! empty($assignedCodes)) {
                     $rekeningBaseQuery->visibleToPptk($user, $assignedCodes);

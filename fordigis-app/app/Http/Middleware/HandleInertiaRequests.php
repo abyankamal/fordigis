@@ -49,7 +49,7 @@ class HandleInertiaRequests extends Middleware
                     'can_auto_finalize_receipt' => $user->canAutoFinalizeReceipt(),
                     'can_verify_receipt' => $user->canVerifyReceipt(),
                     'is_read_only' => $user->isReadOnlyRole(),
-                    'assigned_sub_kegiatans' => $user->role === 'PPTK' ? $user->getAssignedSubkegiatanCodes() : [],
+                    'assigned_sub_kegiatans' => $user->isPptkRole() ? $user->getAssignedSubkegiatanCodes() : [],
                 ]) : null,
             ],
             'flash' => [

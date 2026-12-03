@@ -47,7 +47,7 @@ class VerificationService implements VerificationServiceInterface
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
-        } elseif ($role === 'PPTK') {
+        } elseif (in_array($role, ['PPTK_KEC', 'PPTK_KEL'], true)) {
             // Khusus peran PPTK, default antrean adalah kuitansi yang menunggu persetujuannya
             $query->whereIn('status', [
                 'MENUNGGU_PPTK',
@@ -76,7 +76,7 @@ class VerificationService implements VerificationServiceInterface
                 $query->where('unit_kerja_id', $filters['unit_id']);
             }
 
-            if ($user->role === 'PPTK' || $role === 'PPTK') {
+            if ($user->isPptkRole() || in_array($role, ['PPTK_KEC', 'PPTK_KEL'], true)) {
                 if ($user->unit_kerja_id) {
                     $query->where('unit_kerja_id', $user->unit_kerja_id);
                 }

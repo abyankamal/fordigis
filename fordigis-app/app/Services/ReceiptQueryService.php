@@ -157,7 +157,7 @@ class ReceiptQueryService
         }
 
         // 3. PPTK: unit kerja sendiri + filter subkegiatan jika memiliki penugasan spesifik
-        if ($user->hasRole('PPTK') || $user->role === 'PPTK') {
+        if ($user->isPptkRole() || $user->hasAnyRole(['PPTK_KEC', 'PPTK_KEL'])) {
             if ($user->unit_kerja_id) {
                 $query->where('unit_kerja_id', $user->unit_kerja_id);
             }

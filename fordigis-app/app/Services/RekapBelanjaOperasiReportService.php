@@ -256,11 +256,11 @@ class RekapBelanjaOperasiReportService
             } else {
                 $query->where('anggaran_rekening.unit_kerja_id', $user->unit_kerja_id);
             }
-        } elseif (! empty($filters['unit_kerja_id']) && $user->role !== 'PPTK') {
+        } elseif (! empty($filters['unit_kerja_id']) && ! $user->isPptkRole()) {
             $query->where('anggaran_rekening.unit_kerja_id', (int) $filters['unit_kerja_id']);
         }
 
-        if ($user->role === 'PPTK') {
+        if ($user->isPptkRole()) {
             $codes = $user->assignedSubkegiatanCodes();
             if (empty($codes)) {
                 $query->whereRaw('1 = 0');

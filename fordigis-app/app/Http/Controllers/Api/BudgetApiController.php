@@ -30,7 +30,7 @@ class BudgetApiController extends Controller
         $user = $request->user();
         $isScopedToOwnUnit = $user && ! $user->isSkpdWide();
         $targetUnitId = $isScopedToOwnUnit ? $user->unit_kerja_id : null;
-        $isPptk = $user && ($user->hasRole('PPTK') || $user->role === 'PPTK');
+        $isPptk = $user && ($user->isPptkRole() || $user->hasAnyRole(['PPTK_KEC', 'PPTK_KEL']));
         $assignedSubkegiatanCodes = $isPptk ? $user->assignedSubkegiatanCodes() : [];
         $filterByAssignedSubkegiatan = $isPptk && $assignedSubkegiatanCodes !== [];
 
@@ -356,7 +356,7 @@ class BudgetApiController extends Controller
             $targetUnitId = (int) $request->input('unit_id');
         }
 
-        $assignedCodes = ($user && ($user->hasRole('PPTK') || $user->role === 'PPTK'))
+        $assignedCodes = ($user && ($user->isPptkRole() || $user->hasAnyRole(['PPTK_KEC', 'PPTK_KEL'])))
             ? $user->assignedSubkegiatanCodes()
             : [];
 
