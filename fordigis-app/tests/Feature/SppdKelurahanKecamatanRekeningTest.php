@@ -464,7 +464,7 @@ class SppdKelurahanKecamatanRekeningTest extends TestCase
         $submitRes = $this->actingAs($bppKelA)
             ->postJson("/api/v1/receipts/{$kuitansiId}/submit");
         $this->assertSame(200, $submitRes->status(), $submitRes->getContent());
-        $submitRes->assertJsonPath('data.status', 'MENUNGGU_VERIFIKASI');
+        $submitRes->assertJsonPath('data.status', 'MENUNGGU_PPTK');
 
         $this->assertDatabaseHas('anggaran_kas_bulanan', [
             'anggaran_rekening_id' => $rekSppdKec->id,

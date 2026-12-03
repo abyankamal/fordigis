@@ -246,11 +246,11 @@ class ReceiptApiTest extends TestCase
                 'success' => true,
                 'data' => [
                     'id' => $kuitansi->id,
-                    'status' => 'MENUNGGU_VERIFIKASI',
+                    'status' => 'MENUNGGU_PPTK',
                 ],
             ]);
 
-        $this->assertEquals('MENUNGGU_VERIFIKASI', $kuitansi->fresh()->status);
+        $this->assertEquals('MENUNGGU_PPTK', $kuitansi->fresh()->status);
         $this->assertNotNull($kuitansi->fresh()->tanggal_submit);
     }
 

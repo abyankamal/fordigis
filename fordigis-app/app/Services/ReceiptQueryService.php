@@ -142,21 +142,7 @@ class ReceiptQueryService
             return;
         }
 
-        // 2. Operator: hanya unit kerja sendiri dan hanya DRAFT miliknya sendiri
-        if ($user->hasRole('OPERATOR') || $user->role === 'OPERATOR') {
-            if ($user->unit_kerja_id) {
-                $query->where('unit_kerja_id', $user->unit_kerja_id);
-            }
-
-            $query->where(function (Builder $q) use ($user) {
-                $q->where('status', '!=', 'DRAFT')
-                    ->orWhere('user_id', $user->id);
-            });
-
-            return;
-        }
-
-        // 3. PPTK: unit kerja sendiri + filter subkegiatan jika memiliki penugasan spesifik
+        // 2. PPTK: unit kerja sendiri + filter subkegiatan jika memiliki penugasan spesifik
         if ($user->isPptkRole() || $user->hasAnyRole(['PPTK_KEC', 'PPTK_KEL'])) {
             if ($user->unit_kerja_id) {
                 $query->where('unit_kerja_id', $user->unit_kerja_id);

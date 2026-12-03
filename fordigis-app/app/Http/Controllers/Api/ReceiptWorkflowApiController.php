@@ -105,9 +105,11 @@ class ReceiptWorkflowApiController extends Controller
         try {
             $updated = $this->workflowService->submitToPptk($kuitansi->id, $user);
 
-            $message = $updated->status === 'LOLOS_VERIFIKASI'
-                ? 'Kuitansi berhasil diajukan, pagu anggaran dikunci, dan langsung berstatus LOLOS_VERIFIKASI'
-                : 'Kuitansi berhasil diajukan ke antrean verifikasi dan pagu anggaran telah dikunci';
+            $message = match ($updated->status) {
+                'LOLOS_VERIFIKASI' => 'Kuitansi berhasil diajukan, pagu anggaran dikunci, dan langsung berstatus LOLOS_VERIFIKASI',
+                'MENUNGGU_PPTK' => 'Kuitansi berhasil diajukan ke PPTK dan pagu anggaran telah dikunci',
+                default => 'Kuitansi berhasil diajukan ke antrean verifikasi dan pagu anggaran telah dikunci',
+            };
 
             return $this->successResponse([
                 'id' => $updated->id,
@@ -153,10 +155,6 @@ class ReceiptWorkflowApiController extends Controller
                 $user
             );
 
-            $pesan = $updated->status === 'MENUNGGU_LURAH'
-                ? 'Kuitansi disetujui oleh PPTK dan diteruskan ke Lurah untuk diotorisasi'
-                : 'Kuitansi berhasil disetujui oleh PPTK dan diteruskan ke Tim Verifikator';
-
             return $this->successResponse([
                 'id' => $updated->id,
                 'nomor_kuitansi' => $updated->nomor_kuitansi,
@@ -164,7 +162,7 @@ class ReceiptWorkflowApiController extends Controller
                 'pptk_user_id' => $updated->pptk_user_id,
                 'tanggal_pptk_approve' => $updated->tanggal_pptk_approve,
                 'catatan_pptk' => $updated->catatan_pptk,
-            ], $pesan);
+            ], 'Kuitansi berhasil disetujui oleh PPTK dan diteruskan ke Tim Verifikator');
         } catch (ModelNotFoundException $e) {
             return $this->errorResponse('RECEIPT_NOT_FOUND', 'Kuitansi tidak ditemukan.', null, 404);
         } catch (InvalidArgumentException $e) {

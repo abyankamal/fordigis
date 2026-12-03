@@ -119,18 +119,25 @@ class ReceiptWorkflowService
                 return $kuitansi;
             }
 
+            $isDirectToVerification = $actor?->role === 'PPTK_KEC';
+            $targetStatus = $isDirectToVerification ? 'MENUNGGU_VERIFIKASI' : 'MENUNGGU_PPTK';
+            $auditAction = $isDirectToVerification ? 'SUBMITTED_TO_VERIFICATION' : 'SUBMITTED_TO_PPTK';
+            $auditNote = $isDirectToVerification
+                ? 'Pengajuan kuitansi ke antrean verifikasi dan penguncian pagu kas'
+                : 'Pengajuan kuitansi ke PPTK dan penguncian pagu kas';
+
             $kuitansi->update([
-                'status' => 'MENUNGGU_VERIFIKASI',
+                'status' => $targetStatus,
                 'tanggal_submit' => now(),
                 'tenggat_sla' => null,
             ]);
 
             $this->auditTrailService->log(
                 $kuitansi,
-                'SUBMITTED_TO_VERIFICATION',
+                $auditAction,
                 $statusLama,
-                'MENUNGGU_VERIFIKASI',
-                'Pengajuan kuitansi ke antrean verifikasi dan penguncian pagu kas',
+                $targetStatus,
+                $auditNote,
                 $actor,
                 [
                     'pagu_dikunci' => (float) $kuitansi->nominal_bruto,

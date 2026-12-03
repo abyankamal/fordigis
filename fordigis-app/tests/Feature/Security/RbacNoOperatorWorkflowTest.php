@@ -152,7 +152,7 @@ class RbacNoOperatorWorkflowTest extends TestCase
         $this->actingAs($this->bppA)
             ->postJson("/api/v1/receipts/{$draft->id}/submit")
             ->assertStatus(200)
-            ->assertJsonPath('data.status', 'MENUNGGU_VERIFIKASI');
+            ->assertJsonPath('data.status', 'MENUNGGU_PPTK');
     }
 
     public function test_bp_kecamatan_is_unit_locked_for_input_and_auto_finalizes_own_unit(): void
@@ -201,7 +201,10 @@ class RbacNoOperatorWorkflowTest extends TestCase
     public function test_both_bp_and_kasubag_can_verify_bpp_kelurahan_with_first_come_first_served(): void
     {
         $draftBpp = $this->createDraftWithAttachment($this->bppA, $this->rekKelurahanA, 'KW-VERIF-BOTH');
-        $this->actingAs($this->bppA)->postJson("/api/v1/receipts/{$draftBpp->id}/submit")->assertStatus(200);
+        $this->actingAs($this->bppA)->postJson("/api/v1/receipts/{$draftBpp->id}/submit")
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'MENUNGGU_PPTK');
+        $draftBpp->update(['status' => 'MENUNGGU_VERIFIKASI']);
 
         $checklist = MasterChecklistItem::where('kategori_belanja', 'B.1')
             ->where('is_active', true)
