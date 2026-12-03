@@ -122,6 +122,7 @@ class ReceiptApiController extends Controller
             'golongan_asn' => ['nullable', 'string'],
             'is_sewa_kendaraan' => ['nullable', 'boolean'],
             'is_pkp' => ['nullable', 'boolean'],
+            'is_cukup_kuitansi' => ['nullable', 'boolean'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.nama_barang' => ['required', 'string'],
             'items.*.volume' => ['required', 'numeric', 'min:0.01'],
@@ -162,6 +163,7 @@ class ReceiptApiController extends Controller
             'golongan_asn' => ['nullable', 'string', Rule::in(['GOLONGAN_I', 'GOLONGAN_II', 'GOLONGAN_I_II', 'GOLONGAN_III', 'GOLONGAN_IV', 'NON_ASN'])],
             'is_sewa_kendaraan' => ['nullable', 'boolean'],
             'is_pkp' => ['nullable', 'boolean'],
+            'is_cukup_kuitansi' => ['nullable', 'boolean'],
             'metode_pembayaran' => ['nullable', 'string', 'in:NON_TUNAI_IBC,TUNAI_UP'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.nama_barang' => ['required', 'string', 'max:255'],
@@ -181,6 +183,10 @@ class ReceiptApiController extends Controller
 
         $validated['sppd_peserta_synced'] = $request->boolean('sppd_peserta_synced');
         $validated['sppd_foto_remove'] = $request->boolean('sppd_foto_remove');
+        if ($request->has('is_cukup_kuitansi')) {
+            $validated['is_cukup_kuitansi'] = $request->boolean('is_cukup_kuitansi');
+        }
+        $validated['is_cukup_kuitansi'] = $request->boolean('is_cukup_kuitansi');
 
         $user = $request->user();
         $rekening = AnggaranRekening::find($validated['anggaran_rekening_id']);
@@ -331,6 +337,7 @@ class ReceiptApiController extends Controller
             'golongan_asn' => ['nullable', 'string', Rule::in(['GOLONGAN_I', 'GOLONGAN_II', 'GOLONGAN_I_II', 'GOLONGAN_III', 'GOLONGAN_IV', 'NON_ASN'])],
             'is_sewa_kendaraan' => ['nullable', 'boolean'],
             'is_pkp' => ['nullable', 'boolean'],
+            'is_cukup_kuitansi' => ['nullable', 'boolean'],
             'metode_pembayaran' => ['nullable', 'string', 'in:NON_TUNAI_IBC,TUNAI_UP'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.nama_barang' => ['required', 'string', 'max:255'],
@@ -350,6 +357,10 @@ class ReceiptApiController extends Controller
 
         $validated['sppd_peserta_synced'] = $request->boolean('sppd_peserta_synced');
         $validated['sppd_foto_remove'] = $request->boolean('sppd_foto_remove');
+        if ($request->has('is_cukup_kuitansi')) {
+            $validated['is_cukup_kuitansi'] = $request->boolean('is_cukup_kuitansi');
+        }
+        $validated['is_cukup_kuitansi'] = $request->boolean('is_cukup_kuitansi');
 
         $user = $request->user();
         if (! empty($validated['anggaran_rekening_id'])) {

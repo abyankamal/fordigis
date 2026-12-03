@@ -162,6 +162,7 @@ class ReceiptService
                         'golongan_asn' => $taxOptions['golongan_asn'],
                         'is_sewa_kendaraan' => $taxOptions['is_sewa_kendaraan'],
                         'is_pkp' => $taxOptions['is_pkp'],
+                        'is_cukup_kuitansi' => $this->resolveCukupKuitansiFlag($rekening, $data),
                         'nominal_bruto' => $totalBruto,
                         'total_pajak' => $totalPajak,
                         'nominal_neto' => $nominalNeto,
@@ -294,6 +295,10 @@ class ReceiptService
                 }
             }
 
+            $isCukupKuitansi = $isMinorRevision
+                ? (bool) $kuitansi->is_cukup_kuitansi
+                : $this->resolveCukupKuitansiFlag($rekening, $data, (bool) $kuitansi->is_cukup_kuitansi);
+
             $kuitansi->update([
                 'anggaran_rekening_id' => $rekening->id,
                 'bulan_anggaran' => $targetBulan,
@@ -306,6 +311,7 @@ class ReceiptService
                 'golongan_asn' => $taxOptions['golongan_asn'],
                 'is_sewa_kendaraan' => $taxOptions['is_sewa_kendaraan'],
                 'is_pkp' => $taxOptions['is_pkp'],
+                'is_cukup_kuitansi' => $isCukupKuitansi,
                 'nominal_bruto' => $totalBruto,
                 'total_pajak' => $totalPajak,
                 'nominal_neto' => $nominalNeto,
@@ -660,6 +666,36 @@ class ReceiptService
                 ? (bool) $data['is_pkp']
                 : (bool) ($existing?->is_pkp ?? true),
         ];
+    }
+
+    /**
+     * Memvalidasi dan menentukan flag mode Belanja Rutin / Cukup Kuitansi (hanya B.1, B.2, B.5).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function resolveCukupKuitansiFlag(AnggaranRekening $rekening, array $data, bool $default = false): bool
+    {
+        $flag = array_key_exists('is_cukup_kuitansi', $data) && $data['is_cukup_kuitansi'] !== null
+            ? (bool) $data['is_cukup_kuitansi']
+            : $default;
+
+        if (! $flag) {
+            return false;
+        }
+
+        $raw = strtoupper(trim((string) $rekening->kategori_belanja));
+        $normalized = match (true) {
+            str_starts_with($raw, 'B1'), str_starts_with($raw, 'B.1') => 'B.1',
+            str_starts_with($raw, 'B2'), str_starts_with($raw, 'B.2') => 'B.2',
+            str_starts_with($raw, 'B5'), str_starts_with($raw, 'B.5') => 'B.5',
+            default => $raw,
+        };
+
+        if (! in_array($normalized, ['B.1', 'B.2', 'B.5'], true)) {
+            throw new InvalidArgumentException("Mode Belanja Rutin / Cukup Kuitansi hanya didukung untuk kategori B.1, B.2, dan B.5 (diterima: {$rekening->kategori_belanja}).");
+        }
+
+        return true;
     }
 
     /**
