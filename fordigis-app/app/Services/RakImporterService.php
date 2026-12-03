@@ -99,36 +99,34 @@ class RakImporterService implements RakImporterServiceInterface
                         $totalRekening++;
                         $totalPaguTahunan += $paguTahunan;
 
-                        // Kunci baris kas bulanan secara deterministik & validasi kumulatif sebelum upsert
+                        // Kunci baris kas bulanan secara deterministik & validasi per-bulan murni sebelum upsert
                         $existingKas = AnggaranKasBulanan::where('anggaran_rekening_id', $rekeningModel->id)
                             ->orderBy('bulan', 'asc')
                             ->lockForUpdate()
                             ->get()
                             ->keyBy('bulan');
 
-                        $cumAlokasiCents = 0;
-                        $cumUsedCents = 0;
                         $now = now();
                         $upsertRows = [];
 
                         for ($m = 1; $m <= 12; $m++) {
                             $alokasiBulan = round((float) ($acc['months'][$m] ?? 0.0), 2);
-                            $cumAlokasiCents += (int) round($alokasiBulan * 100);
+                            $alokasiCents = (int) round($alokasiBulan * 100);
 
                             $kasRow = $existingKas->get($m);
-                            if ($kasRow) {
-                                $cumUsedCents += (int) round((float) $kasRow->terkunci_bulan * 100)
-                                    + (int) round((float) $kasRow->realisasi_bulan * 100);
-                            }
+                            $usedCents = $kasRow
+                                ? (int) round((float) $kasRow->terkunci_bulan * 100)
+                                    + (int) round((float) $kasRow->realisasi_bulan * 100)
+                                : 0;
 
-                            if ($cumAlokasiCents < $cumUsedCents) {
+                            if ($alokasiCents < $usedCents) {
                                 throw new InvalidArgumentException(
                                     sprintf(
-                                        'Re-impor RAK ditolak untuk rekening %s pada bulan %d: akumulasi alokasi (Rp %s) kurang dari akumulasi dana terkunci + realisasi (Rp %s).',
+                                        'Re-impor RAK ditolak untuk rekening %s pada bulan %d: alokasi bulan (Rp %s) kurang dari dana terkunci + realisasi bulan tersebut (Rp %s).',
                                         $kodeRekening,
                                         $m,
-                                        number_format($cumAlokasiCents / 100, 0, ',', '.'),
-                                        number_format($cumUsedCents / 100, 0, ',', '.')
+                                        number_format($alokasiCents / 100, 0, ',', '.'),
+                                        number_format($usedCents / 100, 0, ',', '.')
                                     )
                                 );
                             }

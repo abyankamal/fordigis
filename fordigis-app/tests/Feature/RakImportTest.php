@@ -133,14 +133,14 @@ class RakImportTest extends TestCase
         $importer->importFromFile($this->rakFilePath);
         $this->assertEquals(999999999.00, (float) $rekening->fresh()->pagu_murni);
 
-        // Jika realisasi + terkunci bulan 1 melebihi akumulasi alokasi RAK bulan 1, re-impor wajib ditolak
+        // Jika realisasi + terkunci bulan 1 melebihi alokasi RAK bulan 1, re-impor wajib ditolak
         $kas->update([
             'terkunci_bulan' => (float) $kas->alokasi_pagu + 100000.00,
         ]);
 
         try {
             $importer->importFromFile($this->rakFilePath);
-            $this->fail('Seharusnya menolak re-impor karena melanggar batas kumulatif.');
+            $this->fail('Seharusnya menolak re-impor karena melanggar batas alokasi per bulan.');
         } catch (\InvalidArgumentException $e) {
             $this->assertStringContainsString($rekening->kode_rekening, $e->getMessage());
             $this->assertStringContainsString('bulan 1', $e->getMessage());

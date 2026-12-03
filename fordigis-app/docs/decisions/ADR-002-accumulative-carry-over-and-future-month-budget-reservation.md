@@ -1,7 +1,7 @@
 # ADR-002: Accumulative Carry-Over and Future Month Budget Reservation
 
 ## Status
-Accepted
+Superseded (Updated 2026-12-04: Aturan diselaraskan ke **Per-Bulan Murni Tanpa Carry-Over**)
 
 ## Date
 2026-11-05

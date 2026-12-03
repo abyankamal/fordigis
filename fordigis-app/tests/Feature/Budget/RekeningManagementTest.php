@@ -371,7 +371,7 @@ class RekeningManagementTest extends TestCase
         $this->assertEquals(13500000.00, (float) $rekening->pagu_perubahan);
     }
 
-    public function test_api_update_allocations_allows_editing_when_month_uses_carry_over(): void
+    public function test_api_update_allocations_rejects_lowering_month_below_its_own_locked_budget_even_with_prior_surplus(): void
     {
         $kecamatan = UnitKerja::where('tipe', 'KECAMATAN')->firstOrFail();
         $verifikator = User::factory()->create([
@@ -379,35 +379,36 @@ class RekeningManagementTest extends TestCase
             'role' => 'VERIFIKATOR',
         ]);
 
-        // Bulan 1 = 1jt, Bulan 2 = 0 (sah memakai carry-over dari Bulan 1)
+        // Bulan 1 = 1jt, Bulan 2 = 1jt
         $alokasi = array_fill(0, 12, 100000);
         $alokasi[0] = 1000000;
-        $alokasi[1] = 0;
+        $alokasi[1] = 1000000;
 
         $rekening = $this->service->createRekening([
             'unit_kerja_id' => $this->unit->id,
             'kode_sub_kegiatan' => '7.01.01.2.01.0011',
-            'nama_sub_kegiatan' => 'Subkegiatan Carry Over',
+            'nama_sub_kegiatan' => 'Subkegiatan Per Bulan',
             'kode_rekening' => '5.1.02.01.01.0101',
-            'nama_rekening' => 'Belanja Carry Over',
+            'nama_rekening' => 'Belanja Per Bulan',
             'kategori_belanja' => 'B.1',
             'alokasi' => $alokasi,
         ]);
 
-        // Bulan 2 mengunci 800.000 via carry-over dari Bulan 1
+        // Bulan 2 mengunci 800.000
         AnggaranKasBulanan::where('anggaran_rekening_id', $rekening->id)
             ->where('bulan', 2)
             ->update(['terkunci_bulan' => 800000.00]);
 
-        // Edit Bulan 12 tanpa menyentuh Bulan 1 & 2 harus tetap berhasil (200)
-        $updated = $alokasi;
-        $updated[11] = 500000;
+        // Menurunkan Bulan 2 ke 200.000 meski Bulan 1 punya surplus 1.8jt harus ditolak (422)
+        $invalidUpdate = $alokasi;
+        $invalidUpdate[0] = 1800000;
+        $invalidUpdate[1] = 200000;
 
         $this->actingAs($verifikator)
             ->putJson("/api/v1/budget-management/rekening/{$rekening->id}", [
-                'alokasi' => $updated,
+                'alokasi' => $invalidUpdate,
             ])
-            ->assertOk()
-            ->assertJsonPath('success', true);
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['alokasi']);
     }
 }
