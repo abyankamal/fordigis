@@ -90,7 +90,7 @@ class SppdKelurahanKecamatanRekeningTest extends TestCase
         [, $kelurahanA, , $rekSppdKec, $rekAtkKec, $rekHibahKelB] = $this->seedUnitsAndRekening();
 
         $bppKelA = User::factory()->create(['role' => 'BPP', 'unit_kerja_id' => $kelurahanA->id]);
-        $pptkKelA = User::factory()->create(['role' => 'PPTK', 'unit_kerja_id' => $kelurahanA->id]);
+        $pptkKelA = User::factory()->create(['role' => 'PPTK_KEL', 'unit_kerja_id' => $kelurahanA->id]);
 
         PptkSubkegiatanAssignment::create([
             'user_id' => $pptkKelA->id,
@@ -214,7 +214,7 @@ class SppdKelurahanKecamatanRekeningTest extends TestCase
         [, $kelurahanA, , $rekSppdKec, $rekAtkKec, $rekHibahKelB] = $this->seedUnitsAndRekening();
 
         $bppKelA = User::factory()->create(['role' => 'BPP', 'unit_kerja_id' => $kelurahanA->id]);
-        $pptkKelA = User::factory()->create(['role' => 'PPTK', 'unit_kerja_id' => $kelurahanA->id]);
+        $pptkKelA = User::factory()->create(['role' => 'PPTK_KEL', 'unit_kerja_id' => $kelurahanA->id]);
 
         $pegawai = Pegawai::create([
             'unit_kerja_id' => $kelurahanA->id,
@@ -275,8 +275,16 @@ class SppdKelurahanKecamatanRekeningTest extends TestCase
 
         $assignmentId = $createRes->json('data.id');
 
-        // PPTK Kelurahan dapat mengonversi penugasan SPPD Kelurahannya menjadi Kuitansi SPPD Kecamatan (200)
+        // PPTK Kelurahan ditolak 403 saat mencoba mengonversi penugasan SPPD menjadi Kuitansi
         $this->actingAs($pptkKelA)
+            ->postJson("/api/v1/sppd-assignments/{$assignmentId}/convert-kuitansi", [
+                'anggaran_rekening_id' => $rekSppdKec->id,
+                'bulan_anggaran' => 10,
+            ])
+            ->assertForbidden();
+
+        // BPP Kelurahan dapat mengonversi penugasan SPPD Kelurahannya menjadi Kuitansi SPPD Kecamatan (200)
+        $this->actingAs($bppKelA)
             ->postJson("/api/v1/sppd-assignments/{$assignmentId}/convert-kuitansi", [
                 'anggaran_rekening_id' => $rekSppdKec->id,
                 'bulan_anggaran' => 10,
@@ -334,7 +342,7 @@ class SppdKelurahanKecamatanRekeningTest extends TestCase
             ->assertForbidden();
 
         // PPTK Kelurahan ber-assignment tetap menerima B.4 Kecamatan pada include_kecamatan_sppd=1 & rakContext, namun 403 untuk B.1 Kecamatan
-        $pptkKelA = User::factory()->create(['role' => 'PPTK', 'unit_kerja_id' => $kelurahanA->id]);
+        $pptkKelA = User::factory()->create(['role' => 'PPTK_KEL', 'unit_kerja_id' => $kelurahanA->id]);
         PptkSubkegiatanAssignment::create([
             'unit_kerja_id' => $kelurahanA->id,
             'user_id' => $pptkKelA->id,
@@ -377,7 +385,7 @@ class SppdKelurahanKecamatanRekeningTest extends TestCase
         ]);
 
         $bppKelA = User::factory()->create(['role' => 'BPP', 'unit_kerja_id' => $kelurahanA->id]);
-        $pptkKelA = User::factory()->create(['role' => 'PPTK', 'unit_kerja_id' => $kelurahanA->id]);
+        $pptkKelA = User::factory()->create(['role' => 'PPTK_KEL', 'unit_kerja_id' => $kelurahanA->id]);
         $lurahKelA = User::factory()->create(['role' => 'LURAH', 'unit_kerja_id' => $kelurahanA->id]);
 
         $pegawai = Pegawai::create([

@@ -306,7 +306,7 @@ class RekapBelanjaOperasiReportAndExportTest extends TestCase
         ]);
 
         $pptkKel = User::factory()->create([
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEL',
             'unit_kerja_id' => $kelurahan->id,
         ]);
         PptkSubkegiatanAssignment::create([

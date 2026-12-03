@@ -139,17 +139,17 @@ class KelurahanDomainFoundationTest extends TestCase
     public function test_pptk_subkegiatan_assignment_and_granularity(): void
     {
         $pptkSarpras = User::factory()->create([
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEL',
             'unit_kerja_id' => $this->kelurahanPataruman->id,
         ]);
 
         $pptkPemberdayaan = User::factory()->create([
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEL',
             'unit_kerja_id' => $this->kelurahanPataruman->id,
         ]);
 
         $pptkGeneral = User::factory()->create([
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEL',
             'unit_kerja_id' => $this->kelurahanPataruman->id,
         ]);
 
@@ -257,7 +257,7 @@ class KelurahanDomainFoundationTest extends TestCase
         ]);
 
         $pptkSarpras = User::factory()->create([
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEL',
             'unit_kerja_id' => $this->kelurahanPataruman->id,
         ]);
         PptkSubkegiatanAssignment::create([
@@ -333,10 +333,10 @@ class KelurahanDomainFoundationTest extends TestCase
         $this->assertEquals('Disetujui KPA Kelurahan Pataruman', $kuitansi->catatan_lurah);
     }
 
-    public function test_sekmat_is_skpd_wide_read_only_and_cannot_mutate(): void
+    public function test_sekmat_has_identical_ppk_permissions_as_verifikator(): void
     {
         $perms = User::defaultRolePermissions('SEKMAT');
-        $this->assertSame(['kuitansi.view', 'bundle.view', 'budget.view', 'dashboard.view_all'], $perms);
+        $this->assertSame(User::defaultRolePermissions('VERIFIKATOR'), $perms);
 
         $sekmat = User::factory()->create([
             'role' => 'SEKMAT',
@@ -371,15 +371,17 @@ class KelurahanDomainFoundationTest extends TestCase
         ]);
 
         $this->assertTrue($sekmat->isSkpdWide());
-        $this->assertTrue($sekmat->isReadOnlyRole());
+        $this->assertFalse($sekmat->isReadOnlyRole());
+        $this->assertTrue($sekmat->canInputCrossUnit());
+        $this->assertTrue($sekmat->canVerifyReceipt());
         $this->assertFalse($sekmat->isKelurahanScoped());
         $this->assertTrue($sekmat->canAccessReceipt($kuitansi));
         $this->assertTrue($sekmat->canAccessRekening($rekening));
-        $this->assertFalse($sekmat->canMutateReceipt($kuitansi));
-        $this->assertFalse($sekmat->canDeleteReceipt($kuitansi));
-        $this->assertFalse($sekmat->canInputRekening($rekening));
-        $this->assertFalse($sekmat->canVerifyReceipt());
-        $this->assertFalse($sekmat->canAutoFinalizeReceipt());
+        $this->assertTrue($sekmat->canMutateReceipt($kuitansi));
+        $this->assertTrue($sekmat->canDeleteReceipt($kuitansi));
+        $this->assertTrue($sekmat->canInputRekening($rekening));
+        $this->assertTrue($sekmat->canVerifyReceipt());
+        $this->assertTrue($sekmat->canAutoFinalizeReceipt());
     }
 
     public function test_pptk_crud_and_delete_boundaries_and_kecamatan_sppd_isolation(): void
@@ -420,14 +422,14 @@ class KelurahanDomainFoundationTest extends TestCase
             'is_leaf' => true,
         ]);
 
-        $pptkKecA = User::factory()->create(['role' => 'PPTK', 'unit_kerja_id' => $this->kecamatan->id]);
+        $pptkKecA = User::factory()->create(['role' => 'PPTK_KEC', 'unit_kerja_id' => $this->kecamatan->id]);
         PptkSubkegiatanAssignment::create([
             'user_id' => $pptkKecA->id,
             'unit_kerja_id' => $this->kecamatan->id,
             'kode_sub_kegiatan' => '7.01.01.2.01.0001',
         ]);
 
-        $pptkKelSarpras = User::factory()->create(['role' => 'PPTK', 'unit_kerja_id' => $this->kelurahanPataruman->id]);
+        $pptkKelSarpras = User::factory()->create(['role' => 'PPTK_KEL', 'unit_kerja_id' => $this->kelurahanPataruman->id]);
         PptkSubkegiatanAssignment::create([
             'user_id' => $pptkKelSarpras->id,
             'unit_kerja_id' => $this->kelurahanPataruman->id,
@@ -445,9 +447,10 @@ class KelurahanDomainFoundationTest extends TestCase
         $this->assertTrue($pptkKecA->canInputRekening($rekKecSppdA));
         $this->assertFalse($pptkKecA->canInputRekening($rekKecSppdB));
 
-        // PPTK Kelurahan boleh memakai rekening SPPD B.4 Kecamatan
-        $this->assertTrue($pptkKelSarpras->canInputRekening($rekKelSarpras));
-        $this->assertTrue($pptkKelSarpras->canInputRekening($rekKecSppdA));
+        // PPTK Kelurahan hanya akses baca/approve (tidak boleh input rekening)
+        $this->assertFalse($pptkKelSarpras->canInputRekening($rekKelSarpras));
+        $this->assertFalse($pptkKelSarpras->canInputRekening($rekKecSppdA));
+        $this->assertTrue($pptkKelSarpras->canAccessRekening($rekKelSarpras));
         $this->assertTrue($pptkKelSarpras->canAccessRekening($rekKecSppdA));
 
         $kuitansiKecB = Kuitansi::create([
@@ -483,8 +486,8 @@ class KelurahanDomainFoundationTest extends TestCase
             'status' => 'DRAFT',
         ]);
 
-        // Delete hanya boleh oleh pembuat asli atau VERIFIKATOR
-        $this->assertTrue($pptkKelSarpras->canDeleteReceipt($kuitansiMilikPptkKel));
+        // PPTK Kelurahan tidak boleh menghapus kuitansi; VERIFIKATOR tetap boleh
+        $this->assertFalse($pptkKelSarpras->canDeleteReceipt($kuitansiMilikPptkKel));
         $this->assertFalse($bppKel->canDeleteReceipt($kuitansiMilikPptkKel));
         $this->assertTrue($verifikator->canDeleteReceipt($kuitansiMilikPptkKel));
     }

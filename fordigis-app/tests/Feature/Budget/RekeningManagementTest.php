@@ -275,7 +275,7 @@ class RekeningManagementTest extends TestCase
         $this->postJson('/api/v1/budget-management/rekening', $validPayload)->assertStatus(401);
 
         // 2. PPTK, LURAH, & KPA -> 403
-        foreach (['PPTK', 'LURAH', 'KPA'] as $role) {
+        foreach (['PPTK_KEC', 'LURAH', 'KPA'] as $role) {
             $user = User::factory()->create(['unit_kerja_id' => $kecamatan->id, 'role' => $role]);
             $this->actingAs($user)->getJson('/api/v1/budget-management/rekening')->assertStatus(403);
             $this->actingAs($user)->postJson('/api/v1/budget-management/rekening', $validPayload)->assertStatus(403);

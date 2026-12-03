@@ -83,7 +83,7 @@ class SeederRoleSyncTest extends TestCase
 
         // 2. PPTK Sarpras Pataruman
         $pptkSarpras = User::where('username', 'pptk.sarpras.pataruman')->firstOrFail();
-        $this->assertEquals('PPTK', $pptkSarpras->role);
+        $this->assertEquals('PPTK_KEL', $pptkSarpras->role);
         $this->assertEquals($pataruman->id, $pptkSarpras->unit_kerja_id);
         $sarprasAssignment = PptkSubkegiatanAssignment::where('user_id', $pptkSarpras->id)->firstOrFail();
         $this->assertEquals('7.01.03.2.02.0002', $sarprasAssignment->kode_sub_kegiatan);
@@ -91,7 +91,7 @@ class SeederRoleSyncTest extends TestCase
 
         // 3. PPTK Pemberdayaan Pataruman
         $pptkPemberdayaan = User::where('username', 'pptk.pemberdayaan.pataruman')->firstOrFail();
-        $this->assertEquals('PPTK', $pptkPemberdayaan->role);
+        $this->assertEquals('PPTK_KEL', $pptkPemberdayaan->role);
         $this->assertEquals($pataruman->id, $pptkPemberdayaan->unit_kerja_id);
         $pemberdayaanAssignment = PptkSubkegiatanAssignment::where('user_id', $pptkPemberdayaan->id)->firstOrFail();
         $this->assertEquals('7.01.03.2.02.0003', $pemberdayaanAssignment->kode_sub_kegiatan);
@@ -112,7 +112,7 @@ class SeederRoleSyncTest extends TestCase
 
         $accounts = [
             'bp' => 'BP',
-            'pptk' => 'PPTK',
+            'pptk' => 'PPTK_KEC',
             'kasubag.keuangan' => 'VERIFIKATOR',
             'camat' => 'KPA',
         ];

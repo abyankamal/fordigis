@@ -46,7 +46,7 @@ class PptkApprovalWorkflowTest extends TestCase
 
         $this->pptk = User::factory()->create([
             'unit_kerja_id' => $this->unit->id,
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEC',
         ]);
 
         $this->verifikator = User::factory()->create([

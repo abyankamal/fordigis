@@ -270,28 +270,33 @@ class RbacNoOperatorWorkflowTest extends TestCase
 
     public function test_pptk_crud_submits_to_menunggu_verifikasi_and_cannot_self_verify_or_settle_tax(): void
     {
-        $pptkKel = User::factory()->create(['role' => 'PPTK', 'unit_kerja_id' => $this->kelurahanA->id]);
-        $pptkKec = User::factory()->create(['role' => 'PPTK', 'unit_kerja_id' => $this->kecamatan->id]);
+        $pptkKel = User::factory()->create(['role' => 'PPTK_KEL', 'unit_kerja_id' => $this->kelurahanA->id]);
+        $pptkKec = User::factory()->create(['role' => 'PPTK_KEC', 'unit_kerja_id' => $this->kecamatan->id]);
 
-        // 1. PPTK Kelurahan membuat, mengedit, dan menghapus virgin draft di unitnya
-        $draftRes = $this->actingAs($pptkKel)
-            ->postJson('/api/v1/receipts', $this->receiptPayload($this->rekKelurahanA->id, 'KW-PPTK-DEL'))
+        // 1. PPTK Kelurahan ditolak 403 saat mencoba membuat kuitansi
+        $this->actingAs($pptkKel)
+            ->postJson('/api/v1/receipts', $this->receiptPayload($this->rekKelurahanA->id, 'KW-PPTK-KEL-DENY'))
+            ->assertForbidden();
+
+        // 2. PPTK Kecamatan membuat, mengedit, dan menghapus virgin draft di unitnya
+        $draftRes = $this->actingAs($pptkKec)
+            ->postJson('/api/v1/receipts', $this->receiptPayload($this->rekKecamatan->id, 'KW-PPTK-DEL'))
             ->assertCreated();
         $draftId = $draftRes->json('data.id');
 
-        $this->actingAs($pptkKel)
+        $this->actingAs($pptkKec)
             ->putJson("/api/v1/receipts/{$draftId}", [
                 'uraian' => 'Belanja ATK PPTK Diperbarui',
                 'items' => [['nama_barang' => 'Kertas A4', 'volume' => 2, 'harga_satuan' => 50000]],
             ])
             ->assertOk();
 
-        $this->actingAs($pptkKel)
+        $this->actingAs($pptkKec)
             ->deleteJson("/api/v1/receipts/{$draftId}")
             ->assertOk();
 
-        // 2. PPTK Kelurahan & Kecamatan submit kuitansi -> MENUNGGU_VERIFIKASI (bukan LOLOS_VERIFIKASI)
-        foreach ([[$pptkKel, $this->rekKelurahanA, 'KW-PPTK-KEL-1'], [$pptkKec, $this->rekKecamatan, 'KW-PPTK-KEC-1']] as [$pptkUser, $rek, $nomor]) {
+        // 3. PPTK Kecamatan submit kuitansi -> MENUNGGU_VERIFIKASI (bukan LOLOS_VERIFIKASI)
+        foreach ([[$pptkKec, $this->rekKecamatan, 'KW-PPTK-KEC-1']] as [$pptkUser, $rek, $nomor]) {
             $kuitansi = $this->createDraftWithAttachment($pptkUser, $rek, $nomor);
 
             $this->actingAs($pptkUser)
@@ -341,13 +346,13 @@ class RbacNoOperatorWorkflowTest extends TestCase
         $this->actingAs($sekmat)->getJson('/api/v1/bundles')->assertOk();
 
         $this->actingAs($sekmat)
-            ->postJson('/api/v1/receipts', $this->receiptPayload($this->rekKelurahanA->id, 'KW-SEKMAT-403'))
-            ->assertForbidden();
+            ->postJson('/api/v1/receipts', $this->receiptPayload($this->rekKelurahanA->id, 'KW-SEKMAT-201'))
+            ->assertCreated();
         $this->actingAs($sekmat)
             ->postJson('/api/v1/bundles', ['jenis_bundel' => 'SPP_GU', 'kuitansi_ids' => [1]])
             ->assertForbidden();
         $this->actingAs($sekmat)
             ->getJson('/api/v1/users')
-            ->assertForbidden();
+            ->assertOk();
     }
 }

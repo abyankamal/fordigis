@@ -51,7 +51,7 @@ class SppdReportAndExportTest extends TestCase
 
         $this->verifikator = User::factory()->create(['role' => 'VERIFIKATOR', 'unit_kerja_id' => $this->unitA->id]);
         $this->bppA = User::factory()->create(['role' => 'BPP', 'unit_kerja_id' => $this->unitA->id]);
-        $this->pptkA = User::factory()->create(['role' => 'PPTK', 'unit_kerja_id' => $this->unitA->id]);
+        $this->pptkA = User::factory()->create(['role' => 'PPTK_KEC', 'unit_kerja_id' => $this->unitA->id]);
 
         PptkSubkegiatanAssignment::create([
             'user_id' => $this->pptkA->id,

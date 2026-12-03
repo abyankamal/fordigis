@@ -43,7 +43,7 @@ class PegawaiCrudTest extends TestCase
         $this->bp = User::factory()->create(['role' => 'BP', 'unit_kerja_id' => $this->kelurahanA->id]);
         $this->bppA = User::factory()->create(['role' => 'BPP', 'unit_kerja_id' => $this->kelurahanA->id]);
         $this->lurah = User::factory()->create(['role' => 'LURAH', 'unit_kerja_id' => $this->kelurahanA->id]);
-        $this->pptk = User::factory()->create(['role' => 'PPTK', 'unit_kerja_id' => $this->kelurahanA->id]);
+        $this->pptk = User::factory()->create(['role' => 'PPTK_KEL', 'unit_kerja_id' => $this->kelurahanA->id]);
     }
 
     public function test_verifikator_bp_and_bpp_can_manage_pegawai_while_other_roles_forbidden(): void

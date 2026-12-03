@@ -163,7 +163,7 @@ class CrossUnitIdorIsolationTest extends TestCase
         ]);
 
         $this->pptkSarprasPataruman = User::factory()->create([
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEL',
             'unit_kerja_id' => $this->kelurahanPataruman->id,
         ]);
         PptkSubkegiatanAssignment::create([
@@ -173,7 +173,7 @@ class CrossUnitIdorIsolationTest extends TestCase
         ]);
 
         $this->pptkPemberdayaanPataruman = User::factory()->create([
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEL',
             'unit_kerja_id' => $this->kelurahanPataruman->id,
         ]);
         PptkSubkegiatanAssignment::create([
@@ -624,7 +624,7 @@ class CrossUnitIdorIsolationTest extends TestCase
 
         // 2. PPTK Kecamatan tetap terisolasi ketat antar-subkegiatan (termasuk SPPD Kecamatan)
         $pptkKec = User::factory()->create([
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEL',
             'unit_kerja_id' => $this->kecamatan->id,
         ]);
         PptkSubkegiatanAssignment::create([

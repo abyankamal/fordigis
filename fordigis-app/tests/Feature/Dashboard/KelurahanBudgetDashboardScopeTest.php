@@ -53,7 +53,7 @@ class KelurahanBudgetDashboardScopeTest extends TestCase
         $this->sukagalih = UnitKerja::where('nama_unit', 'Kelurahan Sukagalih')->first();
 
         // Roles & Permissions
-        foreach (['OPERATOR', 'BPP', 'PPTK', 'VERIFIKATOR', 'LURAH', 'KPA'] as $roleName) {
+        foreach (['OPERATOR', 'BPP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'LURAH', 'KPA'] as $roleName) {
             $role = Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
             foreach (User::defaultRolePermissions($roleName) as $permName) {
                 $p = Permission::firstOrCreate(['name' => $permName, 'guard_name' => 'web']);
@@ -78,15 +78,15 @@ class KelurahanBudgetDashboardScopeTest extends TestCase
 
         $this->pptkSarpras = User::factory()->create([
             'unit_kerja_id' => $this->pataruman->id,
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEL',
         ]);
-        $this->pptkSarpras->assignRole('PPTK');
+        $this->pptkSarpras->assignRole('PPTK_KEL');
 
         $this->pptkPemberdayaan = User::factory()->create([
             'unit_kerja_id' => $this->pataruman->id,
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEL',
         ]);
-        $this->pptkPemberdayaan->assignRole('PPTK');
+        $this->pptkPemberdayaan->assignRole('PPTK_KEL');
 
         // Subkegiatan Assignments
         PptkSubkegiatanAssignment::create([
@@ -309,9 +309,9 @@ class KelurahanBudgetDashboardScopeTest extends TestCase
 
         $pptkKec = User::factory()->create([
             'unit_kerja_id' => $this->kecamatan->id,
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEC',
         ]);
-        $pptkKec->assignRole('PPTK');
+        $pptkKec->assignRole('PPTK_KEC');
 
         PptkSubkegiatanAssignment::create([
             'unit_kerja_id' => $this->kecamatan->id,

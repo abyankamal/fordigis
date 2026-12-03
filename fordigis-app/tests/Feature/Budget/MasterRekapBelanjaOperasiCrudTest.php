@@ -102,7 +102,7 @@ class MasterRekapBelanjaOperasiCrudTest extends TestCase
             'nama' => 'Belanja Operasi',
         ]);
 
-        foreach (['BPP', 'PPTK', 'LURAH', 'KPA'] as $role) {
+        foreach (['BPP', 'PPTK_KEC', 'LURAH', 'KPA'] as $role) {
             $unitId = in_array($role, ['BPP', 'LURAH'], true) ? $this->kelurahan->id : $this->kecamatan->id;
             $user = User::factory()->create(['role' => $role, 'unit_kerja_id' => $unitId]);
 

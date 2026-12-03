@@ -137,7 +137,7 @@ class KelurahanVerificationScopeTest extends TestCase
         ]);
 
         $this->pptkSarprasPataruman = User::factory()->create([
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEL',
             'unit_kerja_id' => $this->kelurahanPataruman->id,
         ]);
         PptkSubkegiatanAssignment::create([
@@ -147,7 +147,7 @@ class KelurahanVerificationScopeTest extends TestCase
         ]);
 
         $this->pptkPemberdayaanPataruman = User::factory()->create([
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEL',
             'unit_kerja_id' => $this->kelurahanPataruman->id,
         ]);
         PptkSubkegiatanAssignment::create([

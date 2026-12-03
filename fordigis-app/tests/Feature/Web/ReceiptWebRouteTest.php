@@ -199,7 +199,7 @@ class ReceiptWebRouteTest extends TestCase
 
         $pptk = User::factory()->create([
             'unit_kerja_id' => $kelurahan->id,
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEC',
         ]);
         $this->actingAs($pptk)
             ->get('/budget-management')
@@ -266,7 +266,7 @@ class ReceiptWebRouteTest extends TestCase
 
         $pptk = User::factory()->create([
             'unit_kerja_id' => $this->operator->unit_kerja_id,
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEC',
         ]);
 
         $draftPptk = Kuitansi::create([

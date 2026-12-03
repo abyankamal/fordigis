@@ -239,8 +239,8 @@ class SppdAssignmentTest extends TestCase
 
         $id = $createRes->json('data.id');
 
-        // 1. SEKMAT, KPA, LURAH mendapat 403 di create/edit web & semua mutasi API SPPD
-        foreach ([$sekmat, $kpa, $lurahA] as $readOnlyUser) {
+        // 1. KPA dan LURAH mendapat 403 di create/edit web & semua mutasi API SPPD
+        foreach ([$kpa, $lurahA] as $readOnlyUser) {
             $this->actingAs($readOnlyUser)->get('/sppd-assignments/create')->assertForbidden();
             $this->actingAs($readOnlyUser)->get("/sppd-assignments/{$id}/edit")->assertForbidden();
             $this->actingAs($readOnlyUser)->postJson('/api/v1/sppd-assignments', [

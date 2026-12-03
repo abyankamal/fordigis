@@ -49,7 +49,7 @@ class BundleDocumentConfigTest extends TestCase
         $this->bppA = User::factory()->create(['unit_kerja_id' => $this->kelurahanA->id, 'role' => 'BPP']);
         $this->bppB = User::factory()->create(['unit_kerja_id' => $this->kelurahanB->id, 'role' => 'BPP']);
         $this->lurahA = User::factory()->create(['unit_kerja_id' => $this->kelurahanA->id, 'role' => 'LURAH']);
-        $this->pptk = User::factory()->create(['unit_kerja_id' => $this->kecamatan->id, 'role' => 'PPTK']);
+        $this->pptk = User::factory()->create(['unit_kerja_id' => $this->kecamatan->id, 'role' => 'PPTK_KEC']);
     }
 
     public function test_only_verifikator_can_manage_bundle_document_configs(): void

@@ -69,7 +69,7 @@ class ControlSheetAccessTest extends TestCase
 
         $this->operator = User::factory()->create(['unit_kerja_id' => $this->kelurahan->id, 'role' => 'BPP']);
         $this->otherUnitOperator = User::factory()->create(['unit_kerja_id' => $this->otherKelurahan->id, 'role' => 'BPP']);
-        $this->pptk = User::factory()->create(['unit_kerja_id' => $this->kelurahan->id, 'role' => 'PPTK']);
+        $this->pptk = User::factory()->create(['unit_kerja_id' => $this->kelurahan->id, 'role' => 'PPTK_KEL']);
         $this->lurah = User::factory()->create(['unit_kerja_id' => $this->kelurahan->id, 'role' => 'LURAH']);
         $this->bpp = User::factory()->create(['unit_kerja_id' => $this->kelurahan->id, 'role' => 'BPP']);
         $this->verifikator = User::factory()->create(['unit_kerja_id' => $this->kelurahan->id, 'role' => 'VERIFIKATOR']);

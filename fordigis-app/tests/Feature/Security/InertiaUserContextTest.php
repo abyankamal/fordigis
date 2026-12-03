@@ -75,9 +75,9 @@ class InertiaUserContextTest extends TestCase
     {
         $pptk = User::factory()->create([
             'unit_kerja_id' => $this->pataruman->id,
-            'role' => 'PPTK',
+            'role' => 'PPTK_KEC',
         ]);
-        $pptk->assignRole('PPTK');
+        $pptk->assignRole('PPTK_KEC');
 
         PptkSubkegiatanAssignment::create([
             'unit_kerja_id' => $this->pataruman->id,
@@ -155,9 +155,9 @@ class InertiaUserContextTest extends TestCase
             ->where('auth.user.is_kelurahan_scoped', false)
             ->where('auth.user.is_kelurahan_bpp', false)
             ->where('auth.user.is_skpd_wide', true)
-            ->where('auth.user.is_read_only', true)
-            ->where('auth.user.can_input_cross_unit', false)
-            ->where('auth.user.can_auto_finalize_receipt', false)
+            ->where('auth.user.is_read_only', false)
+            ->where('auth.user.can_input_cross_unit', true)
+            ->where('auth.user.can_auto_finalize_receipt', true)
         );
     }
 }
