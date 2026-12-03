@@ -145,8 +145,8 @@ class MasterComplianceApiController extends Controller
     public function storeBundleDocument(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (! $user || ($user->role !== 'VERIFIKATOR' && ! $user->hasRole('VERIFIKATOR'))) {
-            return $this->errorResponse('FORBIDDEN', 'Hanya PPK Kecamatan (Verifikator) yang berwenang mengatur dokumen bundel.', null, 403);
+        if (! $user || (! $user->isVerifierSkpdRole() && ! $user->hasAnyRole(['VERIFIKATOR', 'SEKMAT']))) {
+            return $this->errorResponse('FORBIDDEN', 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengatur dokumen bundel.', null, 403);
         }
 
         $validated = $request->validate([
@@ -190,8 +190,8 @@ class MasterComplianceApiController extends Controller
     public function updateBundleDocument(Request $request, int $id): JsonResponse
     {
         $user = $request->user();
-        if (! $user || ($user->role !== 'VERIFIKATOR' && ! $user->hasRole('VERIFIKATOR'))) {
-            return $this->errorResponse('FORBIDDEN', 'Hanya PPK Kecamatan (Verifikator) yang berwenang mengatur dokumen bundel.', null, 403);
+        if (! $user || (! $user->isVerifierSkpdRole() && ! $user->hasAnyRole(['VERIFIKATOR', 'SEKMAT']))) {
+            return $this->errorResponse('FORBIDDEN', 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengatur dokumen bundel.', null, 403);
         }
 
         $doc = MasterDokumenBundel::findOrFail($id);

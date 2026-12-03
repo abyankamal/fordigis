@@ -144,8 +144,8 @@ class SettlementApiController extends Controller
     public function approvePpk(Request $request, int|string $id): JsonResponse
     {
         $user = $request->user();
-        if (! $user || ($user->role !== 'VERIFIKATOR' && ! $user->hasRole('VERIFIKATOR'))) {
-            return $this->errorResponse('FORBIDDEN', 'Hanya Verifikator (PPK) yang berwenang menyetujui bundel SPJ.', null, 403);
+        if (! $user || (! $user->isVerifierSkpdRole() && ! $user->hasAnyRole(['VERIFIKATOR', 'SEKMAT']))) {
+            return $this->errorResponse('FORBIDDEN', 'Hanya PPK / Verifikator yang berwenang menyetujui bundel SPJ.', null, 403);
         }
 
         $validated = $request->validate([

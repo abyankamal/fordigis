@@ -306,8 +306,8 @@ class SettlementService implements SettlementServiceInterface
      */
     public function approveByPpk(int|string $bundleId, array $checklistBagianA, User $ppk): PengajuanSpj
     {
-        if ($ppk->role !== 'VERIFIKATOR' && ! $ppk->hasRole('VERIFIKATOR')) {
-            throw new InvalidArgumentException('Hanya Verifikator (PPK) yang berwenang menyetujui bundel SPJ.');
+        if (! $ppk->isVerifierSkpdRole() && ! $ppk->hasAnyRole(['VERIFIKATOR', 'SEKMAT'])) {
+            throw new InvalidArgumentException('Hanya PPK / Verifikator yang berwenang menyetujui bundel SPJ.');
         }
 
         return DB::transaction(function () use ($bundleId, $checklistBagianA, $ppk) {
