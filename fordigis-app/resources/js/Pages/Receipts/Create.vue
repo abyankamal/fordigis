@@ -13,6 +13,11 @@ import RAKSelectorModal from '@/Modules/Gatekeeper/RAKSelectorModal.vue';
 import SppdParticipantsSection from '@/Components/SppdParticipantsSection.vue';
 import { formatRupiah } from '@/Utils/currency';
 import { receiptService } from '@/Services/receiptService';
+import {
+    applyCukupKuitansiMode,
+    isCukupKuitansiEligible,
+    shouldSuggestCukupKuitansi,
+} from '@/Utils/receiptChecklist';
 
 const page = usePage();
 const currentUserId = computed(() => page.props.auth?.user?.id ?? null);
@@ -36,6 +41,7 @@ function createDefaultForm() {
         golongan_asn: 'GOLONGAN_III',
         is_sewa_kendaraan: false,
         is_pkp: true,
+        is_cukup_kuitansi: false,
         uraian_belanja: '',
         items: [
             { nama_barang: '', volume: 1, satuan: 'Pcs', harga_satuan: 0 },
@@ -93,9 +99,25 @@ async function applyBudgetContext(context) {
     );
 
     const catCode = context.account?.kategori || 'B.1';
-    checklistItems.value = await receiptService.getChecklistByCategory(catCode);
+    const rawChecklist = await receiptService.getChecklistByCategory(catCode);
+    const autoSuggest = shouldSuggestCukupKuitansi(
+        context.account?.name || context.account?.nama_rekening,
+        catCode
+    );
+    form.value.is_cukup_kuitansi = autoSuggest;
+    checklistItems.value = applyCukupKuitansiMode(rawChecklist, autoSuggest);
     form.value.nomor_bukti = `KW-2026-${String(context.month).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
 }
+
+watch(
+    () => form.value.is_cukup_kuitansi,
+    (enabled) => {
+        checklistItems.value = applyCukupKuitansiMode(
+            checklistItems.value,
+            Boolean(enabled) && isCukupKuitansiEligible(categoryCode.value)
+        );
+    }
+);
 
 onMounted(async () => {
     const saved = sessionStorage.getItem('sitaliti_budget_context');
@@ -280,6 +302,10 @@ async function handleSubmitDraft(andSubmit = true) {
         }
         formData.append('is_sewa_kendaraan', form.value.is_sewa_kendaraan ? '1' : '0');
         formData.append('is_pkp', form.value.is_pkp ? '1' : '0');
+        formData.append(
+            'is_cukup_kuitansi',
+            isCukupKuitansiEligible(categoryCode.value) && form.value.is_cukup_kuitansi ? '1' : '0'
+        );
         formData.append('uraian_belanja', form.value.uraian_belanja || 'Belanja Kuitansi');
 
         form.value.items.forEach((item, index) => {
@@ -748,6 +774,24 @@ async function handleSubmitDraft(andSubmit = true) {
             />
 
             <!-- Form Bagian 4: Dynamic Checklist Dokumen B.1 - B.6 -->
+            <div
+                v-if="isCukupKuitansiEligible(categoryCode)"
+                class="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 flex items-start gap-3"
+            >
+                <input
+                    id="create-cukup-kuitansi"
+                    v-model="form.is_cukup_kuitansi"
+                    type="checkbox"
+                    class="mt-0.5 rounded border-hairline text-accent focus:ring-accent"
+                />
+                <label for="create-cukup-kuitansi" class="text-xs text-ink cursor-pointer">
+                    <span class="font-semibold block">Belanja Rutin / Utilitas (Cukup Kuitansi)</span>
+                    <span class="text-ink-secondary">
+                        Aktifkan untuk tagihan listrik, air minum, atau BBM/pelumas. Hanya bukti kuitansi/struk pembayaran yang diwajibkan.
+                    </span>
+                </label>
+            </div>
+
             <DynamicChecklistTable
                 :category-code="budgetContext.account?.kategori || 'B.1'"
                 :category-name="budgetContext.account?.name"

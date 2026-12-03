@@ -15,6 +15,7 @@ import SppdParticipantsSection from '@/Components/SppdParticipantsSection.vue';
 import { formatRupiah } from '@/Utils/currency';
 import { getStatusMeta } from '@/Constants/workflowStatus';
 import { receiptService } from '@/Services/receiptService';
+import { applyCukupKuitansiMode, isCukupKuitansiEligible } from '@/Utils/receiptChecklist';
 
 const props = defineProps({
     id: {
@@ -41,6 +42,7 @@ const form = ref({
     golongan_asn: 'GOLONGAN_III',
     is_sewa_kendaraan: false,
     is_pkp: true,
+    is_cukup_kuitansi: false,
     metode_pembayaran: 'NON_TUNAI_IBC',
     uraian_belanja: '',
     items: [],
@@ -130,6 +132,7 @@ async function loadReceiptData() {
                 : (data.golongan_asn || 'GOLONGAN_III'),
             is_sewa_kendaraan: Boolean(data.is_sewa_kendaraan ?? false),
             is_pkp: Boolean(data.is_pkp ?? true),
+            is_cukup_kuitansi: Boolean(data.is_cukup_kuitansi ?? false),
             metode_pembayaran: data.metode_pembayaran || 'NON_TUNAI_IBC',
             uraian_belanja: data.uraian || '',
             items: (data.items || []).map((item) => ({
@@ -145,7 +148,11 @@ async function loadReceiptData() {
         }
 
         existingAttachments.value = data.lampiran || [];
-        checklistItems.value = await receiptService.getChecklistByCategory(normalizedCategory.value);
+        const rawChecklist = await receiptService.getChecklistByCategory(normalizedCategory.value);
+        checklistItems.value = applyCukupKuitansiMode(
+            rawChecklist,
+            form.value.is_cukup_kuitansi && isCukupKuitansiEligible(normalizedCategory.value)
+        );
         await refreshTaxPreview();
     } catch (error) {
         toast.error(
@@ -158,6 +165,16 @@ async function loadReceiptData() {
 }
 
 onMounted(loadReceiptData);
+
+watch(
+    () => form.value.is_cukup_kuitansi,
+    (enabled) => {
+        checklistItems.value = applyCukupKuitansiMode(
+            checklistItems.value,
+            Boolean(enabled) && isCukupKuitansiEligible(normalizedCategory.value)
+        );
+    }
+);
 
 watch(
     () => form.value.npwp_penerima,
@@ -278,6 +295,12 @@ function buildUpdateFormData() {
     }
     if (normalizedCategory.value === 'B.5') {
         formData.append('is_pkp', form.value.is_pkp ? '1' : '0');
+    }
+    if (!isMinorRevision.value) {
+        formData.append(
+            'is_cukup_kuitansi',
+            isCukupKuitansiEligible(normalizedCategory.value) && form.value.is_cukup_kuitansi ? '1' : '0'
+        );
     }
     formData.append('metode_pembayaran', form.value.metode_pembayaran);
     formData.append('uraian_belanja', form.value.uraian_belanja || '');
@@ -654,6 +677,28 @@ async function openDeleteAttachmentModal(att) {
 
                 <!-- Unggah Berkas Pengganti / Tambahan per Checklist -->
                 <GovCard title="Unggah Berkas Pengganti / Tambahan (Checklist)">
+                    <div
+                        v-if="isCukupKuitansiEligible(normalizedCategory)"
+                        class="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 flex items-start gap-3"
+                    >
+                        <input
+                            id="edit-cukup-kuitansi"
+                            v-model="form.is_cukup_kuitansi"
+                            :disabled="isMinorRevision"
+                            type="checkbox"
+                            class="mt-0.5 rounded border-hairline text-accent focus:ring-accent disabled:opacity-50"
+                        />
+                        <label for="edit-cukup-kuitansi" class="text-xs text-ink cursor-pointer">
+                            <span class="font-semibold block">
+                                Belanja Rutin / Utilitas (Cukup Kuitansi)
+                                <span v-if="isMinorRevision" class="text-amber-700 font-normal">(Terkunci saat Revisi Minor)</span>
+                            </span>
+                            <span class="text-ink-secondary">
+                                Aktifkan untuk tagihan listrik, air minum, atau BBM/pelumas. Hanya bukti kuitansi/struk pembayaran yang diwajibkan.
+                            </span>
+                        </label>
+                    </div>
+
                     <DynamicChecklistTable
                         v-model:items="checklistItems"
                         :category-code="normalizedCategory"
