@@ -10,6 +10,7 @@ use App\Models\MasterChecklistItem;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -155,8 +156,9 @@ class VerificationService implements VerificationServiceInterface
 
         // Gabungkan hasil verifikasi yang sudah ada
         $verifMap = $kuitansi->checklistVerifikasi->keyBy('master_checklist_item_id');
+        $effectiveRequiredIds = $this->resolveEffectiveRequiredItemIds($kuitansi, $masterChecklist);
 
-        $checklistSummary = $masterChecklist->map(function (MasterChecklistItem $item) use ($verifMap) {
+        $checklistSummary = $masterChecklist->map(function (MasterChecklistItem $item) use ($verifMap, $effectiveRequiredIds) {
             $existing = $verifMap->get($item->id);
 
             return [
@@ -164,7 +166,7 @@ class VerificationService implements VerificationServiceInterface
                 'kode_item' => $item->kode_item,
                 'nama_item' => $item->nama_item,
                 'deskripsi' => $item->deskripsi,
-                'is_required' => $item->is_required,
+                'is_required' => $effectiveRequiredIds->contains($item->id),
                 'is_verified' => $existing?->is_verified ?? false,
                 'status_kesesuaian' => $existing?->status_kesesuaian ?? 'BELUM_DIPERIKSA',
                 'catatan' => $existing?->catatan ?? null,
@@ -176,6 +178,7 @@ class VerificationService implements VerificationServiceInterface
             'id' => $kuitansi->id,
             'nomor_kuitansi' => $kuitansi->nomor_kuitansi,
             'status' => $kuitansi->status,
+            'is_cukup_kuitansi' => (bool) $kuitansi->is_cukup_kuitansi,
             'tanggal_transaksi' => $kuitansi->tanggal_transaksi?->format('Y-m-d'),
             'uraian' => $kuitansi->uraian,
             'nama_penerima' => $kuitansi->nama_penerima,
@@ -298,10 +301,11 @@ class VerificationService implements VerificationServiceInterface
                     }
 
                     $kategori = $kuitansi->rekening?->kategori_belanja ?? 'B.1';
-                    $requiredItemIds = MasterChecklistItem::where('kategori_belanja', $kategori)
+                    $activeItems = MasterChecklistItem::where('kategori_belanja', $kategori)
                         ->where('is_active', true)
-                        ->where('is_required', true)
-                        ->pluck('id');
+                        ->orderBy('urutan')
+                        ->get();
+                    $requiredItemIds = $this->resolveEffectiveRequiredItemIds($kuitansi, $activeItems);
 
                     if ($requiredItemIds->isNotEmpty()) {
                         $verifiedRequiredCount = KuitansiVerifikasiChecklist::where('kuitansi_id', $kuitansi->id)
@@ -419,5 +423,31 @@ class VerificationService implements VerificationServiceInterface
                 'message' => $message,
             ];
         });
+    }
+
+    /**
+     * Menentukan ID butir checklist wajib yang berlaku efektif untuk suatu kuitansi.
+     * Pada mode Belanja Rutin / Cukup Kuitansi, hanya butir kuitansi/bukti pembayaran yang wajib.
+     *
+     * @param  Collection<int, MasterChecklistItem>  $items
+     * @return Collection<int, int>
+     */
+    protected function resolveEffectiveRequiredItemIds(Kuitansi $kuitansi, Collection $items): Collection
+    {
+        if (! $kuitansi->is_cukup_kuitansi) {
+            return $items->where('is_required', true)->pluck('id')->values();
+        }
+
+        $kuitansiCodes = ['DOC_B1_02', 'DOC_B2_04', 'DOC_B5_02'];
+        $matched = $items->filter(function (MasterChecklistItem $item) use ($kuitansiCodes): bool {
+            return in_array($item->kode_item, $kuitansiCodes, true)
+                || str_contains(mb_strtolower((string) $item->nama_item, 'UTF-8'), 'kuitansi');
+        });
+
+        if ($matched->isEmpty()) {
+            return $items->where('is_required', true)->pluck('id')->values();
+        }
+
+        return $matched->pluck('id')->values();
     }
 }

@@ -303,6 +303,13 @@
     <div class="section-header">III. Hasil Pemeriksaan Standar Checklist Verifikasi Dokumen</div>
     <table class="data-table">
         <thead>
+            @if(!empty($is_cukup_kuitansi))
+                <tr>
+                    <th colspan="5" style="background-color: #fef3c7; color: #92400e; text-align: left; font-weight: bold;">
+                        [Mode: Cukup Kuitansi] Belanja rutin/utilitas — hanya bukti kuitansi/struk pembayaran yang diwajibkan.
+                    </th>
+                </tr>
+            @endif
             <tr>
                 <th style="width: 6%;" class="text-center">No</th>
                 <th style="width: 14%;">Kode Item</th>

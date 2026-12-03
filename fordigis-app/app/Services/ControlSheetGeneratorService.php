@@ -61,6 +61,7 @@ class ControlSheetGeneratorService implements ControlSheetGeneratorServiceInterf
                 ? 'Difinalisasi otomatis saat pengajuan oleh pejabat berwenang.'
                 : null),
             'is_auto_finalized' => $kuitansi->checklistVerifikasi->isEmpty(),
+            'is_cukup_kuitansi' => (bool) $kuitansi->is_cukup_kuitansi,
             'unit_kerja' => $kuitansi->unitKerja,
             'rekening' => $kuitansi->rekening,
             'items' => $kuitansi->items,
