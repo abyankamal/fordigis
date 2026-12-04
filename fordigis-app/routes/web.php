@@ -58,10 +58,12 @@ Route::middleware('auth')->group(function () {
         ->name('control-sheet.download-pdf');
 
     Route::get('/receipts/{kuitansiId}/attachments/{attachmentId}/preview', [ReceiptAttachmentController::class, 'preview'])
+        ->whereNumber('attachmentId')
         ->middleware('permission:kuitansi.view')
         ->name('receipts.attachments.preview');
 
     Route::get('/sppd/photo/{kuitansiId}/{pesertaId?}', [SppdPhotoController::class, 'preview'])
+        ->whereNumber('pesertaId')
         ->middleware('permission:kuitansi.view')
         ->name('sppd.photo.preview');
 

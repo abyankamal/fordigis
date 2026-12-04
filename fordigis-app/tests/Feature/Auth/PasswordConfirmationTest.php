@@ -41,4 +41,28 @@ class PasswordConfirmationTest extends TestCase
 
         $response->assertSessionHasErrors();
     }
+
+    public function test_password_confirmation_validates_against_current_user_when_email_is_null(): void
+    {
+        User::factory()->create([
+            'username' => 'first.null.email',
+            'email' => null,
+            'password' => 'first-user-secret',
+        ]);
+
+        $secondUser = User::factory()->create([
+            'username' => 'second.null.email',
+            'email' => null,
+            'password' => 'second-user-secret',
+        ]);
+
+        $this->actingAs($secondUser)
+            ->post('/confirm-password', ['password' => 'first-user-secret'])
+            ->assertSessionHasErrors(['password']);
+
+        $this->actingAs($secondUser)
+            ->post('/confirm-password', ['password' => 'second-user-secret'])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+    }
 }
