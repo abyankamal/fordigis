@@ -346,4 +346,75 @@ class ReceiptAttachmentTest extends TestCase
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->assertStringContainsString('nota__evil_1.pdf', (string) $response->headers->get('Content-Disposition'));
     }
+
+    public function test_non_array_single_file_upload_with_unsafe_mime_is_rejected_with_422(): void
+    {
+        $operator = User::factory()->create([
+            'unit_kerja_id' => $this->unit->id,
+            'role' => 'BPP',
+        ]);
+
+        $evilHtml = UploadedFile::fake()->createWithContent('payload.html', '<script>alert(1)</script>');
+
+        $storeRes = $this->actingAs($operator)->post('/api/v1/receipts', [
+            'anggaran_rekening_id' => $this->rekening->id,
+            'bulan_anggaran' => 4,
+            'tanggal_transaksi' => '2026-04-10',
+            'uraian_belanja' => 'Uji single non-array upload',
+            'nama_penerima' => 'Toko A',
+            'items' => [
+                ['nama_barang' => 'Kertas', 'volume' => 1, 'satuan' => 'Rim', 'harga_satuan' => 50000],
+            ],
+            'files' => $evilHtml,
+        ], ['Accept' => 'application/json']);
+
+        $storeRes->assertStatus(422)
+            ->assertJsonValidationErrors(['files']);
+    }
+
+    public function test_preview_forces_attachment_disposition_for_non_safe_mime_types(): void
+    {
+        Storage::fake('local');
+        $rekening = AnggaranRekening::firstOrFail();
+        $operator = User::factory()->create([
+            'role' => 'BPP',
+            'unit_kerja_id' => $rekening->unit_kerja_id,
+        ]);
+
+        $draft = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-MIME-001',
+            'unit_kerja_id' => $operator->unit_kerja_id,
+            'anggaran_rekening_id' => $rekening->id,
+            'user_id' => $operator->id,
+            'bulan_anggaran' => 5,
+            'tanggal_transaksi' => '2026-05-10',
+            'uraian' => 'Uji MIME Attachment',
+            'nama_penerima' => 'Toko Uji',
+            'nominal_bruto' => 100000,
+            'total_pajak' => 0,
+            'nominal_neto' => 100000,
+            'status' => 'DRAFT',
+        ]);
+
+        $path = 'receipts/legacy-payload.html';
+        Storage::disk('local')->put($path, '<html><body><script>alert(1)</script></body></html>');
+
+        $att = KuitansiLampiran::create([
+            'kuitansi_id' => $draft->id,
+            'anggaran_rekening_id' => $rekening->id,
+            'nama_dokumen' => 'Legacy HTML',
+            'file_name' => 'legacy-payload.html',
+            'file_path' => $path,
+            'file_hash' => hash('sha256', '<html><body><script>alert(1)</script></body></html>'),
+            'mime_type' => 'text/html',
+            'file_size' => 48,
+        ]);
+
+        $response = $this->actingAs($operator)
+            ->get("/receipts/{$draft->id}/attachments/{$att->id}/preview")
+            ->assertOk();
+
+        $disposition = (string) $response->headers->get('Content-Disposition');
+        $this->assertStringStartsWith('attachment;', $disposition);
+    }
 }

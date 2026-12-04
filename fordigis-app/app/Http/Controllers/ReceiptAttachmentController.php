@@ -32,8 +32,9 @@ class ReceiptAttachmentController extends Controller
         }
 
         $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($lampiran->file_name)) ?: 'document';
+        $disposition = $this->safeDisposition($lampiran->file_path);
         $headers = [
-            'Content-Disposition' => 'inline; filename="'.$safeName.'"',
+            'Content-Disposition' => $disposition.'; filename="'.$safeName.'"',
             'X-Content-Type-Options' => 'nosniff',
         ];
 
@@ -61,10 +62,18 @@ class ReceiptAttachmentController extends Controller
         }
 
         $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($pajak->bukti_setor_path)) ?: 'tax-receipt';
+        $disposition = $this->safeDisposition($pajak->bukti_setor_path);
 
         return Storage::disk('local')->response($pajak->bukti_setor_path, $safeName, [
-            'Content-Disposition' => 'inline; filename="'.$safeName.'"',
+            'Content-Disposition' => $disposition.'; filename="'.$safeName.'"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    private function safeDisposition(string $path): string
+    {
+        $mime = Storage::disk('local')->mimeType($path);
+
+        return in_array($mime, ['application/pdf', 'image/jpeg', 'image/png'], true) ? 'inline' : 'attachment';
     }
 }

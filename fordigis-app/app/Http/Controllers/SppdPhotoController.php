@@ -41,8 +41,10 @@ class SppdPhotoController extends Controller
         }
 
         $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($fileName)) ?: 'foto-keberangkatan.jpg';
+        $mime = Storage::disk('local')->mimeType($filePath);
+        $disposition = in_array($mime, ['application/pdf', 'image/jpeg', 'image/png'], true) ? 'inline' : 'attachment';
         $headers = [
-            'Content-Disposition' => 'inline; filename="'.$safeName.'"',
+            'Content-Disposition' => $disposition.'; filename="'.$safeName.'"',
             'X-Content-Type-Options' => 'nosniff',
         ];
 
