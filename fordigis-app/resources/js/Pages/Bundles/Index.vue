@@ -387,6 +387,46 @@ async function handleUploadBundleDoc(bundle, doc, event) {
     }
 }
 
+const showDocLinkModal = ref(false);
+const docLinkTarget = ref(null);
+const docLinkUrl = ref('');
+const isSavingDocLink = ref(false);
+
+function openDocLinkModal(bundle, doc) {
+    docLinkTarget.value = { bundle, doc };
+    docLinkUrl.value = '';
+    showDocLinkModal.value = true;
+}
+
+function closeDocLinkModal() {
+    showDocLinkModal.value = false;
+    docLinkTarget.value = null;
+    docLinkUrl.value = '';
+}
+
+async function submitDocLink() {
+    const target = docLinkTarget.value;
+    const trimmedUrl = docLinkUrl.value.trim();
+    if (!target) return;
+
+    if (!/^https:\/\/.+/i.test(trimmedUrl)) {
+        toast.error('URL Tidak Valid', 'Tautan eksternal wajib diawali dengan https:// (mis. Google Drive).');
+        return;
+    }
+
+    isSavingDocLink.value = true;
+    try {
+        await settlementService.uploadDocumentLink(target.bundle.id, target.doc.id, trimmedUrl);
+        toast.success('Link Disimpan', `Tautan ${target.doc.name} berhasil disimpan.`);
+        closeDocLinkModal();
+        await loadBundles();
+    } catch (err) {
+        toast.error('Gagal Menyimpan Link', formatApiError(err, 'Gagal menyimpan tautan dokumen bundel.'));
+    } finally {
+        isSavingDocLink.value = false;
+    }
+}
+
 async function handleDeleteBundleDoc(bundle, doc) {
     await confirm({
         title: 'Hapus Berkas Dokumen',
@@ -517,15 +557,23 @@ async function handleDeleteBundleDoc(bundle, doc) {
 
                                 <div class="flex items-center justify-between gap-2 pt-0.5">
                                     <template v-if="doc.uploaded_file">
-                                        <a
-                                            :href="doc.uploaded_file.preview_url"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            class="text-[11px] font-semibold text-accent hover:underline truncate max-w-[160px]"
-                                            :title="doc.uploaded_file.file_name"
-                                        >
-                                            Lihat Berkas ({{ doc.uploaded_file.file_name }})
-                                        </a>
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            <span
+                                                v-if="doc.uploaded_file.source_type === 'LINK'"
+                                                class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-100 text-sky-800 shrink-0"
+                                            >
+                                                LINK EKSTERNAL
+                                            </span>
+                                            <a
+                                                :href="doc.uploaded_file.source_type === 'LINK' ? doc.uploaded_file.external_url : doc.uploaded_file.preview_url"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="text-[11px] font-semibold text-accent hover:underline truncate max-w-[150px]"
+                                                :title="doc.uploaded_file.source_type === 'LINK' ? doc.uploaded_file.external_url : doc.uploaded_file.file_name"
+                                            >
+                                                {{ doc.uploaded_file.source_type === 'LINK' ? `Buka Dokumen (${doc.uploaded_file.file_name})` : `Lihat Berkas (${doc.uploaded_file.file_name})` }}
+                                            </a>
+                                        </div>
                                         <button
                                             v-if="canCreateBundle && (bundle.status || bundle.status_bundel) === 'DRAFT'"
                                             type="button"
@@ -537,19 +585,29 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                     </template>
                                     <template v-else>
                                         <span class="text-[11px] text-ink-muted italic">Belum diunggah</span>
-                                        <label
+                                        <div
                                             v-if="canCreateBundle && (bundle.status || bundle.status_bundel) === 'DRAFT'"
-                                            class="text-[11px] font-semibold text-accent hover:underline cursor-pointer shrink-0"
+                                            class="flex items-center gap-2 shrink-0"
                                         >
-                                            <span>{{ uploadingDocKey === `${bundle.id}:${doc.id}` ? 'Mengunggah...' : 'Unggah' }}</span>
-                                            <input
-                                                type="file"
-                                                accept=".pdf,.jpg,.jpeg,.png"
-                                                class="sr-only"
-                                                :disabled="uploadingDocKey === `${bundle.id}:${doc.id}`"
-                                                @change="(e) => handleUploadBundleDoc(bundle, doc, e)"
-                                            />
-                                        </label>
+                                            <label class="text-[11px] font-semibold text-accent hover:underline cursor-pointer">
+                                                <span>{{ uploadingDocKey === `${bundle.id}:${doc.id}` ? 'Mengunggah...' : 'Unggah' }}</span>
+                                                <input
+                                                    type="file"
+                                                    accept=".pdf,.jpg,.jpeg,.png"
+                                                    class="sr-only"
+                                                    :disabled="uploadingDocKey === `${bundle.id}:${doc.id}`"
+                                                    @change="(e) => handleUploadBundleDoc(bundle, doc, e)"
+                                                />
+                                            </label>
+                                            <span class="text-hairline">|</span>
+                                            <button
+                                                type="button"
+                                                @click="openDocLinkModal(bundle, doc)"
+                                                class="text-[11px] font-semibold text-sky-700 hover:underline"
+                                            >
+                                                Sisipkan Link
+                                            </button>
+                                        </div>
                                     </template>
                                 </div>
                             </div>
@@ -971,6 +1029,43 @@ async function handleDeleteBundleDoc(bundle, doc) {
                     >
                         Tetap Ajukan
                     </GovButton>
+                </div>
+            </div>
+        </div>
+        <!-- Modal Sisipkan Link Eksternal Dokumen Bundel -->
+        <div v-if="showDocLinkModal" class="fixed inset-0 z-50 overflow-y-auto">
+            <div class="fixed inset-0 bg-ink/40" @click="closeDocLinkModal"></div>
+            <div class="flex min-h-full items-center justify-center p-4">
+                <div class="relative w-full max-w-md rounded-xl bg-surface shadow-floating border border-hairline overflow-hidden">
+                    <div class="bg-surface text-ink border-b border-hairline px-5 py-3.5 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-bold text-ink">Sisipkan Link Dokumen SPJ</h3>
+                            <p class="text-xs text-ink-muted mt-0.5">{{ docLinkTarget?.doc?.name }}</p>
+                        </div>
+                        <button type="button" @click="closeDocLinkModal" class="text-ink-muted hover:text-ink p-1 rounded" aria-label="Tutup">
+                            <X class="w-4 h-4" :stroke-width="1.5" />
+                        </button>
+                    </div>
+                    <div class="p-5 space-y-3 text-xs">
+                        <div>
+                            <label class="block font-semibold text-ink mb-1">URL Dokumen (HTTPS) *</label>
+                            <input
+                                v-model="docLinkUrl"
+                                type="url"
+                                placeholder="https://drive.google.com/file/d/..."
+                                class="w-full text-xs rounded-lg border-hairline py-2 px-3"
+                            />
+                            <p class="text-[11px] text-ink-muted mt-1">
+                                Gunakan tautan Google Drive, OneDrive, atau cloud instansi berawalan <code class="font-mono">https://</code> yang dapat diakses Verifikator.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="bg-raised px-5 py-3 border-t border-hairline flex justify-end gap-2">
+                        <GovButton variant="secondary" size="sm" @click="closeDocLinkModal">Batal</GovButton>
+                        <GovButton variant="primary" size="sm" :loading="isSavingDocLink" @click="submitDocLink">
+                            Simpan Link
+                        </GovButton>
+                    </div>
                 </div>
             </div>
         </div>

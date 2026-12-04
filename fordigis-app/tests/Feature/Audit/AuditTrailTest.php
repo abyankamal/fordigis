@@ -10,6 +10,7 @@ use App\Models\Kuitansi;
 use App\Models\KuitansiLampiran;
 use App\Models\KuitansiRiwayat;
 use App\Models\MasterChecklistItem;
+use App\Models\PptkSubkegiatanAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
 use App\Services\ReceiptService;
@@ -62,6 +63,11 @@ class AuditTrailTest extends TestCase
         $this->pptk = User::factory()->create([
             'unit_kerja_id' => $this->unit->id,
             'role' => 'PPTK_KEC',
+        ]);
+        PptkSubkegiatanAssignment::create([
+            'user_id' => $this->pptk->id,
+            'unit_kerja_id' => $this->unit->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0001',
         ]);
 
         $this->verifikator = User::factory()->create([
@@ -145,9 +151,12 @@ class AuditTrailTest extends TestCase
         ]);
         $this->workflowService->submitToPptk($kuitansi->id, $this->operator);
         $riwayat2 = KuitansiRiwayat::where('kuitansi_id', $kuitansi->id)->latest('id')->first();
-        $this->assertEquals('SUBMITTED_TO_VERIFICATION', $riwayat2->action);
+        $this->assertEquals('SUBMITTED_TO_PPTK', $riwayat2->action);
         $this->assertEquals('DRAFT', $riwayat2->status_lama);
-        $this->assertEquals('MENUNGGU_VERIFIKASI', $riwayat2->status_baru);
+        $this->assertEquals('MENUNGGU_PPTK', $riwayat2->status_baru);
+
+        // 2b. PPTK_APPROVED
+        $this->workflowService->approveByPptk($kuitansi->id, 'Disetujui PPTK', $this->pptk);
 
         // 3. VERIFIED
         KuitansiLampiran::create([
@@ -398,7 +407,7 @@ class AuditTrailTest extends TestCase
         $data = $resSuccess->json('data');
         $this->assertCount(2, $data);
         $this->assertEquals('DRAFT_CREATED', $data[0]['action']);
-        $this->assertEquals('SUBMITTED_TO_VERIFICATION', $data[1]['action']);
+        $this->assertEquals('SUBMITTED_TO_PPTK', $data[1]['action']);
         $this->assertEquals($this->operator->name, $data[0]['actor_name']);
 
         // 4. Verifikasi fallback actor_name jika akun dihapus (nullOnDelete)

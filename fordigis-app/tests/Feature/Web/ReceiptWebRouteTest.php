@@ -5,6 +5,7 @@ namespace Tests\Feature\Web;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
+use App\Models\PptkSubkegiatanAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
 use Database\Seeders\MasterChecklistSeeder;
@@ -267,6 +268,11 @@ class ReceiptWebRouteTest extends TestCase
         $pptk = User::factory()->create([
             'unit_kerja_id' => $this->operator->unit_kerja_id,
             'role' => 'PPTK_KEC',
+        ]);
+        PptkSubkegiatanAssignment::create([
+            'user_id' => $pptk->id,
+            'unit_kerja_id' => $pptk->unit_kerja_id,
+            'kode_sub_kegiatan' => $this->kuitansi->rekening->kode_sub_kegiatan,
         ]);
 
         $draftPptk = Kuitansi::create([

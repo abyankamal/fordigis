@@ -72,6 +72,17 @@ export const settlementService = {
     },
 
     /**
+     * Sisipkan tautan URL eksternal (Google Drive, dll.) untuk dokumen kelengkapan bundel (status DRAFT)
+     */
+    async uploadDocumentLink(bundleId, kodeDokumen, externalUrl) {
+        const response = await axios.post(`${API_BASE}/${bundleId}/documents`, {
+            kode_dokumen: kodeDokumen,
+            external_url: externalUrl,
+        });
+        return response.data;
+    },
+
+    /**
      * Hapus berkas dokumen kelengkapan bundel (status DRAFT)
      */
     async deleteDocument(bundleId, kodeDokumen) {
