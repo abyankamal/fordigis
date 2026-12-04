@@ -62,6 +62,10 @@ class SettlementService implements SettlementServiceInterface
             throw new InvalidArgumentException('Peran monitoring read-only (Lurah/Camat) hanya memiliki akses baca terhadap bundel SPJ.');
         }
 
+        if (! $user->isSkpdWide() && $user->unit_kerja_id === null) {
+            throw new InvalidArgumentException('Akun Anda belum terhubung dengan unit kerja.');
+        }
+
         $tahun = (int) ($data['tahun_anggaran'] ?? date('Y'));
         $bulan = (int) ($data['bulan_periode'] ?? date('n'));
         $jenis = (string) ($data['jenis_bundel'] ?? 'SPP_GU');
@@ -72,6 +76,9 @@ class SettlementService implements SettlementServiceInterface
             }
             $unitId = $user->unit_kerja_id;
         } else {
+            if ($jenis === 'LPJ_BPP') {
+                throw new InvalidArgumentException('Bundel LPJ_BPP hanya dapat dibuat oleh BPP Kelurahan.');
+            }
             $unitId = $data['unit_kerja_id'] ?? $user->unit_kerja_id;
         }
 
@@ -226,9 +233,7 @@ class SettlementService implements SettlementServiceInterface
         return DB::transaction(function () use ($bundleId, $kuitansiId, $reason, $actor) {
             $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId, lockForUpdate: true);
 
-            if ($actor && $actor->isKelurahanScoped() && (int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id) {
-                throw new InvalidArgumentException('BPP Kelurahan tidak berwenang mengeluarkan kuitansi dari bundel unit lain.');
-            }
+            $this->assertCanAccessUnitBundle($actor, $bundle, 'Anda tidak berwenang mengeluarkan kuitansi dari bundel unit lain.');
 
             if ($bundle->status_bundel !== 'DRAFT') {
                 throw new InvalidArgumentException("Kuitansi hanya dapat dikeluarkan saat bundel berstatus DRAFT. Status bundel {$bundle->nomor_bundel} saat ini: {$bundle->status_bundel}.");
@@ -279,9 +284,7 @@ class SettlementService implements SettlementServiceInterface
         return DB::transaction(function () use ($bundleId, $actor) {
             $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId, lockForUpdate: true);
 
-            if ($actor && $actor->isKelurahanScoped() && (int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id) {
-                throw new InvalidArgumentException('Anda tidak berwenang mengajukan bundel SPJ dari unit kerja lain.');
-            }
+            $this->assertCanAccessUnitBundle($actor, $bundle, 'Anda tidak berwenang mengajukan bundel SPJ dari unit kerja lain.');
 
             if ($bundle->status_bundel !== 'DRAFT') {
                 throw new InvalidArgumentException("Bundel {$bundle->nomor_bundel} harus berstatus DRAFT untuk diajukan ke PPK. Status saat ini: {$bundle->status_bundel}.");
@@ -508,8 +511,10 @@ class SettlementService implements SettlementServiceInterface
         $query = PengajuanSpj::with(['unitKerja', 'dokumen', 'activeItems.kuitansi.rekening', 'activeItems.kuitansi.pajak'])
             ->orderBy('created_at', 'desc');
 
-        if ($actor && $actor->isKelurahanScoped()) {
-            if ($actor->unit_kerja_id) {
+        if ($actor && ! $actor->isSkpdWide()) {
+            if ($actor->unit_kerja_id === null) {
+                $query->whereRaw('1 = 0');
+            } else {
                 $query->where('unit_kerja_id', $actor->unit_kerja_id);
             }
         } elseif (! empty($filters['unit_id'])) {
@@ -593,11 +598,7 @@ class SettlementService implements SettlementServiceInterface
             'activeItems.kuitansi.lampiran',
         ]);
 
-        if ($actor && $actor->isKelurahanScoped()) {
-            if ((int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id) {
-                throw new InvalidArgumentException('Anda tidak berwenang mengakses detail bundel SPJ dari unit kerja lain.');
-            }
-        }
+        $this->assertCanAccessUnitBundle($actor, $bundle, 'Anda tidak berwenang mengakses detail bundel SPJ dari unit kerja lain.');
 
         return [
             'id' => $bundle->id,
@@ -653,9 +654,7 @@ class SettlementService implements SettlementServiceInterface
         return DB::transaction(function () use ($bundleId, $kodeDokumen, $file, $normalizedUrl, $actor) {
             $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId, ['dokumen'], lockForUpdate: true);
 
-            if ($actor->isKelurahanScoped() && (int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id) {
-                throw new InvalidArgumentException('Anda tidak berwenang mengunggah dokumen pada bundel unit kerja lain.');
-            }
+            $this->assertCanAccessUnitBundle($actor, $bundle, 'Anda tidak berwenang mengunggah dokumen pada bundel unit kerja lain.');
 
             if ($bundle->status_bundel !== 'DRAFT') {
                 throw new InvalidArgumentException("Dokumen hanya dapat diunggah saat bundel berstatus DRAFT. Status saat ini: {$bundle->status_bundel}.");
@@ -759,9 +758,7 @@ class SettlementService implements SettlementServiceInterface
         DB::transaction(function () use ($bundleId, $kodeDokumen, $actor) {
             $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId, lockForUpdate: true);
 
-            if ($actor->isKelurahanScoped() && (int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id) {
-                throw new InvalidArgumentException('Anda tidak berwenang menghapus dokumen pada bundel unit kerja lain.');
-            }
+            $this->assertCanAccessUnitBundle($actor, $bundle, 'Anda tidak berwenang menghapus dokumen pada bundel unit kerja lain.');
 
             if ($bundle->status_bundel !== 'DRAFT') {
                 throw new InvalidArgumentException("Dokumen hanya dapat dihapus saat bundel berstatus DRAFT. Status saat ini: {$bundle->status_bundel}.");
@@ -795,13 +792,18 @@ class SettlementService implements SettlementServiceInterface
 
         $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId);
 
-        if ($actor->isKelurahanScoped() && (int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id) {
-            throw new InvalidArgumentException('Anda tidak berwenang mengakses dokumen bundel dari unit kerja lain.');
-        }
+        $this->assertCanAccessUnitBundle($actor, $bundle, 'Anda tidak berwenang mengakses dokumen bundel dari unit kerja lain.');
 
         return PengajuanSpjDokumen::where('pengajuan_spj_id', $bundle->id)
             ->where('kode_dokumen', $kodeDokumen)
             ->firstOrFail();
+    }
+
+    private function assertCanAccessUnitBundle(?User $actor, PengajuanSpj $bundle, string $message): void
+    {
+        if ($actor && ! $actor->isSkpdWide() && ($actor->unit_kerja_id === null || (int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id)) {
+            throw new InvalidArgumentException($message);
+        }
     }
 
     /**
