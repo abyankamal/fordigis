@@ -28,6 +28,7 @@ class TaxCalculationTest extends TestCase
         $result = $this->service->calculateTax('B1_ATK', $bruto, ['has_npwp' => true]);
 
         $this->assertEquals($bruto, $result['nilai_bruto']);
+        $this->assertEquals($bruto, $result['dpp'], 'DPP harus sama dengan Bruto jika bebas PPN (<= 2 juta)');
         $this->assertEquals(0.0, $result['ppn'], 'PPN harus 0 jika <= 2 juta (PMK 59/2022)');
         $this->assertEquals(0.0, $result['pph22'], 'PPh 22 harus 0 jika <= 2 juta (PMK 59/2022)');
         $this->assertEquals(0.0, $result['pbjt_mamin']);
@@ -44,6 +45,7 @@ class TaxCalculationTest extends TestCase
         $bruto = 2000000.0;
         $result = $this->service->calculateTax('B1_ATK', $bruto, ['has_npwp' => true]);
 
+        $this->assertEquals($bruto, $result['dpp']);
         $this->assertEquals(0.0, $result['ppn']);
         $this->assertEquals(0.0, $result['pph22']);
         $this->assertEquals(0.0, $result['total_pajak']);

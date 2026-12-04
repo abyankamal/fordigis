@@ -248,12 +248,13 @@ class TaxCalculationService implements TaxCalculationServiceInterface
     {
         $ppnRate = $this->rateValue($rates, 'PPN_11', 0.11);
         $ppnThreshold = $this->thresholdValue($rates, 'PPN_11', 2000000.0);
-        $dpp = round($nilaiBruto / (1 + $ppnRate));
+        $dpp = $nilaiBruto;
         $ppn = 0.0;
         $pph22 = 0.0;
         $rincian = [];
 
         if ($nilaiBruto > $ppnThreshold) {
+            $dpp = round($nilaiBruto / (1 + $ppnRate));
             $ppn = $nilaiBruto - $dpp;
             $tarifPph22 = $hasNpwp
                 ? $this->rateValue($rates, 'PPH22_NPWP', 0.015)

@@ -752,7 +752,7 @@ class ReceiptService
                 'nama_pajak' => $rp['nama_pajak'],
                 'tarif' => $rp['tarif'],
                 'tipe_tarif' => $rp['tipe_tarif'],
-                'dpp' => $taxCalc['dpp'],
+                'dpp' => $rp['dpp'] ?? $taxCalc['dpp'],
                 'nominal' => $rp['nominal'],
             ];
 
