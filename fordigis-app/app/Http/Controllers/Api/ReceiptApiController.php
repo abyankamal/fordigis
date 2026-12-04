@@ -10,6 +10,7 @@ use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\KuitansiPajak;
 use App\Models\Pegawai;
+use App\Services\AuditTrailService;
 use App\Services\ReceiptExportService;
 use App\Services\ReceiptQueryService;
 use App\Services\ReceiptService;
@@ -601,6 +602,10 @@ class ReceiptApiController extends Controller
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memperbarui setoran pajak kuitansi ini.', null, 403);
         }
 
+        if ($kuitansi->status === 'DRAFT') {
+            return $this->errorResponse('INVALID_RECEIPT_STATE', 'Setoran pajak (Billing/NTPN) hanya dapat dicatat setelah kuitansi diajukan.', null, 422);
+        }
+
         if ($kuitansi->status === 'SELESAI_SP2D') {
             return $this->errorResponse('RECEIPT_SETTLED_LOCKED', 'Kuitansi yang telah selesai SP2D tidak dapat diubah data setoran pajaknya.', null, 422);
         }
@@ -634,8 +639,27 @@ class ReceiptApiController extends Controller
         try {
             $earlyError = DB::transaction(function () use ($items, $requestedIds, $request, $kuitansi, $user, &$newlyStoredPaths, &$replacedOldPaths): ?JsonResponse {
                 $lockedKuitansi = Kuitansi::whereKey($kuitansi->id)->lockForUpdate()->firstOrFail();
+                if ($lockedKuitansi->status === 'DRAFT') {
+                    return $this->errorResponse('INVALID_RECEIPT_STATE', 'Setoran pajak (Billing/NTPN) hanya dapat dicatat setelah kuitansi diajukan.', null, 422);
+                }
+
                 if ($lockedKuitansi->status === 'SELESAI_SP2D') {
                     return $this->errorResponse('RECEIPT_SETTLED_LOCKED', 'Kuitansi yang telah selesai SP2D tidak dapat diubah data setoran pajaknya.', null, 422);
+                }
+
+                $activeBundleStatus = $lockedKuitansi->activeSpjItem()
+                    ->with('pengajuanSpj:id,status_bundel')
+                    ->first()
+                    ?->pengajuanSpj
+                    ?->status_bundel;
+
+                if (in_array($activeBundleStatus, ['DISETUJUI_PPK', 'SYNCED_SIPD'], true)) {
+                    return $this->errorResponse(
+                        'BUNDLE_PPK_LOCKED',
+                        'Data setoran pajak tidak dapat diubah karena bundel SPJ sudah disetujui PPK atau selesai SP2D.',
+                        null,
+                        422
+                    );
                 }
 
                 $taxRows = KuitansiPajak::where('kuitansi_id', $lockedKuitansi->id)
@@ -679,6 +703,16 @@ class ReceiptApiController extends Controller
                         'ntpn_updated_at' => now(),
                     ]);
                 }
+
+                app(AuditTrailService::class)->log(
+                    $lockedKuitansi,
+                    'TAX_SETTLEMENT_UPDATED',
+                    $lockedKuitansi->status,
+                    $lockedKuitansi->status,
+                    'Pembaruan Kode Billing / NTPN setoran pajak',
+                    $user,
+                    ['pajak_ids' => $requestedIds]
+                );
 
                 if ($replacedOldPaths !== []) {
                     $pathsToDelete = array_values(array_unique($replacedOldPaths));

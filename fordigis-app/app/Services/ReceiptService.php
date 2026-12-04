@@ -470,6 +470,7 @@ class ReceiptService
                 || $kuitansi->tanggal_verifikasi !== null
                 || $kuitansi->tenggat_sla !== null
                 || $kuitansi->checklistVerifikasi()->exists()
+                || $kuitansi->pajak()->where(fn ($q) => $q->whereNotNull('ntpn')->orWhereNotNull('bukti_setor_path'))->exists()
                 || $kuitansi->riwayat()->whereNotIn('action', ['DRAFT_CREATED', 'RECEIPT_UPDATED', 'ATTACHMENT_DELETED'])->exists()
             ) {
                 throw new InvalidArgumentException('Kuitansi yang pernah diajukan atau diproses dalam alur verifikasi tidak dapat dihapus demi keutuhan jejak audit.');
