@@ -10,13 +10,13 @@
         $totalBiaya = (float) $assignment->kuitansi->nominal_bruto;
     }
 
-    $paNama = $unit?->pejabat_nama ?: $assignment->pemberi_perintah_nama;
-    $paNip = $unit?->pejabat_nip ?: $assignment->pemberi_perintah_nip;
+    $paNama = $assignment->pemberi_perintah_nama ?: $unit?->pejabat_nama;
+    $paNip = $assignment->pemberi_perintah_nip ?: $unit?->pejabat_nip;
     $bendaharaNama = $unit?->bendahara_nama ?: '-';
     $bendaharaNip = $unit?->bendahara_nip;
     $tglTransaksi = ($assignment->kuitansi?->tanggal_transaksi ?? $assignment->tanggal_kembali ?? $assignment->tanggal_berangkat)?->locale('id')->translatedFormat('d F Y') ?? '-';
     $rekening = $assignment->kuitansi?->rekening ?? $assignment->rekening;
-    $kodeRekening = $rekening?->kode_rekening ?? '5.1.02.04.01.0003';
+    $kodeRekening = $rekening?->kode_rekening ?? '-';
     $bendaharaSumber = ($rekening && (int) $rekening->unit_kerja_id !== (int) $assignment->unit_kerja_id)
         ? ($rekening->unitKerja?->nama_unit ?? 'Kecamatan Tarogong Kidul') . ' (qq. ' . ($unit?->nama_unit ?? '-') . ')'
         : ($unit?->nama_unit ?? 'Kecamatan Tarogong Kidul');

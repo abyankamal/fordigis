@@ -1,7 +1,7 @@
 @php
     $unit = $assignment->unitKerja;
-    $paNama = $unit?->pejabat_nama ?: $assignment->pemberi_perintah_nama;
-    $paNip = $unit?->pejabat_nip ?: $assignment->pemberi_perintah_nip;
+    $paNama = $assignment->pemberi_perintah_nama ?: $unit?->pejabat_nama;
+    $paNip = $assignment->pemberi_perintah_nip ?: $unit?->pejabat_nip;
     $bendaharaNama = $unit?->bendahara_nama ?: '-';
     $bendaharaNip = $unit?->bendahara_nip;
     $grandTotal = (float) $assignment->peserta->sum(fn ($p) => $p->totalBiaya());

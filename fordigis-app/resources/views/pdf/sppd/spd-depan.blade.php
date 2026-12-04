@@ -88,7 +88,7 @@
             <td class="text-center" rowspan="3">7.</td>
             <td>a. Lamanya Perjalanan Dinas</td>
             <td class="text-center">a.</td>
-            <td>{{ $lamaHari }} ({{ $lamaHari === 1 ? 'satu' : $lamaHari }}) hari</td>
+            <td>{{ $lamaHari }} ({{ trim(($terbilang ?? app(\App\Services\TerbilangService::class))->toWords((int) $lamaHari)) }}) hari</td>
         </tr>
         <tr>
             <td>b. Tanggal Berangkat</td>
@@ -135,7 +135,7 @@
         <tr>
             <td>b. Mata Anggaran</td>
             <td class="text-center">b.</td>
-            <td>{{ $rekening?->kode_rekening ?? '5.1.02.04.01.0003' }}</td>
+            <td>{{ $rekening?->kode_rekening ?? '-' }}</td>
         </tr>
         <tr>
             <td class="text-center">10.</td>

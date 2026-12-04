@@ -97,6 +97,7 @@
                 'assignment' => $assignment,
                 'peserta' => $peserta,
                 'lamaHari' => $lamaHari,
+                'terbilang' => $terbilang,
                 'logoDataUri' => $logoDataUri,
             ])
 

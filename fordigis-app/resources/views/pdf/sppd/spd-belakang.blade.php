@@ -1,8 +1,8 @@
 @php
     $tglBerangkat = $assignment->tanggal_berangkat?->locale('id')->translatedFormat('d F Y') ?? '-';
     $tglKembali = $assignment->tanggal_kembali?->locale('id')->translatedFormat('d F Y') ?? '-';
-    $paNama = $assignment->unitKerja?->pejabat_nama ?: $assignment->pemberi_perintah_nama;
-    $paNip = $assignment->unitKerja?->pejabat_nip ?: $assignment->pemberi_perintah_nip;
+    $paNama = $assignment->pemberi_perintah_nama ?: $assignment->unitKerja?->pejabat_nama;
+    $paNip = $assignment->pemberi_perintah_nip ?: $assignment->unitKerja?->pejabat_nip;
 @endphp
 <div class="doc-page">
     <table class="bordered" style="font-size: 8.2pt; line-height: 1.2;">

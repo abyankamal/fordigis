@@ -6,8 +6,8 @@
     $dibayarSemula = (float) ($peserta->dibayar_semula ?? 0);
     $sisa = $totalPeserta - $dibayarSemula;
 
-    $paNama = $unit?->pejabat_nama ?: $assignment->pemberi_perintah_nama;
-    $paNip = $unit?->pejabat_nip ?: $assignment->pemberi_perintah_nip;
+    $paNama = $assignment->pemberi_perintah_nama ?: $unit?->pejabat_nama;
+    $paNip = $assignment->pemberi_perintah_nip ?: $unit?->pejabat_nip;
     $bendaharaNama = $unit?->bendahara_nama ?: '-';
     $bendaharaNip = $unit?->bendahara_nip;
     $tglTransaksi = ($assignment->kuitansi?->tanggal_transaksi ?? $assignment->tanggal_kembali ?? $assignment->tanggal_berangkat)?->locale('id')->translatedFormat('d F Y') ?? '-';
