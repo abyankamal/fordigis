@@ -35,6 +35,11 @@ interface SettlementServiceInterface
     public function approveByPpk(int|string $bundleId, array $checklistBagianA, User $ppk): PengajuanSpj;
 
     /**
+     * Mengembalikan bundel SPJ berstatus MENUNGGU_PPK ke DRAFT oleh PPK dengan alasan revisi.
+     */
+    public function rejectByPpk(int|string $bundleId, string $reason, User $ppk): PengajuanSpj;
+
+    /**
      * Mencatat nomor SP2D SIPD-RI dan memindahkan seluruh kuncian pagu kuitansi menjadi realisasi definitif.
      */
     public function recordSipdSp2d(int|string $bundleId, string $nomorSp2d, ?string $nomorSpp = null, ?string $tanggalSp2d = null, ?User $actor = null): PengajuanSpj;

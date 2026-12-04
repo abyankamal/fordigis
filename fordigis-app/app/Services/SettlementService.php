@@ -26,15 +26,15 @@ class SettlementService implements SettlementServiceInterface
      * @var array<int, array{id: string, name: string, required: bool, checked: bool}>
      */
     protected array $defaultChecklistBagianA = [
-        ['id' => 'A_01', 'name' => 'Nota Pencairan Dana (NPD)', 'required' => true, 'checked' => true],
-        ['id' => 'A_02', 'name' => 'Lembar Pengiriman SPJ', 'required' => true, 'checked' => true],
-        ['id' => 'A_03', 'name' => 'Berita Acara Pemeriksaan Kas (BAP Kas)', 'required' => true, 'checked' => true],
-        ['id' => 'A_04', 'name' => 'Register Penutupan Kas', 'required' => true, 'checked' => true],
-        ['id' => 'A_05', 'name' => 'Laporan Pengeluaran Kas', 'required' => true, 'checked' => true],
-        ['id' => 'A_06', 'name' => 'SPJ Fungsional', 'required' => true, 'checked' => true],
-        ['id' => 'A_07', 'name' => 'Buku Kas Umum (BKU)', 'required' => true, 'checked' => true],
-        ['id' => 'A_08', 'name' => 'Buku Pembantu Pajak', 'required' => true, 'checked' => true],
-        ['id' => 'A_09', 'name' => 'Rekening Koran Bank Penampung', 'required' => true, 'checked' => true],
+        ['id' => 'A_01', 'name' => 'Nota Pencairan Dana (NPD)', 'required' => true, 'checked' => false],
+        ['id' => 'A_02', 'name' => 'Lembar Pengiriman SPJ', 'required' => true, 'checked' => false],
+        ['id' => 'A_03', 'name' => 'Berita Acara Pemeriksaan Kas (BAP Kas)', 'required' => true, 'checked' => false],
+        ['id' => 'A_04', 'name' => 'Register Penutupan Kas', 'required' => true, 'checked' => false],
+        ['id' => 'A_05', 'name' => 'Laporan Pengeluaran Kas', 'required' => true, 'checked' => false],
+        ['id' => 'A_06', 'name' => 'SPJ Fungsional', 'required' => true, 'checked' => false],
+        ['id' => 'A_07', 'name' => 'Buku Kas Umum (BKU)', 'required' => true, 'checked' => false],
+        ['id' => 'A_08', 'name' => 'Buku Pembantu Pajak', 'required' => true, 'checked' => false],
+        ['id' => 'A_09', 'name' => 'Rekening Koran Bank Penampung', 'required' => true, 'checked' => false],
     ];
 
     protected AuditTrailService $auditTrailService;
@@ -314,7 +314,7 @@ class SettlementService implements SettlementServiceInterface
         }
 
         return DB::transaction(function () use ($bundleId, $checklistBagianA, $ppk) {
-            $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId, ['activeItems.kuitansi.pajak'], lockForUpdate: true);
+            $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId, ['activeItems.kuitansi.pajak', 'dokumen'], lockForUpdate: true);
 
             if ($bundle->status_bundel !== 'MENUNGGU_PPK') {
                 throw new InvalidArgumentException("Bundel {$bundle->nomor_bundel} harus berstatus MENUNGGU_PPK sebelum disetujui PPK. Status saat ini: {$bundle->status_bundel}.");
@@ -349,27 +349,27 @@ class SettlementService implements SettlementServiceInterface
             $liveChecklist = $this->resolveChecklistForBundle($bundle);
 
             $checkedById = [];
-            if (! empty($checklistBagianA)) {
-                foreach ($checklistBagianA as $doc) {
-                    if (isset($doc['id'])) {
-                        $checkedById[$doc['id']] = (bool) ($doc['checked'] ?? false);
-                    }
-                }
-            } else {
-                foreach ($liveChecklist as $doc) {
-                    $checkedById[$doc['id']] = (bool) ($doc['checked'] ?? true);
+            foreach ($checklistBagianA as $doc) {
+                if (isset($doc['id'])) {
+                    $checkedById[$doc['id']] = (bool) ($doc['checked'] ?? false);
                 }
             }
 
             $resolvedChecklist = array_map(function (array $doc) use ($checkedById) {
-                $doc['checked'] = $checkedById[$doc['id']] ?? (bool) ($doc['checked'] ?? true);
+                $doc['checked'] = $checkedById[$doc['id']] ?? false;
 
                 return $doc;
             }, $liveChecklist);
 
             foreach ($resolvedChecklist as $requiredDoc) {
-                if (! empty($requiredDoc['required']) && empty($requiredDoc['checked'])) {
-                    throw new InvalidArgumentException("Dokumen wajib Bagian A '{$requiredDoc['name']}' belum terverifikasi oleh PPK.");
+                if (! empty($requiredDoc['required'])) {
+                    if (empty($requiredDoc['checked'])) {
+                        throw new InvalidArgumentException("Dokumen wajib Bagian A '{$requiredDoc['name']}' belum terverifikasi oleh PPK.");
+                    }
+
+                    if (empty($requiredDoc['uploaded_file'])) {
+                        throw new InvalidArgumentException("Dokumen wajib Bagian A '{$requiredDoc['name']}' belum diunggah (file atau tautan eksternal).");
+                    }
                 }
             }
 
@@ -378,6 +378,50 @@ class SettlementService implements SettlementServiceInterface
                 'ppk_skpd_id' => $ppk->id,
                 'checklist_bagian_a' => $resolvedChecklist,
             ]);
+
+            return $bundle->fresh(['unitKerja', 'creator', 'ppk', 'activeItems.kuitansi']);
+        });
+    }
+
+    /**
+     * Mengembalikan bundel SPJ berstatus MENUNGGU_PPK ke DRAFT oleh PPK dengan alasan revisi.
+     */
+    public function rejectByPpk(int|string $bundleId, string $reason, User $ppk): PengajuanSpj
+    {
+        if (! $ppk->isVerifierSkpdRole() && ! $ppk->hasAnyRole(['VERIFIKATOR', 'SEKMAT'])) {
+            throw new InvalidArgumentException('Hanya PPK / Verifikator yang berwenang mengembalikan bundel SPJ.');
+        }
+
+        $trimmedReason = trim($reason);
+        if ($trimmedReason === '') {
+            throw new InvalidArgumentException('Alasan pengembalian bundel SPJ wajib diisi.');
+        }
+
+        return DB::transaction(function () use ($bundleId, $trimmedReason, $ppk) {
+            $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId, ['activeItems.kuitansi'], lockForUpdate: true);
+
+            if ($bundle->status_bundel !== 'MENUNGGU_PPK') {
+                throw new InvalidArgumentException("Bundel {$bundle->nomor_bundel} harus berstatus MENUNGGU_PPK untuk dikembalikan ke DRAFT. Status saat ini: {$bundle->status_bundel}.");
+            }
+
+            $bundle->update([
+                'status_bundel' => 'DRAFT',
+                'ppk_skpd_id' => $ppk->id,
+            ]);
+
+            foreach ($bundle->activeItems as $item) {
+                if ($item->kuitansi) {
+                    $this->auditTrailService->log(
+                        $item->kuitansi,
+                        'BUNDLE_PPK_REJECTED',
+                        'DIBUNDEL',
+                        'DIBUNDEL',
+                        "Bundel {$bundle->nomor_bundel} dikembalikan PPK ke DRAFT: {$trimmedReason}",
+                        $ppk,
+                        ['pengajuan_spj_id' => $bundle->id, 'nomor_bundel' => $bundle->nomor_bundel]
+                    );
+                }
+            }
 
             return $bundle->fresh(['unitKerja', 'creator', 'ppk', 'activeItems.kuitansi']);
         });
@@ -865,7 +909,7 @@ class SettlementService implements SettlementServiceInterface
                 'id' => $cfg->kode_dokumen,
                 'name' => $cfg->nama_dokumen,
                 'required' => (bool) $cfg->is_required,
-                'checked' => true,
+                'checked' => false,
                 'uploaded_file' => $formatUpload($uploadedByCode->get($cfg->kode_dokumen)),
             ];
         })->values()->all();

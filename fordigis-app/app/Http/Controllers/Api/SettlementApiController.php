@@ -170,6 +170,35 @@ class SettlementApiController extends Controller
     }
 
     /**
+     * Endpoint pengembalian bundel SPJ oleh PPK dari MENUNGGU_PPK ke DRAFT (POST /api/v1/bundles/{id}/reject-ppk).
+     */
+    public function rejectPpk(Request $request, int|string $id): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user || (! $user->isVerifierSkpdRole() && ! $user->hasAnyRole(['VERIFIKATOR', 'SEKMAT']))) {
+            return $this->errorResponse('FORBIDDEN', 'Hanya PPK / Verifikator yang berwenang mengembalikan bundel SPJ.', null, 403);
+        }
+
+        $validated = $request->validate([
+            'alasan' => ['required', 'string', 'max:500'],
+        ]);
+
+        try {
+            $bundle = $this->settlementService->rejectByPpk($id, $validated['alasan'], $user);
+
+            return $this->successResponse($bundle, 'Bundel SPJ dikembalikan ke DRAFT untuk perbaikan.');
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('BUNDLE_NOT_FOUND', 'Bundel SPJ tidak ditemukan.', null, 404);
+        } catch (InvalidArgumentException $e) {
+            $statusCode = str_contains($e->getMessage(), 'tidak berwenang') ? 403 : 422;
+
+            return $this->errorResponse('REJECT_PPK_FAILED', $e->getMessage(), null, $statusCode);
+        } catch (Throwable $e) {
+            return $this->serverErrorResponse('REJECT_PPK_ERROR', $e);
+        }
+    }
+
+    /**
      * Endpoint pencatatan SP2D SIPD-RI (POST /api/v1/bundles/{id}/sp2d).
      * Memicu settleBudget() untuk mengubah seluruh pagu terkunci menjadi realisasi definitif.
      */

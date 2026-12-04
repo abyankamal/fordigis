@@ -109,6 +109,8 @@ Route::prefix('v1')->group(function () {
                 ->middleware('permission:bundle.create');
             Route::post('{id}/approve-ppk', [SettlementApiController::class, 'approvePpk'])
                 ->middleware('permission:verification.process_action');
+            Route::post('{id}/reject-ppk', [SettlementApiController::class, 'rejectPpk'])
+                ->middleware('permission:verification.process_action');
             Route::post('{id}/sp2d', [SettlementApiController::class, 'recordSp2d'])
                 ->middleware('permission:bundle.record_sp2d');
             Route::post('{id}/documents', [SettlementApiController::class, 'uploadDocument'])

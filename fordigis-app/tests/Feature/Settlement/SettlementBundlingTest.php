@@ -7,7 +7,9 @@ use App\Contracts\SettlementServiceInterface;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
+use App\Models\MasterDokumenBundel;
 use App\Models\PengajuanSpj;
+use App\Models\PengajuanSpjDokumen;
 use App\Models\UnitKerja;
 use App\Models\User;
 use Database\Seeders\UnitKerjaSeeder;
@@ -268,7 +270,8 @@ class SettlementBundlingTest extends TestCase
 
         // VERIFIKATOR (PPK) menyetujui 9 dokumen Bagian A
         $verifikatorUser = User::factory()->create(['unit_kerja_id' => $this->unit->id, 'role' => 'VERIFIKATOR']);
-        $this->actingAs($verifikatorUser)->postJson("/api/v1/bundles/{$bundleId}/approve-ppk")
+        $checklistPayload = $this->seedRequiredBundleDocsAndChecklist($bundleId);
+        $this->actingAs($verifikatorUser)->postJson("/api/v1/bundles/{$bundleId}/approve-ppk", $checklistPayload)
             ->assertStatus(200)
             ->assertJsonPath('data.status_bundel', 'DISETUJUI_PPK');
 
@@ -356,7 +359,7 @@ class SettlementBundlingTest extends TestCase
             'jenis_bundel' => 'SPP_GU',
         ])->json('data.id');
         $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$b1Id}/submit-ppk")->assertStatus(200);
-        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$b1Id}/approve-ppk")->assertStatus(200);
+        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$b1Id}/approve-ppk", $this->seedRequiredBundleDocsAndChecklist($b1Id))->assertStatus(200);
         $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$b1Id}/sp2d", [
             'nomor_sp2d' => '0451/SP2D-GU/UNIK/2026',
         ])->assertStatus(200);
@@ -374,7 +377,7 @@ class SettlementBundlingTest extends TestCase
             'jenis_bundel' => 'SPP_GU',
         ])->json('data.id');
         $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$b2Id}/submit-ppk")->assertStatus(200);
-        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$b2Id}/approve-ppk")->assertStatus(200);
+        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$b2Id}/approve-ppk", $this->seedRequiredBundleDocsAndChecklist($b2Id))->assertStatus(200);
         $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$b2Id}/sp2d", [
             'nomor_sp2d' => '  0451/sp2d-gu/unik/2026  ',
         ])->assertStatus(422)->assertJsonPath('error.code', 'INVALID_BUNDLE_STATE');
@@ -394,7 +397,7 @@ class SettlementBundlingTest extends TestCase
             'jenis_bundel' => 'SPP_GU',
         ])->json('data.id');
         $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bId}/submit-ppk")->assertStatus(200);
-        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$bId}/approve-ppk")->assertStatus(200);
+        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$bId}/approve-ppk", $this->seedRequiredBundleDocsAndChecklist($bId))->assertStatus(200);
 
         // Non-BP Kecamatan (VERIFIKATOR) ditolak 403 di API & InvalidArgumentException di service
         $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$bId}/sp2d", [
@@ -437,7 +440,7 @@ class SettlementBundlingTest extends TestCase
             'jenis_bundel' => 'SPP_GU',
         ])->json('data.id');
         $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bId}/submit-ppk")->assertStatus(200);
-        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$bId}/approve-ppk")->assertStatus(200);
+        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$bId}/approve-ppk", $this->seedRequiredBundleDocsAndChecklist($bId))->assertStatus(200);
 
         $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bId}/sp2d", [
             'nomor_sp2d' => '0453/SP2D-GU/MULTI/2026',
@@ -510,5 +513,94 @@ class SettlementBundlingTest extends TestCase
         $this->actingAs($this->bppUser)
             ->get("/api/v1/bundles/{$bundleId}/documents/A_01/preview")
             ->assertStatus(404);
+    }
+
+    public function test_approve_ppk_rejects_empty_checklist_or_missing_required_documents(): void
+    {
+        $verifikator = User::factory()->create(['unit_kerja_id' => $this->unit->id, 'role' => 'VERIFIKATOR']);
+        $k = $this->createKuitansiLolos('KW-PPK-GUARD-001', 1500000.00);
+        $bundleId = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
+            'kuitansi_ids' => [$k->id],
+            'jenis_bundel' => 'SPP_GU',
+        ])->json('data.id');
+
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bundleId}/submit-ppk")->assertOk();
+
+        // Payload kosong ditolak 422
+        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$bundleId}/approve-ppk", [])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'APPROVE_PPK_FAILED');
+
+        // Checklist dicentang semua, tetapi dokumen wajib belum diunggah -> ditolak 422
+        $configs = MasterDokumenBundel::active()->where('jenis_bundel', 'SPP_GU')->get();
+        $ids = $configs->isNotEmpty()
+            ? $configs->pluck('kode_dokumen')->all()
+            : ['A_01', 'A_02', 'A_03', 'A_04', 'A_05', 'A_06', 'A_07', 'A_08', 'A_09'];
+
+        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$bundleId}/approve-ppk", [
+            'checklist_bagian_a' => array_map(fn (string $code) => ['id' => $code, 'checked' => true], $ids),
+        ])->assertStatus(422)->assertJsonPath('error.code', 'APPROVE_PPK_FAILED');
+    }
+
+    public function test_reject_ppk_returns_bundle_to_draft_and_blocks_non_verifier(): void
+    {
+        $verifikator = User::factory()->create(['unit_kerja_id' => $this->unit->id, 'role' => 'VERIFIKATOR']);
+        $k = $this->createKuitansiLolos('KW-PPK-REJECT-001', 1500000.00);
+        $bundleId = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
+            'kuitansi_ids' => [$k->id],
+            'jenis_bundel' => 'SPP_GU',
+        ])->json('data.id');
+
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bundleId}/submit-ppk")->assertOk();
+
+        // BP tidak berwenang reject-ppk -> 403
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bundleId}/reject-ppk", [
+            'alasan' => 'Coba-coba',
+        ])->assertStatus(403);
+
+        // VERIFIKATOR mengembalikan bundel ke DRAFT -> berhasil & bisa unbundle lagi
+        $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$bundleId}/reject-ppk", [
+            'alasan' => 'NPD belum ditandatangani.',
+        ])->assertOk()->assertJsonPath('data.status_bundel', 'DRAFT');
+
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bundleId}/unbundle/{$k->id}")
+            ->assertOk();
+    }
+
+    /**
+     * @return array{checklist_bagian_a: array<int, array{id: string, checked: bool}>}
+     */
+    private function seedRequiredBundleDocsAndChecklist(int $bundleId): array
+    {
+        $configs = MasterDokumenBundel::active()
+            ->where('jenis_bundel', 'SPP_GU')
+            ->get();
+
+        $codes = $configs->isNotEmpty()
+            ? $configs->where('is_required', true)->pluck('kode_dokumen')->all()
+            : ['A_01', 'A_02', 'A_03', 'A_04', 'A_05', 'A_06', 'A_07', 'A_08', 'A_09'];
+
+        foreach ($codes as $code) {
+            PengajuanSpjDokumen::updateOrCreate(
+                ['pengajuan_spj_id' => $bundleId, 'kode_dokumen' => $code],
+                [
+                    'nama_dokumen' => "Dokumen {$code}",
+                    'source_type' => 'LINK',
+                    'external_url' => "https://drive.google.com/file/d/{$code}/view",
+                    'file_path' => null,
+                    'file_name' => 'drive.google.com',
+                    'file_size' => 0,
+                    'mime_type' => 'text/uri-list',
+                    'uploaded_by' => $this->bppUser->id,
+                ]
+            );
+        }
+
+        return [
+            'checklist_bagian_a' => array_map(
+                fn (string $code): array => ['id' => $code, 'checked' => true],
+                $codes
+            ),
+        ];
     }
 }
