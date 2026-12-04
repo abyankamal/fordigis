@@ -646,7 +646,7 @@ class ReceiptService
 
         $kategori = $rekening->kategori_belanja ?? 'B1_ATK';
         $npwp = trim((string) ($data['npwp_penerima'] ?? ''));
-        if (($data['has_npwp'] ?? false) === true && $npwp === '') {
+        if (filter_var($data['has_npwp'] ?? false, FILTER_VALIDATE_BOOLEAN) && $npwp === '') {
             throw ValidationException::withMessages([
                 'npwp_penerima' => ['Nomor NPWP penerima wajib diisi apabila opsi ber-NPWP dipilih.'],
             ]);

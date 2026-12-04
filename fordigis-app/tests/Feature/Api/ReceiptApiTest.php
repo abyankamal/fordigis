@@ -526,4 +526,21 @@ class ReceiptApiTest extends TestCase
 
         $this->assertFalse((bool) $normalKuitansi->fresh()->is_cukup_kuitansi);
     }
+
+    public function test_has_npwp_string_one_with_empty_npwp_returns_422(): void
+    {
+        $this->actingAs($this->user)->post('/api/v1/receipts', [
+            'anggaran_rekening_id' => $this->rekening->id,
+            'bulan_anggaran' => 2,
+            'tanggal_transaksi' => '2026-02-15',
+            'uraian' => 'Belanja ATK',
+            'nama_penerima' => 'Toko ATK',
+            'has_npwp' => '1',
+            'npwp_penerima' => '',
+            'items' => [
+                ['nama_barang' => 'Kertas A4', 'volume' => 1, 'satuan' => 'Rim', 'harga_satuan' => 50000],
+            ],
+        ], ['Accept' => 'application/json'])
+            ->assertStatus(422);
+    }
 }

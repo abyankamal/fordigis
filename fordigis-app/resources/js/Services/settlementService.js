@@ -55,8 +55,8 @@ export const settlementService = {
     /**
      * Kembalikan bundel MENUNGGU_PPK ke DRAFT untuk revisi
      */
-    async rejectPpk(bundleId, reason = '') {
-        const response = await axios.post(`${API_BASE}/${bundleId}/reject-ppk`, { reason });
+    async rejectPpk(bundleId, alasan = 'Dikembalikan oleh PPK untuk perbaikan.') {
+        const response = await axios.post(`${API_BASE}/${bundleId}/reject-ppk`, { alasan });
         return response.data;
     },
 

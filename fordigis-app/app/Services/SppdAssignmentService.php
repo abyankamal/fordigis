@@ -227,90 +227,60 @@ class SppdAssignmentService
      */
     public function convertToKuitansi(User $user, SppdAssignment $assignment, array $data): SppdAssignment
     {
-        if ($assignment->kuitansi_id !== null) {
-            throw ValidationException::withMessages([
-                'kuitansi_id' => ['Penugasan SPPD ini sudah terhubung dengan Kuitansi SPJ.'],
-            ]);
-        }
+        return DB::transaction(function () use ($user, $assignment, $data): SppdAssignment {
+            $lockedAssignment = SppdAssignment::with(['unitKerja', 'peserta.pegawai', 'peserta.biayaItems'])
+                ->whereKey($assignment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $assignment->loadMissing(['unitKerja', 'peserta.pegawai', 'peserta.biayaItems']);
-
-        $rekening = AnggaranRekening::with('unitKerja')->findOrFail((int) $data['anggaran_rekening_id']);
-        if (! $assignment->unitKerja || ! $this->canAssignmentUseRekening($assignment->unitKerja, $rekening)) {
-            throw ValidationException::withMessages([
-                'anggaran_rekening_id' => ['Rekening belanja harus berasal dari unit kerja yang sama atau rekening SPPD Kecamatan untuk unit Kelurahan.'],
-            ]);
-        }
-
-        if (! $this->scheduleService->isSppdRekening($rekening)) {
-            throw ValidationException::withMessages([
-                'anggaran_rekening_id' => ['Rekening yang dipilih bukan kategori Perjalanan Dinas (B.4 / 5.1.02.04).'],
-            ]);
-        }
-
-        $items = [];
-        $totalBiaya = 0.0;
-        foreach ($assignment->peserta as $peserta) {
-            $nama = $peserta->pegawai?->nama ?? "Peserta #{$peserta->pegawai_id}";
-            foreach ($peserta->biayaItems as $biaya) {
-                $nominal = (float) $biaya->nominal;
-                if ($nominal <= 0) {
-                    continue;
-                }
-                $totalBiaya += $nominal;
-                $items[] = [
-                    'nama_barang' => "{$nama} - {$biaya->uraian_biaya}",
-                    'volume' => 1,
-                    'satuan' => 'Kegiatan',
-                    'harga_satuan' => $nominal,
-                ];
+            if ($lockedAssignment->kuitansi_id !== null) {
+                throw ValidationException::withMessages([
+                    'kuitansi_id' => ['Penugasan SPPD ini sudah terhubung dengan Kuitansi SPJ.'],
+                ]);
             }
-        }
 
-        if ($items === [] || $totalBiaya <= 0) {
-            throw ValidationException::withMessages([
-                'peserta' => ['Rincian biaya perjalanan dinas harus diisi lebih dari Rp 0 sebelum dikonversi ke Kuitansi SPJ.'],
-            ]);
-        }
+            $rekening = AnggaranRekening::with('unitKerja')->findOrFail((int) $data['anggaran_rekening_id']);
+            if (! $lockedAssignment->unitKerja || ! $this->canAssignmentUseRekening($lockedAssignment->unitKerja, $rekening)) {
+                throw ValidationException::withMessages([
+                    'anggaran_rekening_id' => ['Rekening belanja harus berasal dari unit kerja yang sama atau rekening SPPD Kecamatan untuk unit Kelurahan.'],
+                ]);
+            }
 
-        $pesertaCount = $assignment->peserta->count();
-        $firstNama = $assignment->peserta->first()?->pegawai?->nama ?? 'Pelaksana SPPD';
-        $namaPenerima = $pesertaCount > 1
-            ? "{$firstNama} (Rombongan {$pesertaCount} Org)"
-            : $firstNama;
+            if (! $this->scheduleService->isSppdRekening($rekening)) {
+                throw ValidationException::withMessages([
+                    'anggaran_rekening_id' => ['Rekening yang dipilih bukan kategori Perjalanan Dinas (B.4 / 5.1.02.04).'],
+                ]);
+            }
 
-        $sppdPesertaPayload = $assignment->peserta->map(fn ($p) => [
-            'pegawai_id' => $p->pegawai_id,
-            'tanggal_berangkat' => $assignment->tanggal_berangkat->toDateString(),
-            'tanggal_pulang' => $assignment->tanggal_kembali->toDateString(),
-            'tujuan' => $assignment->tempat_tujuan,
-        ])->values()->all();
+            $syncData = $this->buildKuitansiSyncData($lockedAssignment);
+            if ($syncData['items'] === [] || $syncData['total_biaya'] <= 0) {
+                throw ValidationException::withMessages([
+                    'peserta' => ['Rincian biaya perjalanan dinas harus diisi lebih dari Rp 0 sebelum dikonversi ke Kuitansi SPJ.'],
+                ]);
+            }
 
-        $golonganAsn = $this->resolveGolonganAsn($assignment);
-
-        return DB::transaction(function () use ($user, $assignment, $rekening, $data, $items, $namaPenerima, $sppdPesertaPayload, $golonganAsn): SppdAssignment {
             $receiptService = app(ReceiptService::class);
             $kuitansi = $receiptService->createDraft([
-                'unit_kerja_id' => $assignment->unit_kerja_id,
+                'unit_kerja_id' => $lockedAssignment->unit_kerja_id,
                 'anggaran_rekening_id' => $rekening->id,
                 'bulan_anggaran' => (int) $data['bulan_anggaran'],
-                'tanggal_transaksi' => $data['tanggal_transaksi'] ?? $assignment->tanggal_kembali->toDateString(),
-                'uraian' => $data['uraian'] ?? $assignment->maksud_perjalanan,
-                'nama_penerima' => $namaPenerima,
+                'tanggal_transaksi' => $data['tanggal_transaksi'] ?? $lockedAssignment->tanggal_kembali->toDateString(),
+                'uraian' => $data['uraian'] ?? $lockedAssignment->maksud_perjalanan,
+                'nama_penerima' => $syncData['nama_penerima'],
                 'metode_pembayaran' => $data['metode_pembayaran'] ?? 'NON_TUNAI_IBC',
-                'golongan_asn' => $golonganAsn,
-                'items' => $items,
-                'sppd_peserta' => $sppdPesertaPayload,
-                'exclude_sppd_assignment_id' => $assignment->id,
+                'golongan_asn' => $syncData['golongan_asn'],
+                'items' => $syncData['items'],
+                'sppd_peserta' => $syncData['sppd_peserta'],
+                'exclude_sppd_assignment_id' => $lockedAssignment->id,
             ], [], $user);
 
-            $assignment->update([
+            $lockedAssignment->update([
                 'kuitansi_id' => $kuitansi->id,
                 'anggaran_rekening_id' => $rekening->id,
                 'status' => 'SELESAI',
             ]);
 
-            return $assignment->fresh(['unitKerja', 'rekening', 'kuitansi.rekening', 'peserta.pegawai', 'peserta.biayaItems']);
+            return $lockedAssignment->fresh(['unitKerja', 'rekening', 'kuitansi.rekening', 'peserta.pegawai', 'peserta.biayaItems']);
         });
     }
 

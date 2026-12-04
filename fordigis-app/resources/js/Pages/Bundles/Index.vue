@@ -339,7 +339,7 @@ async function openRejectPpkModal(bundle) {
         variant: 'danger',
         confirmText: 'Kembalikan ke Draft',
         onConfirm: async () => {
-            const res = await settlementService.rejectPpk(bundle.id);
+            const res = await settlementService.rejectPpk(bundle.id, 'Dikembalikan oleh PPK untuk perbaikan.');
             toast.success('Dikembalikan ke Draft', res.message || 'Bundel berhasil dikembalikan ke Draft.');
             await loadBundles();
         },
