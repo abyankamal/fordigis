@@ -193,4 +193,81 @@ class SppdKuitansiIntegrationTest extends TestCase
             ->assertJsonPath('data.kuitansi_id', $validKuitansi->id)
             ->assertJsonPath('data.status', 'SELESAI');
     }
+
+    public function test_updating_linked_sppd_assignment_syncs_kuitansi_and_blocks_non_sppd_rekening_change(): void
+    {
+        [$unit, $operator, $rekeningSppd, $rekeningAtk, $pegawai] = $this->seedEnvironment();
+
+        $created = $this->actingAs($operator)->postJson('/api/v1/sppd-assignments', [
+            'maksud_perjalanan' => 'Koordinasi Awal',
+            'tempat_berangkat' => 'Tarogong Kidul',
+            'tempat_tujuan' => 'Bandung',
+            'tanggal_berangkat' => '2026-11-02',
+            'tanggal_kembali' => '2026-11-03',
+            'peserta' => [
+                [
+                    'pegawai_id' => $pegawai->id,
+                    'biaya_items' => [
+                        ['uraian_biaya' => 'Uang Harian', 'nominal' => 100000],
+                    ],
+                ],
+            ],
+        ])->assertCreated();
+
+        $assignmentId = $created->json('data.id');
+
+        $converted = $this->actingAs($operator)
+            ->postJson("/api/v1/sppd-assignments/{$assignmentId}/convert-kuitansi", [
+                'anggaran_rekening_id' => $rekeningSppd->id,
+                'bulan_anggaran' => 11,
+            ])
+            ->assertOk();
+
+        $kuitansiId = $converted->json('data.kuitansi_id');
+
+        $this->actingAs($operator)
+            ->putJson("/api/v1/sppd-assignments/{$assignmentId}", [
+                'maksud_perjalanan' => 'Koordinasi Revisi',
+                'tempat_berangkat' => 'Tarogong Kidul',
+                'tempat_tujuan' => 'Jakarta',
+                'tanggal_berangkat' => '2026-11-05',
+                'tanggal_kembali' => '2026-11-06',
+                'peserta' => [
+                    [
+                        'pegawai_id' => $pegawai->id,
+                        'biaya_items' => [
+                            ['uraian_biaya' => 'Uang Harian', 'nominal' => 250000],
+                        ],
+                    ],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'SELESAI');
+
+        $this->assertDatabaseHas('kuitansi', [
+            'id' => $kuitansiId,
+            'uraian' => 'Koordinasi Revisi',
+            'nominal_bruto' => 250000,
+        ]);
+
+        $this->assertDatabaseHas('kuitansi_sppd_peserta', [
+            'kuitansi_id' => $kuitansiId,
+            'pegawai_id' => $pegawai->id,
+            'tujuan' => 'Jakarta',
+        ]);
+
+        $this->actingAs($operator)
+            ->putJson("/api/v1/receipts/{$kuitansiId}", [
+                'anggaran_rekening_id' => $rekeningAtk->id,
+                'bulan_anggaran' => 11,
+                'tanggal_transaksi' => '2026-11-06',
+                'uraian' => 'Coba pindah ke non-SPPD',
+                'nama_penerima' => 'Teguh Rahayu',
+                'items' => [
+                    ['nama_barang' => 'ATK', 'volume' => 1, 'satuan' => 'Paket', 'harga_satuan' => 250000],
+                ],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonStructure(['error' => ['details' => ['anggaran_rekening_id']]]);
+    }
 }

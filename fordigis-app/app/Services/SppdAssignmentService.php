@@ -115,54 +115,88 @@ class SppdAssignmentService
      */
     public function update(SppdAssignment $assignment, array $data): SppdAssignment
     {
-        $assignment->loadMissing(['kuitansi', 'unitKerja']);
-
-        if ($assignment->kuitansi && ! in_array($assignment->kuitansi->status, ['DRAFT', 'REVISI_MAYOR'], true)) {
-            throw ValidationException::withMessages([
-                'kuitansi_id' => ["Penugasan SPPD terkunci karena Kuitansi {$assignment->kuitansi->nomor_kuitansi} sudah berstatus {$assignment->kuitansi->status}."],
-            ]);
-        }
-
-        if (array_key_exists('anggaran_rekening_id', $data)) {
-            $this->assertValidAssignmentRekening($assignment->unitKerja, $data['anggaran_rekening_id']);
-        }
-
         $participantsPayload = $this->buildSchedulePayload($data['peserta'], $data);
 
         return DB::transaction(function () use ($assignment, $data, $participantsPayload): SppdAssignment {
+            $lockedAssignment = SppdAssignment::with(['unitKerja'])
+                ->whereKey($assignment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $lockedKuitansi = $lockedAssignment->kuitansi_id !== null
+                ? Kuitansi::with('items')->whereKey($lockedAssignment->kuitansi_id)->lockForUpdate()->first()
+                : null;
+
+            if ($lockedKuitansi && ! in_array($lockedKuitansi->status, ['DRAFT', 'REVISI_MAYOR'], true)) {
+                throw ValidationException::withMessages([
+                    'kuitansi_id' => ["Penugasan SPPD terkunci karena Kuitansi {$lockedKuitansi->nomor_kuitansi} sudah berstatus {$lockedKuitansi->status}."],
+                ]);
+            }
+
+            if (array_key_exists('anggaran_rekening_id', $data)) {
+                $this->assertValidAssignmentRekening($lockedAssignment->unitKerja, $data['anggaran_rekening_id']);
+            }
+
             $this->scheduleService->assertNoConflictsWithLock(
                 $participantsPayload,
-                $assignment->kuitansi_id,
-                $assignment->id
+                $lockedAssignment->kuitansi_id,
+                $lockedAssignment->id
             );
 
-            $assignment->update([
+            $lockedAssignment->update([
                 'anggaran_rekening_id' => array_key_exists('anggaran_rekening_id', $data)
                     ? $data['anggaran_rekening_id']
-                    : $assignment->anggaran_rekening_id,
+                    : $lockedAssignment->anggaran_rekening_id,
                 'nomor_surat_tugas' => array_key_exists('nomor_surat_tugas', $data)
                     ? $data['nomor_surat_tugas']
-                    : $assignment->nomor_surat_tugas,
+                    : $lockedAssignment->nomor_surat_tugas,
                 'maksud_perjalanan' => trim((string) $data['maksud_perjalanan']),
-                'alat_angkut' => array_key_exists('alat_angkut', $data) ? $data['alat_angkut'] : $assignment->alat_angkut,
+                'alat_angkut' => array_key_exists('alat_angkut', $data) ? $data['alat_angkut'] : $lockedAssignment->alat_angkut,
                 'tempat_berangkat' => trim((string) $data['tempat_berangkat']),
                 'tempat_tujuan' => trim((string) $data['tempat_tujuan']),
                 'tanggal_berangkat' => $data['tanggal_berangkat'],
                 'tanggal_kembali' => $data['tanggal_kembali'],
-                'pemberi_perintah_nama' => $data['pemberi_perintah_nama'] ?? $assignment->pemberi_perintah_nama,
+                'pemberi_perintah_nama' => $data['pemberi_perintah_nama'] ?? $lockedAssignment->pemberi_perintah_nama,
                 'pemberi_perintah_nip' => array_key_exists('pemberi_perintah_nip', $data)
                     ? $data['pemberi_perintah_nip']
-                    : $assignment->pemberi_perintah_nip,
-                'pemberi_perintah_jabatan' => $data['pemberi_perintah_jabatan'] ?? $assignment->pemberi_perintah_jabatan,
-                'dikeluarkan_di' => $data['dikeluarkan_di'] ?? $assignment->dikeluarkan_di,
-                'tanggal_penetapan' => $data['tanggal_penetapan'] ?? $assignment->tanggal_penetapan,
-                'laporan_hasil' => array_key_exists('laporan_hasil', $data) ? $data['laporan_hasil'] : $assignment->laporan_hasil,
-                'status' => $data['status'] ?? $assignment->status,
+                    : $lockedAssignment->pemberi_perintah_nip,
+                'pemberi_perintah_jabatan' => $data['pemberi_perintah_jabatan'] ?? $lockedAssignment->pemberi_perintah_jabatan,
+                'dikeluarkan_di' => $data['dikeluarkan_di'] ?? $lockedAssignment->dikeluarkan_di,
+                'tanggal_penetapan' => $data['tanggal_penetapan'] ?? $lockedAssignment->tanggal_penetapan,
+                'laporan_hasil' => array_key_exists('laporan_hasil', $data) ? $data['laporan_hasil'] : $lockedAssignment->laporan_hasil,
+                'status' => $lockedAssignment->kuitansi_id !== null
+                    ? 'SELESAI'
+                    : ($data['status'] ?? $lockedAssignment->status),
             ]);
 
-            $this->syncPeserta($assignment, $data['peserta']);
+            $this->syncPeserta($lockedAssignment, $data['peserta']);
 
-            return $assignment->fresh(['unitKerja', 'rekening', 'kuitansi', 'peserta.pegawai', 'peserta.biayaItems']);
+            if ($lockedKuitansi !== null) {
+                $lockedAssignment->load(['peserta.pegawai', 'peserta.biayaItems']);
+                $syncData = $this->buildKuitansiSyncData($lockedAssignment);
+
+                $itemsToSync = $syncData['items'] !== []
+                    ? $syncData['items']
+                    : $lockedKuitansi->items->map(fn ($item) => [
+                        'nama_barang' => $item->nama_barang,
+                        'volume' => (float) $item->volume,
+                        'satuan' => $item->satuan,
+                        'harga_satuan' => (float) $item->harga_satuan,
+                    ])->values()->all();
+
+                app(ReceiptService::class)->updateReceipt($lockedKuitansi->id, [
+                    'anggaran_rekening_id' => $lockedAssignment->anggaran_rekening_id ?? $lockedKuitansi->anggaran_rekening_id,
+                    'uraian' => $lockedAssignment->maksud_perjalanan,
+                    'nama_penerima' => $syncData['nama_penerima'],
+                    'golongan_asn' => $syncData['golongan_asn'],
+                    'items' => $itemsToSync,
+                    'sppd_peserta' => $syncData['sppd_peserta'],
+                    'sppd_peserta_synced' => true,
+                    'exclude_sppd_assignment_id' => $lockedAssignment->id,
+                ]);
+            }
+
+            return $lockedAssignment->fresh(['unitKerja', 'rekening', 'kuitansi', 'peserta.pegawai', 'peserta.biayaItems']);
         });
     }
 
@@ -171,13 +205,19 @@ class SppdAssignmentService
      */
     public function delete(SppdAssignment $assignment): void
     {
-        if ($assignment->kuitansi_id !== null) {
-            throw ValidationException::withMessages([
-                'kuitansi_id' => ['Penugasan SPPD yang sudah terhubung dengan Kuitansi SPJ tidak dapat dihapus.'],
-            ]);
-        }
+        DB::transaction(function () use ($assignment): void {
+            $lockedAssignment = SppdAssignment::whereKey($assignment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $assignment->delete();
+            if ($lockedAssignment->kuitansi_id !== null) {
+                throw ValidationException::withMessages([
+                    'kuitansi_id' => ['Penugasan SPPD yang sudah terhubung dengan Kuitansi SPJ tidak dapat dihapus.'],
+                ]);
+            }
+
+            $lockedAssignment->delete();
+        });
     }
 
     /**
@@ -279,45 +319,110 @@ class SppdAssignmentService
      */
     public function linkExistingKuitansi(SppdAssignment $assignment, int $kuitansiId): SppdAssignment
     {
-        if ($assignment->kuitansi_id !== null) {
-            throw ValidationException::withMessages([
-                'kuitansi_id' => ['Penugasan SPPD ini sudah terhubung dengan Kuitansi SPJ.'],
+        return DB::transaction(function () use ($assignment, $kuitansiId): SppdAssignment {
+            $lockedAssignment = SppdAssignment::with(['peserta.biayaItems'])
+                ->whereKey($assignment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedAssignment->kuitansi_id !== null) {
+                throw ValidationException::withMessages([
+                    'kuitansi_id' => ['Penugasan SPPD ini sudah terhubung dengan Kuitansi SPJ.'],
+                ]);
+            }
+
+            $kuitansi = Kuitansi::with('rekening')
+                ->whereKey($kuitansiId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ((int) $kuitansi->unit_kerja_id !== (int) $lockedAssignment->unit_kerja_id) {
+                throw ValidationException::withMessages([
+                    'kuitansi_id' => ['Kuitansi harus berasal dari unit kerja yang sama dengan penugasan SPPD.'],
+                ]);
+            }
+
+            if (! $this->scheduleService->isSppdRekening($kuitansi->rekening)) {
+                throw ValidationException::withMessages([
+                    'kuitansi_id' => ['Kuitansi yang ditautkan harus menggunakan rekening Perjalanan Dinas (B.4 / 5.1.02.04).'],
+                ]);
+            }
+
+            if (! in_array($kuitansi->status, ['DRAFT', 'REVISI_MAYOR'], true)) {
+                throw ValidationException::withMessages([
+                    'kuitansi_id' => ["Hanya Kuitansi berstatus DRAFT atau REVISI_MAYOR yang dapat ditautkan (status saat ini: {$kuitansi->status})."],
+                ]);
+            }
+
+            if (SppdAssignment::where('kuitansi_id', $kuitansi->id)->lockForUpdate()->exists()) {
+                throw ValidationException::withMessages([
+                    'kuitansi_id' => ['Kuitansi ini sudah tertaut ke penugasan SPPD lain.'],
+                ]);
+            }
+
+            $totalBiaya = (float) $lockedAssignment->peserta->sum(fn ($p) => $p->totalBiaya());
+            if ($totalBiaya > 0 && abs($totalBiaya - (float) $kuitansi->nominal_bruto) >= 0.01) {
+                throw ValidationException::withMessages([
+                    'kuitansi_id' => ['Total rincian biaya peserta SPPD harus sama persis dengan nominal bruto Kuitansi.'],
+                ]);
+            }
+
+            $sppdPesertaPayload = $lockedAssignment->peserta->map(fn ($p) => [
+                'pegawai_id' => $p->pegawai_id,
+                'tanggal_berangkat' => $lockedAssignment->tanggal_berangkat->toDateString(),
+                'tanggal_pulang' => $lockedAssignment->tanggal_kembali->toDateString(),
+                'tujuan' => $lockedAssignment->tempat_tujuan,
+            ])->values()->all();
+
+            $this->scheduleService->syncParticipantsAndPhotos(
+                $kuitansi,
+                $sppdPesertaPayload,
+                null,
+                false,
+                $lockedAssignment->id
+            );
+
+            $lockedAssignment->update([
+                'kuitansi_id' => $kuitansi->id,
+                'anggaran_rekening_id' => $kuitansi->anggaran_rekening_id,
+                'status' => 'SELESAI',
             ]);
+
+            return $lockedAssignment->fresh(['unitKerja', 'rekening', 'kuitansi.rekening', 'peserta.pegawai', 'peserta.biayaItems']);
+        });
+    }
+
+    /**
+     * Menyusun payload sinkronisasi kuitansi (items, nama_penerima, golongan_asn, sppd_peserta) dari penugasan SPPD.
+     *
+     * @return array{items: array<int, array<string, mixed>>, total_biaya: float, nama_penerima: string, golongan_asn: string, sppd_peserta: array<int, array<string, mixed>>}
+     */
+    private function buildKuitansiSyncData(SppdAssignment $assignment): array
+    {
+        $items = [];
+        $totalBiaya = 0.0;
+        foreach ($assignment->peserta as $peserta) {
+            $nama = $peserta->pegawai?->nama ?? "Peserta #{$peserta->pegawai_id}";
+            foreach ($peserta->biayaItems as $biaya) {
+                $nominal = (float) $biaya->nominal;
+                if ($nominal <= 0) {
+                    continue;
+                }
+                $totalBiaya += $nominal;
+                $items[] = [
+                    'nama_barang' => "{$nama} - {$biaya->uraian_biaya}",
+                    'volume' => 1,
+                    'satuan' => 'Kegiatan',
+                    'harga_satuan' => $nominal,
+                ];
+            }
         }
 
-        $kuitansi = Kuitansi::with('rekening')->findOrFail($kuitansiId);
-
-        if ((int) $kuitansi->unit_kerja_id !== (int) $assignment->unit_kerja_id) {
-            throw ValidationException::withMessages([
-                'kuitansi_id' => ['Kuitansi harus berasal dari unit kerja yang sama dengan penugasan SPPD.'],
-            ]);
-        }
-
-        if (! $this->scheduleService->isSppdRekening($kuitansi->rekening)) {
-            throw ValidationException::withMessages([
-                'kuitansi_id' => ['Kuitansi yang ditautkan harus menggunakan rekening Perjalanan Dinas (B.4 / 5.1.02.04).'],
-            ]);
-        }
-
-        if (! in_array($kuitansi->status, ['DRAFT', 'REVISI_MAYOR'], true)) {
-            throw ValidationException::withMessages([
-                'kuitansi_id' => ["Hanya Kuitansi berstatus DRAFT atau REVISI_MAYOR yang dapat ditautkan (status saat ini: {$kuitansi->status})."],
-            ]);
-        }
-
-        if (SppdAssignment::where('kuitansi_id', $kuitansi->id)->exists()) {
-            throw ValidationException::withMessages([
-                'kuitansi_id' => ['Kuitansi ini sudah tertaut ke penugasan SPPD lain.'],
-            ]);
-        }
-
-        $assignment->loadMissing(['peserta.biayaItems']);
-        $totalBiaya = (float) $assignment->peserta->sum(fn ($p) => $p->totalBiaya());
-        if ($totalBiaya > 0 && abs($totalBiaya - (float) $kuitansi->nominal_bruto) >= 0.01) {
-            throw ValidationException::withMessages([
-                'kuitansi_id' => ['Total rincian biaya peserta SPPD harus sama persis dengan nominal bruto Kuitansi.'],
-            ]);
-        }
+        $pesertaCount = $assignment->peserta->count();
+        $firstNama = $assignment->peserta->first()?->pegawai?->nama ?? 'Pelaksana SPPD';
+        $namaPenerima = $pesertaCount > 1
+            ? "{$firstNama} (Rombongan {$pesertaCount} Org)"
+            : $firstNama;
 
         $sppdPesertaPayload = $assignment->peserta->map(fn ($p) => [
             'pegawai_id' => $p->pegawai_id,
@@ -326,23 +431,13 @@ class SppdAssignmentService
             'tujuan' => $assignment->tempat_tujuan,
         ])->values()->all();
 
-        return DB::transaction(function () use ($assignment, $kuitansi, $sppdPesertaPayload): SppdAssignment {
-            $this->scheduleService->syncParticipantsAndPhotos(
-                $kuitansi,
-                $sppdPesertaPayload,
-                null,
-                false,
-                $assignment->id
-            );
-
-            $assignment->update([
-                'kuitansi_id' => $kuitansi->id,
-                'anggaran_rekening_id' => $kuitansi->anggaran_rekening_id,
-                'status' => 'SELESAI',
-            ]);
-
-            return $assignment->fresh(['unitKerja', 'rekening', 'kuitansi.rekening', 'peserta.pegawai', 'peserta.biayaItems']);
-        });
+        return [
+            'items' => $items,
+            'total_biaya' => $totalBiaya,
+            'nama_penerima' => $namaPenerima,
+            'golongan_asn' => $this->resolveGolonganAsn($assignment),
+            'sppd_peserta' => $sppdPesertaPayload,
+        ];
     }
 
     private function resolveGolonganAsn(SppdAssignment $assignment): string

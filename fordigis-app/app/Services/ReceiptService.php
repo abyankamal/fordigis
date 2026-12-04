@@ -261,6 +261,11 @@ class ReceiptService
             }
 
             $rekening = AnggaranRekening::findOrFail($targetRekeningId);
+            if (! $this->sppdService->isSppdRekening($rekening) && SppdAssignment::where('kuitansi_id', $kuitansi->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'anggaran_rekening_id' => ['Kuitansi yang masih tertaut ke penugasan SPPD tidak dapat dipindahkan ke rekening non-SPPD.'],
+                ]);
+            }
             $taxOptions = $this->resolveTaxOptions($data, $kuitansi);
             $calcPayload = array_merge($data, $taxOptions, [
                 'npwp_penerima' => array_key_exists('npwp_penerima', $data) ? $data['npwp_penerima'] : $kuitansi->npwp_penerima,
@@ -331,7 +336,8 @@ class ReceiptService
                             $kuitansi,
                             is_array($data['sppd_peserta'] ?? null) ? $data['sppd_peserta'] : [],
                             ($data['sppd_foto'] ?? null) instanceof UploadedFile ? $data['sppd_foto'] : null,
-                            filter_var($data['sppd_foto_remove'] ?? false, FILTER_VALIDATE_BOOLEAN)
+                            filter_var($data['sppd_foto_remove'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                            isset($data['exclude_sppd_assignment_id']) ? (int) $data['exclude_sppd_assignment_id'] : null
                         );
                     }
                 } else {
