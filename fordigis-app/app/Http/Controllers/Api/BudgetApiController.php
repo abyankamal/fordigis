@@ -34,14 +34,17 @@ class BudgetApiController extends Controller
         $targetUnitId = $isScopedToOwnUnit ? $user->unit_kerja_id : null;
         $isPptk = $user && ($user->isPptkRole() || $user->hasAnyRole(['PPTK_KEC', 'PPTK_KEL']));
         $assignedSubkegiatanCodes = $isPptk ? $user->assignedSubkegiatanCodes() : [];
-        $filterByAssignedSubkegiatan = $isPptk && $assignedSubkegiatanCodes !== [];
+        $filterByAssignedSubkegiatan = $isPptk;
+        $hasEmptyPptkAssignments = $isPptk && $assignedSubkegiatanCodes === [];
 
         // 0. Base Queries scoped by Unit & Subkegiatan PPTK bila non-SKPD-wide
         $rekeningQuery = AnggaranRekening::query();
         if ($isScopedToOwnUnit) {
             $rekeningQuery->where('unit_kerja_id', $targetUnitId);
         }
-        if ($filterByAssignedSubkegiatan) {
+        if ($hasEmptyPptkAssignments) {
+            $rekeningQuery->whereRaw('1 = 0');
+        } elseif ($filterByAssignedSubkegiatan) {
             $rekeningQuery->whereIn('kode_sub_kegiatan', $assignedSubkegiatanCodes);
         }
         $rekeningIds = $rekeningQuery->pluck('id');
@@ -64,7 +67,9 @@ class BudgetApiController extends Controller
         if ($isScopedToOwnUnit) {
             $kuitansiQuery->where('unit_kerja_id', $targetUnitId);
         }
-        if ($filterByAssignedSubkegiatan) {
+        if ($hasEmptyPptkAssignments) {
+            $kuitansiQuery->whereRaw('1 = 0');
+        } elseif ($filterByAssignedSubkegiatan) {
             $kuitansiQuery->whereHas('rekening', fn ($q) => $q->visibleToPptk($user, $assignedSubkegiatanCodes));
         }
 
@@ -248,7 +253,9 @@ class BudgetApiController extends Controller
         $recentQuery = KuitansiRiwayat::with(['kuitansi.unitKerja', 'kuitansi.rekening', 'user'])
             ->latest('id');
 
-        if ($isScopedToOwnUnit || $filterByAssignedSubkegiatan) {
+        if ($hasEmptyPptkAssignments) {
+            $recentQuery->whereRaw('1 = 0');
+        } elseif ($isScopedToOwnUnit || $filterByAssignedSubkegiatan) {
             $recentQuery->whereHas('kuitansi', function ($q) use ($user, $isScopedToOwnUnit, $targetUnitId, $filterByAssignedSubkegiatan, $assignedSubkegiatanCodes) {
                 if ($isScopedToOwnUnit) {
                     $q->where('unit_kerja_id', $targetUnitId);
@@ -358,11 +365,12 @@ class BudgetApiController extends Controller
             $targetUnitId = (int) $request->input('unit_id');
         }
 
-        $assignedCodes = ($user && ($user->isPptkRole() || $user->hasAnyRole(['PPTK_KEC', 'PPTK_KEL'])))
-            ? $user->assignedSubkegiatanCodes()
-            : [];
+        $isPptk = $user && ($user->isPptkRole() || $user->hasAnyRole(['PPTK_KEC', 'PPTK_KEL']));
+        $assignedCodes = $isPptk ? $user->assignedSubkegiatanCodes() : [];
 
-        if ($targetUnitId !== null) {
+        if ($isPptk && $assignedCodes === []) {
+            $query->whereRaw('1 = 0');
+        } elseif ($targetUnitId !== null) {
             $includeKecamatanSppd = $request->boolean('include_kecamatan_sppd');
             $targetUnit = $includeKecamatanSppd ? UnitKerja::find($targetUnitId) : null;
 

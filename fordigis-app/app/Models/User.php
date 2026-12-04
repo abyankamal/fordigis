@@ -446,7 +446,7 @@ class User extends Authenticatable
 
         $assignedCodes = $this->assignedSubkegiatanCodes();
         if (empty($assignedCodes)) {
-            return true;
+            return false;
         }
 
         return in_array($kodeSubKegiatan, $assignedCodes, true);
