@@ -46,10 +46,12 @@ function handleFileUpload(index, event) {
         file_name: file.name,
         file_size: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
         upload_date: new Date().toISOString(),
+        persisted: false,
     };
 
     emit('update:items', updated);
     emit('file-uploaded', { index, item: updated[index] });
+    event.target.value = '';
 }
 
 function handleRemoveFile(index) {
@@ -60,6 +62,7 @@ function handleRemoveFile(index) {
         file_name: null,
         file_size: null,
         upload_date: null,
+        persisted: false,
     };
     emit('update:items', updated);
 }
