@@ -26,6 +26,11 @@ class TaxCalculationService implements TaxCalculationServiceInterface
      */
     public function calculateTax(string $kategoriChecklist, float $nilaiBruto, array $options = []): array
     {
+        if ($nilaiBruto < 0) {
+            throw new \InvalidArgumentException('Nilai bruto kuitansi tidak boleh negatif.');
+        }
+
+        $nilaiBruto = round($nilaiBruto, 2);
         $hasNpwp = (bool) ($options['has_npwp'] ?? true);
         $golonganAsn = $options['golongan_asn'] ?? null;
         $isSewaKendaraan = (bool) ($options['is_sewa_kendaraan'] ?? false);
@@ -46,25 +51,27 @@ class TaxCalculationService implements TaxCalculationServiceInterface
         // Bea meterai adalah pajak dokumen fisik, dicatat tetapi TIDAK mengurangi nilai neto ke rekanan.
         $meteraiThreshold = $this->thresholdValue($rates, 'BEA_METERAI', 5000000.0);
         if ($nilaiBruto > $meteraiThreshold) {
-            $beaMeterai = $this->fixedNominalValue($rates, 'BEA_METERAI', 10000.0);
-            $rincianPajak[] = [
-                'kode_pajak' => 'BEA_METERAI',
-                'nama_pajak' => 'Bea Meterai Lunas',
-                'tarif' => 0.0,
-                'tipe_tarif' => 'FIXED',
-                'nominal' => $beaMeterai,
-                'dpp' => 0.0,
-            ];
+            $beaMeterai = round($this->fixedNominalValue($rates, 'BEA_METERAI', 10000.0), 2);
+            if ($beaMeterai > 0) {
+                $rincianPajak[] = [
+                    'kode_pajak' => 'BEA_METERAI',
+                    'nama_pajak' => 'Bea Meterai Lunas',
+                    'tarif' => 0.0,
+                    'tipe_tarif' => 'FIXED',
+                    'nominal' => $beaMeterai,
+                    'dpp' => 0.0,
+                ];
+            }
         }
 
         // Normalisasi kode kategori belanja format RAK (B.1 s.d. B.6) ke kode perhitungan internal
-        $normalizedCategory = match ($kategoriChecklist) {
-            'B.1', 'B1_ATK' => 'B1_ATK',
-            'B.2', 'B2_MAMIN' => 'B2_MAMIN',
-            'B.3', 'B3_HONOR' => 'B3_HONOR',
-            'B.4', 'B4_PERJADIN' => 'B4_PERJADIN',
-            'B.5', 'B5_PEMELIHARAAN', 'B5_MODAL' => 'B5_PEMELIHARAAN',
-            'B.6', 'B6_MODAL', 'B6_LAINNYA' => 'B6_MODAL',
+        $normalizedCategory = match (strtoupper(trim($kategoriChecklist))) {
+            'B.1', 'B1', 'B1_ATK' => 'B1_ATK',
+            'B.2', 'B2', 'B2_MAMIN' => 'B2_MAMIN',
+            'B.3', 'B3', 'B3_HONOR' => 'B3_HONOR',
+            'B.4', 'B4', 'B4_PERJADIN' => 'B4_PERJADIN',
+            'B.5', 'B5', 'B5_PEMELIHARAAN', 'B5_MODAL' => 'B5_PEMELIHARAAN',
+            'B.6', 'B6', 'B6_MODAL', 'B6_LAINNYA' => 'B6_MODAL',
             default => $kategoriChecklist,
         };
 
@@ -79,16 +86,18 @@ class TaxCalculationService implements TaxCalculationServiceInterface
                 // Pajak Barang & Jasa Tertentu (PBJT) 10% Pemda Garut (UU HKPD No. 1/2022 & Perda Garut 1/2024).
                 // Mutlak bebas dari PPN pusat.
                 $pbjtRate = $this->rateValue($rates, 'PBJT_MAMIN_10', 0.10);
-                $dpp = round($nilaiBruto / (1 + $pbjtRate));
-                $pbjtMamin = $nilaiBruto - $dpp;
+                $dpp = round($nilaiBruto / (1 + $pbjtRate), 2);
+                $pbjtMamin = round($nilaiBruto - $dpp, 2);
 
-                $rincianPajak[] = [
-                    'kode_pajak' => 'PBJT_MAMIN_10',
-                    'nama_pajak' => 'PBJT Makanan dan/atau Minuman '.($pbjtRate * 100).'%',
-                    'tarif' => $pbjtRate,
-                    'tipe_tarif' => 'PERSENTASE_DPP',
-                    'nominal' => $pbjtMamin,
-                ];
+                if ($pbjtMamin > 0) {
+                    $rincianPajak[] = [
+                        'kode_pajak' => 'PBJT_MAMIN_10',
+                        'nama_pajak' => 'PBJT Makanan dan/atau Minuman '.($pbjtRate * 100).'%',
+                        'tarif' => $pbjtRate,
+                        'tipe_tarif' => 'PERSENTASE_DPP',
+                        'nominal' => $pbjtMamin,
+                    ];
+                }
                 break;
 
             case 'B3_HONOR':
@@ -129,13 +138,15 @@ class TaxCalculationService implements TaxCalculationServiceInterface
                         : $this->rateValue($rates, 'PPH23_NON_NPWP', 0.040);
                     $pph23 = round($tarifPph23 * $dpp);
 
-                    $rincianPajak[] = [
-                        'kode_pajak' => 'PPH_23',
-                        'nama_pajak' => $hasNpwp ? 'PPh Pasal 23 Sewa ('.($tarifPph23 * 100).'%)' : 'PPh Pasal 23 Sewa Non-NPWP ('.($tarifPph23 * 100).'%)',
-                        'tarif' => $tarifPph23,
-                        'tipe_tarif' => 'PERSENTASE_BRUTO',
-                        'nominal' => $pph23,
-                    ];
+                    if ($pph23 > 0) {
+                        $rincianPajak[] = [
+                            'kode_pajak' => 'PPH_23',
+                            'nama_pajak' => $hasNpwp ? 'PPh Pasal 23 Sewa ('.($tarifPph23 * 100).'%)' : 'PPh Pasal 23 Sewa Non-NPWP ('.($tarifPph23 * 100).'%)',
+                            'tarif' => $tarifPph23,
+                            'tipe_tarif' => 'PERSENTASE_BRUTO',
+                            'nominal' => $pph23,
+                        ];
+                    }
                 }
                 break;
 
@@ -144,17 +155,19 @@ class TaxCalculationService implements TaxCalculationServiceInterface
                 // ditambah PPN jika pembayaran > ambang batas dan rekanan PKP (PMK 59/2022).
                 $ppnThreshold = $this->thresholdValue($rates, 'PPN_11', 2000000.0);
                 $ppnRate = $this->rateValue($rates, 'PPN_11', 0.11);
-                if ($nilaiBruto > $ppnThreshold && $isPkp) {
+                if ($nilaiBruto > $ppnThreshold && $isPkp && $ppnRate > 0) {
                     $dpp = round($nilaiBruto / (1 + $ppnRate));
-                    $ppn = $nilaiBruto - $dpp;
+                    $ppn = round($nilaiBruto - $dpp, 2);
 
-                    $rincianPajak[] = [
-                        'kode_pajak' => 'PPN_11',
-                        'nama_pajak' => 'Pajak Pertambahan Nilai '.($ppnRate * 100).'%',
-                        'tarif' => $ppnRate,
-                        'tipe_tarif' => 'PERSENTASE_DPP',
-                        'nominal' => $ppn,
-                    ];
+                    if ($ppn > 0) {
+                        $rincianPajak[] = [
+                            'kode_pajak' => 'PPN_11',
+                            'nama_pajak' => 'Pajak Pertambahan Nilai '.($ppnRate * 100).'%',
+                            'tarif' => $ppnRate,
+                            'tipe_tarif' => 'PERSENTASE_DPP',
+                            'nominal' => $ppn,
+                        ];
+                    }
                 } else {
                     $dpp = $nilaiBruto;
                 }
@@ -164,13 +177,15 @@ class TaxCalculationService implements TaxCalculationServiceInterface
                     : $this->rateValue($rates, 'PPH23_NON_NPWP', 0.040);
                 $pph23 = round($tarifPph23 * $dpp);
 
-                $rincianPajak[] = [
-                    'kode_pajak' => 'PPH_23',
-                    'nama_pajak' => $hasNpwp ? 'PPh Pasal 23 Jasa ('.($tarifPph23 * 100).'%)' : 'PPh Pasal 23 Jasa Non-NPWP ('.($tarifPph23 * 100).'%)',
-                    'tarif' => $tarifPph23,
-                    'tipe_tarif' => 'PERSENTASE_DPP',
-                    'nominal' => $pph23,
-                ];
+                if ($pph23 > 0) {
+                    $rincianPajak[] = [
+                        'kode_pajak' => 'PPH_23',
+                        'nama_pajak' => $hasNpwp ? 'PPh Pasal 23 Jasa ('.($tarifPph23 * 100).'%)' : 'PPh Pasal 23 Jasa Non-NPWP ('.($tarifPph23 * 100).'%)',
+                        'tarif' => $tarifPph23,
+                        'tipe_tarif' => 'PERSENTASE_DPP',
+                        'nominal' => $pph23,
+                    ];
+                }
                 break;
 
             default:
@@ -179,8 +194,8 @@ class TaxCalculationService implements TaxCalculationServiceInterface
         }
 
         // Total pajak yang dipungut/dipotong dari hak pembayaran rekanan
-        $totalPajak = $ppn + $pbjtMamin + $pph21 + $pph22 + $pph23;
-        $nilaiNeto = $nilaiBruto - $totalPajak;
+        $totalPajak = round($ppn + $pbjtMamin + $pph21 + $pph22 + $pph23, 2);
+        $nilaiNeto = round($nilaiBruto - $totalPajak, 2);
 
         $resultDTO = new TaxCalculationResult(
             nilaiBruto: $nilaiBruto,
@@ -215,6 +230,10 @@ class TaxCalculationService implements TaxCalculationServiceInterface
         $pbjtMamin = $taxDetails['pbjt_mamin'] ?? 0.0;
         $beaMeterai = $taxDetails['bea_meterai'] ?? 0.0;
 
+        if ($nilaiBruto < 0 || $totalPajak < 0 || $nilaiNeto < 0) {
+            return false;
+        }
+
         // 1. Keseimbangan matematis mutlak
         if (round($nilaiNeto + $totalPajak, 2) !== round($nilaiBruto, 2)) {
             return false;
@@ -231,7 +250,7 @@ class TaxCalculationService implements TaxCalculationServiceInterface
         $meteraiThreshold = $this->thresholdValue($rates, 'BEA_METERAI', 5000000.0);
         $meteraiNominal = $this->fixedNominalValue($rates, 'BEA_METERAI', 10000.0);
 
-        if ($nilaiBruto > $meteraiThreshold && $beaMeterai < $meteraiNominal) {
+        if ($meteraiNominal > 0 && $nilaiBruto > $meteraiThreshold && $beaMeterai < $meteraiNominal) {
             return false;
         }
 
@@ -254,28 +273,32 @@ class TaxCalculationService implements TaxCalculationServiceInterface
         $rincian = [];
 
         if ($nilaiBruto > $ppnThreshold) {
-            $dpp = round($nilaiBruto / (1 + $ppnRate));
-            $ppn = $nilaiBruto - $dpp;
+            $dpp = $ppnRate > 0 ? round($nilaiBruto / (1 + $ppnRate)) : $nilaiBruto;
+            $ppn = $ppnRate > 0 ? round($nilaiBruto - $dpp, 2) : 0.0;
             $tarifPph22 = $hasNpwp
                 ? $this->rateValue($rates, 'PPH22_NPWP', 0.015)
                 : $this->rateValue($rates, 'PPH22_NON_NPWP', 0.030);
             $pph22 = round($tarifPph22 * $dpp);
 
-            $rincian[] = [
-                'kode_pajak' => 'PPN_11',
-                'nama_pajak' => 'Pajak Pertambahan Nilai '.($ppnRate * 100).'%',
-                'tarif' => $ppnRate,
-                'tipe_tarif' => 'PERSENTASE_DPP',
-                'nominal' => $ppn,
-            ];
+            if ($ppn > 0) {
+                $rincian[] = [
+                    'kode_pajak' => 'PPN_11',
+                    'nama_pajak' => 'Pajak Pertambahan Nilai '.($ppnRate * 100).'%',
+                    'tarif' => $ppnRate,
+                    'tipe_tarif' => 'PERSENTASE_DPP',
+                    'nominal' => $ppn,
+                ];
+            }
 
-            $rincian[] = [
-                'kode_pajak' => 'PPH_22',
-                'nama_pajak' => $hasNpwp ? 'PPh Pasal 22 ('.($tarifPph22 * 100).'%)' : 'PPh Pasal 22 Non-NPWP ('.($tarifPph22 * 100).'%)',
-                'tarif' => $tarifPph22,
-                'tipe_tarif' => 'PERSENTASE_DPP',
-                'nominal' => $pph22,
-            ];
+            if ($pph22 > 0) {
+                $rincian[] = [
+                    'kode_pajak' => 'PPH_22',
+                    'nama_pajak' => $hasNpwp ? 'PPh Pasal 22 ('.($tarifPph22 * 100).'%)' : 'PPh Pasal 22 Non-NPWP ('.($tarifPph22 * 100).'%)',
+                    'tarif' => $tarifPph22,
+                    'tipe_tarif' => 'PERSENTASE_DPP',
+                    'nominal' => $pph22,
+                ];
+            }
         }
 
         return [$dpp, $ppn, $pph22, $rincian];
@@ -286,7 +309,11 @@ class TaxCalculationService implements TaxCalculationServiceInterface
      */
     private function rateValue(array $rates, string $kode, float $default): float
     {
-        return isset($rates[$kode]) ? (float) $rates[$kode]->tarif : $default;
+        if (! isset($rates[$kode])) {
+            return $default;
+        }
+
+        return $rates[$kode]->is_active ? (float) $rates[$kode]->tarif : 0.0;
     }
 
     /**
@@ -304,7 +331,15 @@ class TaxCalculationService implements TaxCalculationServiceInterface
      */
     private function fixedNominalValue(array $rates, string $kode, float $default): float
     {
-        return isset($rates[$kode]) && $rates[$kode]->nominal_tetap !== null
+        if (! isset($rates[$kode])) {
+            return $default;
+        }
+
+        if (! $rates[$kode]->is_active) {
+            return 0.0;
+        }
+
+        return $rates[$kode]->nominal_tetap !== null
             ? (float) $rates[$kode]->nominal_tetap
             : $default;
     }

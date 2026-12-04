@@ -553,6 +553,19 @@ class ReceiptService
                 continue;
             }
 
+            $mime = (string) ($file->getMimeType() ?? '');
+            if (! in_array($mime, ['application/pdf', 'image/jpeg', 'image/png'], true)) {
+                throw ValidationException::withMessages([
+                    'lampiran' => [
+                        sprintf(
+                            "Format berkas '%s' (%s) tidak diizinkan. Gunakan PDF, JPG, atau PNG.",
+                            $file->getClientOriginalName(),
+                            $mime ?: 'unknown'
+                        ),
+                    ],
+                ]);
+            }
+
             $fileHash = hash_file('sha256', $file->getRealPath());
 
             if (isset($seenHashes[$fileHash])) {
@@ -626,7 +639,13 @@ class ReceiptService
         }
 
         $kategori = $rekening->kategori_belanja ?? 'B1_ATK';
-        $hasNpwp = (bool) ($data['has_npwp'] ?? ! empty($data['npwp_penerima']));
+        $npwp = trim((string) ($data['npwp_penerima'] ?? ''));
+        if (($data['has_npwp'] ?? false) === true && $npwp === '') {
+            throw ValidationException::withMessages([
+                'npwp_penerima' => ['Nomor NPWP penerima wajib diisi apabila opsi ber-NPWP dipilih.'],
+            ]);
+        }
+        $hasNpwp = $npwp !== '';
         $golonganAsn = $data['golongan_asn'] ?? null;
         $tahunAnggaran = $this->resolveTahunAnggaran($data);
 

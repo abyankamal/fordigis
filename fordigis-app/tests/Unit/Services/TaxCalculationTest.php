@@ -350,4 +350,14 @@ class TaxCalculationTest extends TestCase
             );
         }
     }
+
+    public function test_fractional_bruto_rounds_cleanly_and_zero_bruto_produces_no_zero_tax_rows(): void
+    {
+        $resFrac = $this->service->calculateTax('B1_ATK', 2500000.33, ['has_npwp' => true]);
+        $this->assertSame(2500000.33, round($resFrac['nilai_neto'] + $resFrac['total_pajak'], 2));
+        $this->assertSame(round($resFrac['ppn'], 2), $resFrac['ppn']);
+
+        $resZero = $this->service->calculateTax('B2', 0.0);
+        $this->assertSame([], $resZero['rincian_pajak']);
+    }
 }

@@ -95,4 +95,35 @@ class DynamicTaxRuleTest extends TestCase
         $insufficientMeterai = array_merge($overThreshold, ['bea_meterai' => 10000.0]);
         $this->assertFalse($this->taxService->validateTaxCompliance(12000000, $insufficientMeterai, 2028));
     }
+
+    public function test_deactivated_tax_rate_is_treated_as_zero_instead_of_default(): void
+    {
+        MasterTarifPajak::create([
+            'tahun_anggaran' => 2026,
+            'kode_pajak' => 'PPN_11',
+            'nama_pajak' => 'PPN 11%',
+            'tarif' => 0.11,
+            'ambang_batas' => 2000000,
+            'is_active' => false,
+        ]);
+
+        MasterTarifPajak::create([
+            'tahun_anggaran' => 2026,
+            'kode_pajak' => 'BEA_METERAI',
+            'nama_pajak' => 'Bea Meterai',
+            'tarif' => 0,
+            'ambang_batas' => 5000000,
+            'nominal_tetap' => 10000,
+            'is_active' => false,
+        ]);
+
+        $res = $this->taxService->calculateTax('B1_ATK', 6000000.0, [
+            'has_npwp' => true,
+            'tahun_anggaran' => 2026,
+        ]);
+
+        $this->assertSame(0.0, $res['ppn']);
+        $this->assertSame(0.0, $res['bea_meterai']);
+        $this->assertTrue($this->taxService->validateTaxCompliance(6000000.0, $res, 2026));
+    }
 }

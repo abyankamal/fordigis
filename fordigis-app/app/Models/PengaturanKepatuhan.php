@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
@@ -50,7 +51,11 @@ class PengaturanKepatuhan extends Model
             }
 
             return filter_var($record->value, FILTER_VALIDATE_BOOLEAN);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                throw $e;
+            }
+
             return $default;
         }
     }

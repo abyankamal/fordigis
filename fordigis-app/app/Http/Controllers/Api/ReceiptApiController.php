@@ -448,7 +448,7 @@ class ReceiptApiController extends Controller
         $kuitansi = $resolved;
 
         $user = $request->user();
-        if ($user && ! $user->canDeleteReceipt($kuitansi)) {
+        if ($user && (! $user->canMutateReceipt($kuitansi) || (! $user->canInputCrossUnit() && (int) $kuitansi->user_id !== (int) $user->id))) {
             return $this->errorResponse('FORBIDDEN', 'Hanya pembuat asli atau Verifikator yang berwenang menghapus draft kuitansi ini.', null, 403);
         }
 

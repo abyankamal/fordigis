@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
@@ -63,11 +64,15 @@ class MasterTarifPajak extends Model
                 self::$hasTable = true;
             }
 
-            return self::activeForYear($tahun)
+            return self::where('tahun_anggaran', $tahun)
                 ->get()
                 ->keyBy('kode_pajak')
                 ->all();
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                throw $e;
+            }
+
             return [];
         }
     }
