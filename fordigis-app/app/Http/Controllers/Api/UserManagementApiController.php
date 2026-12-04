@@ -9,8 +9,10 @@ use App\Models\Kuitansi;
 use App\Models\KuitansiPajak;
 use App\Models\KuitansiRiwayat;
 use App\Models\KuitansiVerifikasiChecklist;
+use App\Models\MasterDokumenBundel;
 use App\Models\PengajuanSpj;
 use App\Models\PengajuanSpjDokumen;
+use App\Models\PengaturanKepatuhan;
 use App\Models\PptkSubkegiatanAssignment;
 use App\Models\SppdAssignment;
 use App\Models\UnitKerja;
@@ -239,22 +241,37 @@ class UserManagementApiController extends Controller
             ], 422);
         }
 
-        $hasTransactions = Kuitansi::where('user_id', $user->id)
-            ->orWhere('pptk_user_id', $user->id)
-            ->orWhere('lurah_user_id', $user->id)
-            ->orWhere('verifikator_id', $user->id)
-            ->exists()
-            || PengajuanSpj::where('user_id', $user->id)
-                ->orWhere('ppk_skpd_id', $user->id)
-                ->exists()
-            || KuitansiRiwayat::where('user_id', $user->id)->exists()
-            || KuitansiVerifikasiChecklist::where('verified_by', $user->id)->exists()
-            || AnggaranAuditLog::where('user_id', $user->id)->exists()
-            || SppdAssignment::where('user_id', $user->id)->exists()
-            || PengajuanSpjDokumen::where('uploaded_by', $user->id)->exists()
-            || KuitansiPajak::where('ntpn_updated_by', $user->id)->exists();
+        $deleted = DB::transaction(function () use ($user) {
+            $lockedUser = User::where('id', $user->id)->lockForUpdate()->firstOrFail();
 
-        if ($hasTransactions) {
+            $hasTransactions = Kuitansi::where('user_id', $lockedUser->id)
+                ->orWhere('pptk_user_id', $lockedUser->id)
+                ->orWhere('lurah_user_id', $lockedUser->id)
+                ->orWhere('verifikator_id', $lockedUser->id)
+                ->exists()
+                || PengajuanSpj::where('user_id', $lockedUser->id)
+                    ->orWhere('ppk_skpd_id', $lockedUser->id)
+                    ->exists()
+                || KuitansiRiwayat::where('user_id', $lockedUser->id)->exists()
+                || KuitansiVerifikasiChecklist::where('verified_by', $lockedUser->id)->exists()
+                || AnggaranAuditLog::where('user_id', $lockedUser->id)->exists()
+                || SppdAssignment::where('user_id', $lockedUser->id)->exists()
+                || PengajuanSpjDokumen::where('uploaded_by', $lockedUser->id)->exists()
+                || KuitansiPajak::where('ntpn_updated_by', $lockedUser->id)->exists()
+                || PengaturanKepatuhan::where('updated_by', $lockedUser->id)->exists()
+                || MasterDokumenBundel::where('updated_by', $lockedUser->id)->exists();
+
+            if ($hasTransactions) {
+                return false;
+            }
+
+            PptkSubkegiatanAssignment::where('user_id', $lockedUser->id)->delete();
+            $lockedUser->delete();
+
+            return true;
+        });
+
+        if (! $deleted) {
             return response()->json([
                 'success' => false,
                 'error' => [
@@ -262,11 +279,6 @@ class UserManagementApiController extends Controller
                 ],
             ], 422);
         }
-
-        DB::transaction(function () use ($user) {
-            PptkSubkegiatanAssignment::where('user_id', $user->id)->delete();
-            $user->delete();
-        });
 
         return response()->json([
             'success' => true,

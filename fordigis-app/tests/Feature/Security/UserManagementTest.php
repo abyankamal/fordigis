@@ -5,8 +5,10 @@ namespace Tests\Feature\Security;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\KuitansiPajak;
+use App\Models\MasterDokumenBundel;
 use App\Models\PengajuanSpj;
 use App\Models\PengajuanSpjDokumen;
+use App\Models\PengaturanKepatuhan;
 use App\Models\PptkSubkegiatanAssignment;
 use App\Models\SppdAssignment;
 use App\Models\UnitKerja;
@@ -410,6 +412,36 @@ class UserManagementTest extends TestCase
 
         $this->actingAs($this->adminUser)
             ->deleteJson('/api/v1/users/'.$ntpnUpdater->id)
+            ->assertStatus(422);
+
+        $complianceUpdater = User::factory()->create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'role' => 'SEKMAT',
+        ]);
+        PengaturanKepatuhan::create([
+            'key' => 'test_gate_guard',
+            'value' => true,
+            'updated_by' => $complianceUpdater->id,
+        ]);
+        $this->actingAs($this->adminUser)
+            ->deleteJson('/api/v1/users/'.$complianceUpdater->id)
+            ->assertStatus(422);
+
+        $bundleDocUpdater = User::factory()->create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'role' => 'SEKMAT',
+        ]);
+        MasterDokumenBundel::create([
+            'jenis_bundel' => 'SPP_GU',
+            'kode_dokumen' => 'DOC_GUARD_TEST',
+            'nama_dokumen' => 'Dokumen Guard',
+            'is_required' => false,
+            'is_active' => true,
+            'urutan' => 99,
+            'updated_by' => $bundleDocUpdater->id,
+        ]);
+        $this->actingAs($this->adminUser)
+            ->deleteJson('/api/v1/users/'.$bundleDocUpdater->id)
             ->assertStatus(422);
     }
 }
