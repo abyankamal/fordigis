@@ -332,6 +332,20 @@ async function openApprovePpkModal(bundle) {
     });
 }
 
+async function openRejectPpkModal(bundle) {
+    await confirm({
+        title: 'Kembalikan Bundel ke Draft',
+        message: `Kembalikan bundel ${bundle.nomor_spp || bundle.nomor_bundel} ke status Draft untuk direvisi oleh Operator?`,
+        variant: 'danger',
+        confirmText: 'Kembalikan ke Draft',
+        onConfirm: async () => {
+            const res = await settlementService.rejectPpk(bundle.id);
+            toast.success('Dikembalikan ke Draft', res.message || 'Bundel berhasil dikembalikan ke Draft.');
+            await loadBundles();
+        },
+    });
+}
+
 async function handleUnbundle(bundle, kw) {
     const nomor = kw.nomor_kuitansi || kw.id || kw.kuitansi_id;
     const kuitansiId = kw.kuitansi_id || kw.id;
@@ -694,14 +708,22 @@ async function handleDeleteBundleDoc(bundle, doc) {
                             </GovButton>
                         </template>
                         <template v-else-if="(bundle.status || bundle.status_bundel) === 'MENUNGGU_PPK'">
-                            <GovButton
-                                v-if="canApprovePpk"
-                                variant="primary"
-                                size="sm"
-                                @click="openApprovePpkModal(bundle)"
-                            >
-                                Sahkan Bundel (PPK)
-                            </GovButton>
+                            <div v-if="canApprovePpk" class="flex flex-wrap items-center gap-2">
+                                <GovButton
+                                    variant="secondary"
+                                    size="sm"
+                                    @click="openRejectPpkModal(bundle)"
+                                >
+                                    Kembalikan ke Draft (Revisi)
+                                </GovButton>
+                                <GovButton
+                                    variant="primary"
+                                    size="sm"
+                                    @click="openApprovePpkModal(bundle)"
+                                >
+                                    Sahkan Bundel (PPK)
+                                </GovButton>
+                            </div>
                             <span v-else class="text-xs text-amber-700 font-medium italic">
                                 Menunggu pengesahan PPK (Verifikator)
                             </span>
@@ -742,7 +764,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
             <div class="flex min-h-full items-center justify-center p-4">
                 <div class="relative w-full max-w-2xl rounded-xl bg-surface shadow-floating border border-hairline overflow-hidden">
                     <div class="bg-surface text-ink border-b border-hairline px-6 py-4 flex items-center justify-between">
-                        <h3 class="text-base font-bold text-white flex items-center gap-2">
+                        <h3 class="text-base font-bold text-ink flex items-center gap-2">
                             {{ isKelurahanBpp ? 'Penyatuan Bundel LPJ-BPP Baru (Kelurahan)' : 'Penyatuan Bundel SPP Baru (Two-Tier Model)' }}
                         </h3>
                         <button type="button" @click="showCreateModal = false" class="text-ink-muted hover:text-ink p-1 rounded" aria-label="Tutup"><X class="w-4 h-4" :stroke-width="1.5" /></button>
@@ -831,10 +853,10 @@ async function handleDeleteBundleDoc(bundle, doc) {
                 <div class="relative w-full max-w-lg rounded-xl bg-surface shadow-floating border border-hairline overflow-hidden">
                     <div class="bg-surface text-ink border-b border-hairline px-6 py-4 flex items-center justify-between">
                         <div>
-                            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                            <h3 class="text-base font-bold text-ink flex items-center gap-2">
                                 <span>Pencatatan Realisasi SP2D SIPD-RI</span>
                             </h3>
-                            <p class="text-xs text-accent-soft mt-0.5 font-mono">
+                            <p class="text-xs text-ink-muted mt-0.5 font-mono">
                                 Bundel: {{ selectedBundleForSp2d?.nomor_bundel || selectedBundleForSp2d?.nomor_spp }}
                             </p>
                         </div>

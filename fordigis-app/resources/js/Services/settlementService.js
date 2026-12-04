@@ -53,6 +53,14 @@ export const settlementService = {
     },
 
     /**
+     * Kembalikan bundel MENUNGGU_PPK ke DRAFT untuk revisi
+     */
+    async rejectPpk(bundleId, reason = '') {
+        const response = await axios.post(`${API_BASE}/${bundleId}/reject-ppk`, { reason });
+        return response.data;
+    },
+
+    /**
      * Catat SP2D definitif dari SIPD-RI (Settle Budget)
      */
     async recordSp2d(bundleId, sp2dPayload) {

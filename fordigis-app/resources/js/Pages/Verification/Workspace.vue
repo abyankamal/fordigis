@@ -146,10 +146,29 @@ function openRevisionModal(type) {
     showRevisionModal.value = true;
 }
 
+function buildChecklistResults() {
+    return (detail.value?.checklist || []).map((item) => ({
+        item_id: item.item_id,
+        status:
+            item.ui_status === 'VALID'
+                ? 'SESUAI'
+                : item.ui_status === 'REVISION_NEEDED'
+                  ? 'TIDAK_SESUAI'
+                  : 'BELUM_DIPERIKSA',
+        notes:
+            item.ui_status === 'PENDING'
+                ? item.catatan || null
+                : item.catatan || 'Sesuai dengan ketentuan regulasi dan bukti fisik.',
+    }));
+}
+
 async function handleActionSubmit(payload) {
     showRevisionModal.value = false;
     try {
-        const res = await verificationService.submitAction(detail.value.id, payload);
+        const res = await verificationService.submitAction(detail.value.id, {
+            ...payload,
+            checklist_results: payload.checklist_results ?? buildChecklistResults(),
+        });
         toast.success(res.message || 'Aksi verifikasi berhasil diproses.');
         router.visit(route('verification.index'));
     } catch (err) {
@@ -165,19 +184,7 @@ async function handleApprove() {
         return;
     }
 
-    const checklistResults = detail.value.checklist.map((item) => ({
-        item_id: item.item_id,
-        status:
-            item.ui_status === 'VALID'
-                ? 'SESUAI'
-                : item.ui_status === 'REVISION_NEEDED'
-                  ? 'TIDAK_SESUAI'
-                  : 'BELUM_DIPERIKSA',
-        notes:
-            item.ui_status === 'PENDING'
-                ? item.catatan || null
-                : item.catatan || 'Sesuai dengan ketentuan regulasi dan bukti fisik.',
-    }));
+    const checklistResults = buildChecklistResults();
 
     await confirm({
         title: 'Sahkan Lolos Verifikasi?',

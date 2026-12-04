@@ -199,22 +199,6 @@ const totalEditAlokasi = computed(() =>
     editAlokasi.value.reduce((sum, val) => sum + Number(val || 0), 0)
 );
 
-const editCumulativeMin = computed(() => {
-    let running = 0;
-    return editMinRequired.value.map((val) => {
-        running += Number(val || 0);
-        return running;
-    });
-});
-
-const editCumulativeAlokasi = computed(() => {
-    let running = 0;
-    return editAlokasi.value.map((val) => {
-        running += Number(val || 0);
-        return running;
-    });
-});
-
 function openEditModal(row) {
     editingRekening.value = row;
     const byMonth = {};
@@ -535,7 +519,7 @@ async function submitEdit() {
                         <div>
                             <span class="text-xs font-bold uppercase text-ink">Rincian Alokasi 12 Bulan</span>
                             <p class="text-xs text-ink-muted">
-                                Validasi minimum dihitung secara kumulatif dari Januari hingga bulan berjalan.
+                                Validasi minimum dihitung per bulan (alokasi bulan berjalan minimal sebesar terkunci + realisasi bulan tersebut).
                             </p>
                         </div>
                         <span class="text-sm font-bold text-ink">
@@ -551,10 +535,9 @@ async function submitEdit() {
                             />
                             <p
                                 class="text-xs tabular-nums"
-                                :class="Math.round(editCumulativeAlokasi[idx] * 100) < Math.round(editCumulativeMin[idx] * 100) ? 'text-rose-600 font-semibold' : 'text-ink-muted'"
+                                :class="Math.round(Number(editAlokasi[idx] || 0) * 100) < Math.round(editMinRequired[idx] * 100) ? 'text-rose-600 font-semibold' : 'text-ink-muted'"
                             >
-                                Terpakai bln ini: <span class="font-semibold">{{ formatRupiah(editMinRequired[idx]) }}</span>
-                                · Min. kumulatif: <span class="font-semibold">{{ formatRupiah(editCumulativeMin[idx]) }}</span>
+                                Min. bulan ini (terkunci + realisasi): <span class="font-semibold">{{ formatRupiah(editMinRequired[idx]) }}</span>
                             </p>
                         </div>
                     </div>
