@@ -10,6 +10,7 @@ use App\Models\KuitansiSppdPeserta;
 use App\Models\Pegawai;
 use App\Models\UnitKerja;
 use App\Models\User;
+use App\Services\SppdScheduleService;
 use Database\Seeders\UnitKerjaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -331,5 +332,58 @@ class SppdScheduleConflictTest extends TestCase
             ]))
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'INACTIVE_PEGAWAI');
+    }
+
+    public function test_find_conflicts_normalizes_non_ymd_dates(): void
+    {
+        $this->actingAs($this->bppA)
+            ->postJson('/api/v1/receipts', $this->baseReceiptPayload($this->rekA1, [
+                [
+                    'pegawai_id' => $this->pegawai1->id,
+                    'tanggal_berangkat' => '2026-06-10',
+                    'tanggal_pulang' => '2026-06-12',
+                ],
+            ]))
+            ->assertCreated();
+
+        $service = app(SppdScheduleService::class);
+        $conflicts = $service->findConflicts([
+            [
+                'pegawai_id' => $this->pegawai1->id,
+                'tanggal_berangkat' => '2026-06-11T08:00:00+07:00',
+                'tanggal_pulang' => '13-06-2026',
+            ],
+        ]);
+
+        $this->assertNotEmpty($conflicts);
+        $this->assertSame('SCHEDULE_OVERLAP', $conflicts[0]['type']);
+    }
+
+    public function test_sppd_assignment_request_rejects_manual_selesai_and_inactive_pegawai(): void
+    {
+        $basePayload = [
+            'maksud_perjalanan' => 'Perjalanan Dinas Tes',
+            'tempat_berangkat' => 'Garut',
+            'tempat_tujuan' => 'Bandung',
+            'tanggal_berangkat' => '2026-06-20',
+            'tanggal_kembali' => '2026-06-21',
+            'peserta' => [
+                ['pegawai_id' => $this->pegawai1->id],
+            ],
+        ];
+
+        $this->actingAs($this->bppA)
+            ->postJson('/api/v1/sppd-assignments', array_merge($basePayload, ['status' => 'SELESAI']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status']);
+
+        $this->actingAs($this->bppA)
+            ->postJson('/api/v1/sppd-assignments', array_merge($basePayload, [
+                'peserta' => [
+                    ['pegawai_id' => $this->pegawaiInactive->id],
+                ],
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['peserta.0.pegawai_id']);
     }
 }

@@ -7,6 +7,7 @@ use App\Models\Kuitansi;
 use App\Models\KuitansiSppdPeserta;
 use App\Models\Pegawai;
 use App\Models\SppdPeserta;
+use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -92,9 +93,9 @@ class SppdScheduleService
         $starts = [];
         $ends = [];
         foreach ($participants as $row) {
-            $s = (string) ($row['tanggal_berangkat'] ?? '');
-            $e = (string) ($row['tanggal_pulang'] ?? $s);
-            if ((int) ($row['pegawai_id'] ?? 0) > 0 && $s !== '' && $e !== '') {
+            $s = $this->normalizeDateString($row['tanggal_berangkat'] ?? null);
+            $e = $this->normalizeDateString($row['tanggal_pulang'] ?? ($row['tanggal_berangkat'] ?? null));
+            if ((int) ($row['pegawai_id'] ?? 0) > 0 && $s !== null && $e !== null) {
                 $starts[] = $s;
                 $ends[] = $e;
             }
@@ -139,10 +140,10 @@ class SppdScheduleService
 
         foreach ($participants as $index => $row) {
             $pegawaiId = (int) ($row['pegawai_id'] ?? 0);
-            $start = (string) ($row['tanggal_berangkat'] ?? '');
-            $end = (string) ($row['tanggal_pulang'] ?? $start);
+            $start = $this->normalizeDateString($row['tanggal_berangkat'] ?? null);
+            $end = $this->normalizeDateString($row['tanggal_pulang'] ?? ($row['tanggal_berangkat'] ?? null));
 
-            if ($pegawaiId <= 0 || $start === '' || $end === '') {
+            if ($pegawaiId <= 0 || $start === null || $end === null) {
                 continue;
             }
 
@@ -439,5 +440,14 @@ class SppdScheduleService
         $filename = Str::uuid()->toString().'.'.$ext;
 
         return (string) $file->storeAs($directory, $filename, 'local');
+    }
+
+    private function normalizeDateString(mixed $value): ?string
+    {
+        if (blank($value)) {
+            return null;
+        }
+
+        return Carbon::parse((string) $value)->toDateString();
     }
 }

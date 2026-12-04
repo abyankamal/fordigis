@@ -33,10 +33,15 @@ class StoreSppdAssignmentRequest extends FormRequest
             'dikeluarkan_di' => ['nullable', 'string', 'max:100'],
             'tanggal_penetapan' => ['nullable', 'date'],
             'laporan_hasil' => ['nullable', 'string', 'max:5000'],
-            'status' => ['nullable', 'string', Rule::in(['DRAFT', 'TERBIT', 'SELESAI'])],
+            'status' => ['nullable', 'string', Rule::in(['DRAFT', 'TERBIT'])],
 
             'peserta' => ['required', 'array', 'min:1'],
-            'peserta.*.pegawai_id' => ['required', 'integer', 'exists:pegawai,id', 'distinct'],
+            'peserta.*.pegawai_id' => [
+                'required',
+                'integer',
+                Rule::exists('pegawai', 'id')->where('is_active', true),
+                'distinct',
+            ],
             'peserta.*.urutan' => ['nullable', 'integer', 'min:1'],
             'peserta.*.nomor_spd' => ['nullable', 'string', 'max:100'],
             'peserta.*.tingkat_biaya' => ['nullable', 'string', 'max:100'],
