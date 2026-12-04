@@ -7,6 +7,7 @@ use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\KuitansiLampiran;
+use App\Models\PengajuanSpjDokumen;
 use App\Models\UnitKerja;
 use App\Models\User;
 use App\Services\BudgetReservationService;
@@ -175,7 +176,26 @@ class BudgetConcurrencyTest extends TestCase
             'role' => 'VERIFIKATOR',
         ]);
         $this->settlementService->submitForPpk($bundle->id, $this->bpp);
-        $this->settlementService->approveByPpk($bundle->id, [], $verifikator);
+        $codes = ['A_01', 'A_02', 'A_03', 'A_04', 'A_05', 'A_06', 'A_07', 'A_08', 'A_09'];
+        foreach ($codes as $code) {
+            PengajuanSpjDokumen::create([
+                'pengajuan_spj_id' => $bundle->id,
+                'kode_dokumen' => $code,
+                'nama_dokumen' => "Dokumen {$code}",
+                'source_type' => 'LINK',
+                'external_url' => "https://drive.google.com/file/d/{$code}/view",
+                'file_path' => null,
+                'file_name' => 'drive.google.com',
+                'file_size' => 0,
+                'mime_type' => 'text/uri-list',
+                'uploaded_by' => $this->bpp->id,
+            ]);
+        }
+        $this->settlementService->approveByPpk(
+            $bundle->id,
+            array_map(fn (string $code): array => ['id' => $code, 'checked' => true], $codes),
+            $verifikator
+        );
 
         // Eksekusi record SP2D pertama kali (berhasil)
         $syncedBundle = $this->settlementService->recordSipdSp2d($bundle->id, 'SP2D/2026/001/KIDUL');

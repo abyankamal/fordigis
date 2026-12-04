@@ -6,6 +6,7 @@ use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\KuitansiPajak;
 use App\Models\PengajuanSpj;
+use App\Models\PengajuanSpjDokumen;
 use App\Models\PengajuanSpjItem;
 use App\Models\PengaturanKepatuhan;
 use App\Models\UnitKerja;
@@ -129,7 +130,35 @@ class BundleNtpnGateTest extends TestCase
             'kuitansi_id' => $kuitansi->id,
         ]);
 
+        foreach (['A_01', 'A_02', 'A_03', 'A_04', 'A_05', 'A_06', 'A_07', 'A_08', 'A_09'] as $code) {
+            PengajuanSpjDokumen::create([
+                'pengajuan_spj_id' => $bundle->id,
+                'kode_dokumen' => $code,
+                'nama_dokumen' => "Dokumen {$code}",
+                'source_type' => 'LINK',
+                'external_url' => "https://drive.google.com/file/d/{$code}/view",
+                'file_path' => null,
+                'file_name' => 'drive.google.com',
+                'file_size' => 0,
+                'mime_type' => 'text/uri-list',
+                'uploaded_by' => $this->verifikator->id,
+            ]);
+        }
+
         return $bundle;
+    }
+
+    /**
+     * @return array{checklist_bagian_a: array<int, array{id: string, checked: bool}>}
+     */
+    private function fullChecklistPayload(): array
+    {
+        return [
+            'checklist_bagian_a' => array_map(
+                fn (string $code): array => ['id' => $code, 'checked' => true],
+                ['A_01', 'A_02', 'A_03', 'A_04', 'A_05', 'A_06', 'A_07', 'A_08', 'A_09']
+            ),
+        ];
     }
 
     public function test_ppk_approval_blocked_when_ntpn_gate_enabled_and_ntpn_missing(): void
@@ -138,7 +167,7 @@ class BundleNtpnGateTest extends TestCase
         $bundle = $this->createBundledReceiptWithTaxes(withNtpn: false);
 
         $response = $this->actingAs($this->verifikator)
-            ->postJson("/api/v1/bundles/{$bundle->id}/approve-ppk", []);
+            ->postJson("/api/v1/bundles/{$bundle->id}/approve-ppk", $this->fullChecklistPayload());
 
         $response->assertStatus(422);
         $this->assertEquals('MENUNGGU_PPK', $bundle->fresh()->status_bundel);
@@ -150,13 +179,13 @@ class BundleNtpnGateTest extends TestCase
 
         $bundleWithNtpn = $this->createBundledReceiptWithTaxes(withNtpn: true);
         $this->actingAs($this->verifikator)
-            ->postJson("/api/v1/bundles/{$bundleWithNtpn->id}/approve-ppk", [])
+            ->postJson("/api/v1/bundles/{$bundleWithNtpn->id}/approve-ppk", $this->fullChecklistPayload())
             ->assertOk();
         $this->assertEquals('DISETUJUI_PPK', $bundleWithNtpn->fresh()->status_bundel);
 
         $bundleMeteraiOnly = $this->createBundledReceiptWithTaxes(withNtpn: false, includeMeteraiOnly: true);
         $this->actingAs($this->verifikator)
-            ->postJson("/api/v1/bundles/{$bundleMeteraiOnly->id}/approve-ppk", [])
+            ->postJson("/api/v1/bundles/{$bundleMeteraiOnly->id}/approve-ppk", $this->fullChecklistPayload())
             ->assertOk();
         $this->assertEquals('DISETUJUI_PPK', $bundleMeteraiOnly->fresh()->status_bundel);
     }
@@ -167,7 +196,7 @@ class BundleNtpnGateTest extends TestCase
         $bundle = $this->createBundledReceiptWithTaxes(withNtpn: false);
 
         $this->actingAs($this->verifikator)
-            ->postJson("/api/v1/bundles/{$bundle->id}/approve-ppk", [])
+            ->postJson("/api/v1/bundles/{$bundle->id}/approve-ppk", $this->fullChecklistPayload())
             ->assertOk();
         $this->assertEquals('DISETUJUI_PPK', $bundle->fresh()->status_bundel);
     }

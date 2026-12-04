@@ -4,6 +4,7 @@ namespace Tests\Feature\Settlement;
 
 use App\Models\MasterDokumenBundel;
 use App\Models\PengajuanSpj;
+use App\Models\PengajuanSpjDokumen;
 use App\Models\UnitKerja;
 use App\Models\User;
 use Database\Seeders\UnitKerjaSeeder;
@@ -143,8 +144,34 @@ class BundleDocumentConfigTest extends TestCase
             ->assertStatus(201);
 
         $draftBundle->update(['status_bundel' => 'MENUNGGU_PPK']);
+        $requiredCodes = MasterDokumenBundel::active()
+            ->where('jenis_bundel', 'SPP_GU')
+            ->where('is_required', true)
+            ->pluck('kode_dokumen')
+            ->all();
+
+        foreach ($requiredCodes as $code) {
+            PengajuanSpjDokumen::create([
+                'pengajuan_spj_id' => $draftBundle->id,
+                'kode_dokumen' => $code,
+                'nama_dokumen' => "Dokumen {$code}",
+                'source_type' => 'LINK',
+                'external_url' => "https://drive.google.com/file/d/{$code}/view",
+                'file_path' => null,
+                'file_name' => 'drive.google.com',
+                'file_size' => 0,
+                'mime_type' => 'text/uri-list',
+                'uploaded_by' => $this->bp->id,
+            ]);
+        }
+
         $approveRes = $this->actingAs($this->ppk)
-            ->postJson("/api/v1/bundles/{$draftBundle->id}/approve-ppk")
+            ->postJson("/api/v1/bundles/{$draftBundle->id}/approve-ppk", [
+                'checklist_bagian_a' => array_map(
+                    fn (string $code): array => ['id' => $code, 'checked' => true],
+                    $requiredCodes
+                ),
+            ])
             ->assertStatus(200);
         $snapChecklist = collect($approveRes->json('data.checklist_bagian_a'));
         $this->assertSame('Pakta Integritas Baru', $snapChecklist->firstWhere('id', 'A_10')['name']);
