@@ -173,6 +173,8 @@ watch([selectedAccountId, selectedMonth], async ([accId, month]) => {
         loadingContext.value = true;
         try {
             rakContext.value = await budgetService.getRakContext(accId, month);
+        } catch {
+            rakContext.value = null;
         } finally {
             loadingContext.value = false;
         }

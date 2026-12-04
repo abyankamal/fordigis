@@ -19,7 +19,7 @@ const currentUser = computed(() => page.props.auth?.user);
 const userRole = computed(() => currentUser.value?.role || 'BPP');
 const isKelurahan = computed(() => currentUser.value?.is_kelurahan_scoped);
 const canCreateReceipt = computed(() => ['BPP', 'BP', 'PPTK_KEC', 'VERIFIKATOR', 'SEKMAT'].includes(userRole.value));
-const isVerifier = computed(() => ['VERIFIKATOR', 'SEKMAT'].includes(userRole.value));
+const isVerifier = computed(() => Boolean(currentUser.value?.can_verify_receipt));
 const isMonitoring = computed(() => Boolean(currentUser.value?.is_read_only) || ['KPA', 'LURAH'].includes(userRole.value));
 
 const loading = ref(true);
@@ -82,7 +82,13 @@ const absorptionBar = computed(() => {
 function handleGatekeeperSelected(context) {
     showGatekeeperModal.value = false;
     // Simpan konteks anggaran terpilih di sessionStorage untuk pengisian form kuitansi
-    sessionStorage.setItem('sitaliti_budget_context', JSON.stringify(context));
+    sessionStorage.setItem(
+        'sitaliti_budget_context',
+        JSON.stringify({
+            ...context,
+            user_id: currentUser.value?.id ?? null,
+        })
+    );
     // Navigasi ke halaman form input kuitansi
     router.visit(route('receipts.create'));
 }

@@ -127,7 +127,10 @@ const props = defineProps({
                     </div>
 
                     <!-- Tanda Tangan & Pemeriksa -->
-                    <div class="p-3 rounded-xl bg-raised border border-hairline text-xs flex items-center justify-between">
+                    <div
+                        v-if="verification.verifikator"
+                        class="p-3 rounded-xl bg-raised border border-hairline text-xs flex items-center justify-between"
+                    >
                         <div>
                             <span class="text-ink-muted block">Diverifikasi Oleh:</span>
                             <span class="font-bold text-ink">{{ verification.verifikator.nama }}</span>
