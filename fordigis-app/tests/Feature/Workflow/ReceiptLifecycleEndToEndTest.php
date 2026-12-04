@@ -9,6 +9,7 @@ use App\Models\KuitansiItem;
 use App\Models\KuitansiLampiran;
 use App\Models\KuitansiPajak;
 use App\Models\MasterChecklistItem;
+use App\Models\PengajuanSpjDokumen;
 use App\Models\PptkSubkegiatanAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
@@ -252,7 +253,27 @@ class ReceiptLifecycleEndToEndTest extends TestCase
 
         // Langkah 6b: Ajukan ke PPK & Persetujuan PPK
         $this->actingAs($this->bpp)->postJson("/api/v1/bundles/{$bundleId}/submit-ppk")->assertStatus(200);
-        $this->actingAs($this->verifikator)->postJson("/api/v1/bundles/{$bundleId}/approve-ppk")->assertStatus(200);
+        $codes = ['A_01', 'A_02', 'A_03', 'A_04', 'A_05', 'A_06', 'A_07', 'A_08', 'A_09'];
+        foreach ($codes as $code) {
+            PengajuanSpjDokumen::create([
+                'pengajuan_spj_id' => $bundleId,
+                'kode_dokumen' => $code,
+                'nama_dokumen' => "Dokumen {$code}",
+                'source_type' => 'LINK',
+                'external_url' => "https://drive.google.com/file/d/{$code}/view",
+                'file_path' => null,
+                'file_name' => 'drive.google.com',
+                'file_size' => 0,
+                'mime_type' => 'text/uri-list',
+                'uploaded_by' => $this->bpp->id,
+            ]);
+        }
+        $this->actingAs($this->verifikator)->postJson("/api/v1/bundles/{$bundleId}/approve-ppk", [
+            'checklist_bagian_a' => array_map(
+                fn (string $code): array => ['id' => $code, 'checked' => true],
+                $codes
+            ),
+        ])->assertStatus(200);
 
         // Langkah 7: Penerbitan SP2D definitif
         $nomorSp2d = '0890/SP2D-GU/4.01.01/2026';

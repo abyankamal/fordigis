@@ -8,6 +8,7 @@ use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\KuitansiLampiran;
 use App\Models\MasterChecklistItem;
+use App\Models\PengajuanSpjDokumen;
 use App\Models\PptkSubkegiatanAssignment;
 use App\Models\SppdAssignment;
 use App\Models\UnitKerja;
@@ -268,7 +269,27 @@ class RbacAuthorizationTest extends TestCase
 
         // 3. BP mengajukan ke PPK dan Verifikator menyetujui Bagian A, lalu KPA (read-only) ditolak 403 dan BP mencatat SP2D
         $this->actingAs($this->bpp)->postJson("/api/v1/bundles/{$bundleId}/submit-ppk")->assertStatus(200);
-        $this->actingAs($this->verifikator)->postJson("/api/v1/bundles/{$bundleId}/approve-ppk")->assertStatus(200);
+        $codes = ['A_01', 'A_02', 'A_03', 'A_04', 'A_05', 'A_06', 'A_07', 'A_08', 'A_09'];
+        foreach ($codes as $code) {
+            PengajuanSpjDokumen::create([
+                'pengajuan_spj_id' => $bundleId,
+                'kode_dokumen' => $code,
+                'nama_dokumen' => "Dokumen {$code}",
+                'source_type' => 'LINK',
+                'external_url' => "https://drive.google.com/file/d/{$code}/view",
+                'file_path' => null,
+                'file_name' => 'drive.google.com',
+                'file_size' => 0,
+                'mime_type' => 'text/uri-list',
+                'uploaded_by' => $this->bpp->id,
+            ]);
+        }
+        $this->actingAs($this->verifikator)->postJson("/api/v1/bundles/{$bundleId}/approve-ppk", [
+            'checklist_bagian_a' => array_map(
+                fn (string $code): array => ['id' => $code, 'checked' => true],
+                $codes
+            ),
+        ])->assertStatus(200);
 
         $this->actingAs($this->kpa)->postJson("/api/v1/bundles/{$bundleId}/sp2d", [
             'nomor_sp2d' => 'SP2D/TARKID/2026/02/0099',
