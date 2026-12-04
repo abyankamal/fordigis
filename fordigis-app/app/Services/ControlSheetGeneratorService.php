@@ -185,28 +185,24 @@ class ControlSheetGeneratorService implements ControlSheetGeneratorServiceInterf
         $type = strtoupper($type);
 
         if ($type === 'NPWP') {
-            // NPWP format 15 digits: XX.XXX.XXX.X-XXX.XXX
-            // Sensor digit tengah dan belakang: XX.***.***.*-***.***
-            $len = strlen($value);
+            $len = mb_strlen($value, 'UTF-8');
             if ($len <= 4) {
                 return str_repeat('*', $len);
             }
 
-            // Pertahankan 2 karakter pertama, ganti angka selanjutnya dengan '*'
-            return substr($value, 0, 2).preg_replace('/[0-9]/', '*', substr($value, 2));
+            return mb_substr($value, 0, 2, 'UTF-8').preg_replace('/[0-9]/', '*', mb_substr($value, 2, null, 'UTF-8'));
         }
 
         if ($type === 'NAMA') {
-            // Sensor nama rekanan per kata: "CV Sinar Garut" -> "CV S**** G****"
-            $words = explode(' ', trim($value));
+            $words = preg_split('/\s+/u', trim($value)) ?: [];
             $maskedWords = [];
 
             foreach ($words as $word) {
-                $wordLen = strlen($word);
+                $wordLen = mb_strlen($word, 'UTF-8');
                 if ($wordLen <= 2) {
-                    $maskedWords[] = $word; // CV, PT, UD dibiarkan terbaca
+                    $maskedWords[] = $word;
                 } else {
-                    $maskedWords[] = substr($word, 0, 1).str_repeat('*', $wordLen - 1);
+                    $maskedWords[] = mb_substr($word, 0, 1, 'UTF-8').str_repeat('*', $wordLen - 1);
                 }
             }
 
@@ -214,19 +210,18 @@ class ControlSheetGeneratorService implements ControlSheetGeneratorServiceInterf
         }
 
         if ($type === 'NIK' || $type === 'NIP' || $type === 'REKENING') {
-            // Pertahankan 4 digit awal dan 2 digit akhir, sensor bagian tengah
-            $len = strlen($value);
+            $len = mb_strlen($value, 'UTF-8');
             if ($len <= 6) {
                 return str_repeat('*', $len);
             }
 
-            $prefix = substr($value, 0, 4);
-            $suffix = substr($value, -2);
+            $prefix = mb_substr($value, 0, 4, 'UTF-8');
+            $suffix = mb_substr($value, -2, null, 'UTF-8');
             $maskedMiddle = str_repeat('*', $len - 6);
 
             return "{$prefix}{$maskedMiddle}{$suffix}";
         }
 
-        return substr($value, 0, 2).'******';
+        return mb_substr($value, 0, 2, 'UTF-8').'******';
     }
 }

@@ -5,8 +5,12 @@ namespace Tests\Feature\Workflow;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
+use App\Models\KuitansiLampiran;
+use App\Models\KuitansiVerifikasiChecklist;
+use App\Models\MasterChecklistItem;
 use App\Models\UnitKerja;
 use App\Models\User;
+use Database\Seeders\MasterChecklistSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -216,5 +220,118 @@ class ReceiptRevisionWorkflowTest extends TestCase
         ]);
         $allowed->assertStatus(200);
         $this->assertEquals(500000.0, (float) $allowed->json('data.nominal_bruto'));
+    }
+
+    public function test_revisi_mayor_resubmit_clears_old_checklists_and_approval_metadata(): void
+    {
+        $this->seed(MasterChecklistSeeder::class);
+        $verifikator = User::factory()->create(['unit_kerja_id' => $this->unit->id, 'role' => 'VERIFIKATOR']);
+        $b1Item = MasterChecklistItem::where('kategori_belanja', 'B.1')->firstOrFail();
+
+        $kuitansi = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-2026-02-RESET',
+            'unit_kerja_id' => $this->unit->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'user_id' => $this->operator->id,
+            'bulan_anggaran' => 2,
+            'tanggal_transaksi' => '2026-02-14',
+            'uraian' => 'Revisi Mayor Reset',
+            'nama_penerima' => 'CV Sumber Makmur',
+            'nominal_bruto' => 500000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 500000.00,
+            'status' => 'REVISI_MAYOR',
+            'pptk_user_id' => $verifikator->id,
+            'tanggal_pptk_approve' => now()->subDay(),
+            'catatan_pptk' => 'Catatan PPTK lama',
+            'verifikator_id' => $verifikator->id,
+            'tanggal_verifikasi' => now()->subDay(),
+            'catatan_verifikasi' => 'Catatan tolak mayor lama',
+        ]);
+
+        KuitansiLampiran::create([
+            'kuitansi_id' => $kuitansi->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'checklist_code' => 'B.1.4',
+            'nama_dokumen' => 'Nota Baru',
+            'file_path' => 'receipts/2026/02/reset.pdf',
+            'file_name' => 'reset.pdf',
+            'file_size' => 100,
+            'mime_type' => 'application/pdf',
+            'file_hash' => hash('sha256', 'reset-mayor'),
+        ]);
+
+        KuitansiVerifikasiChecklist::create([
+            'kuitansi_id' => $kuitansi->id,
+            'master_checklist_item_id' => $b1Item->id,
+            'is_verified' => true,
+            'status_kesesuaian' => 'SESUAI',
+            'verified_by' => $verifikator->id,
+            'verified_at' => now()->subDay(),
+        ]);
+
+        $this->actingAs($this->operator)
+            ->postJson("/api/v1/receipts/{$kuitansi->id}/submit")
+            ->assertOk();
+
+        $fresh = $kuitansi->fresh();
+        $this->assertEquals('MENUNGGU_PPTK', $fresh->status);
+        $this->assertNull($fresh->pptk_user_id);
+        $this->assertNull($fresh->tanggal_pptk_approve);
+        $this->assertNull($fresh->catatan_verifikasi);
+        $this->assertSame(0, $fresh->checklistVerifikasi()->count());
+    }
+
+    public function test_repeated_revisi_minor_preserves_sla_and_rejects_wrong_category_checklist(): void
+    {
+        $this->seed(MasterChecklistSeeder::class);
+        $verifikator = User::factory()->create(['unit_kerja_id' => $this->unit->id, 'role' => 'VERIFIKATOR']);
+        $originalSla = now()->addDays(2)->startOfSecond();
+
+        $kuitansi = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-2026-02-SLA-KEEP',
+            'unit_kerja_id' => $this->unit->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'user_id' => $this->operator->id,
+            'bulan_anggaran' => 2,
+            'tanggal_transaksi' => '2026-02-14',
+            'uraian' => 'Revisi Minor SLA',
+            'nama_penerima' => 'CV Sumber Makmur',
+            'nominal_bruto' => 500000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 500000.00,
+            'status' => 'REVISI_MINOR',
+            'tenggat_sla' => $originalSla,
+        ]);
+
+        KuitansiLampiran::create([
+            'kuitansi_id' => $kuitansi->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'checklist_code' => 'B.1.4',
+            'nama_dokumen' => 'Nota SLA',
+            'file_path' => 'receipts/2026/02/sla.pdf',
+            'file_name' => 'sla.pdf',
+            'file_size' => 100,
+            'mime_type' => 'application/pdf',
+            'file_hash' => hash('sha256', 'sla-keep'),
+        ]);
+
+        // REVISION_MINOR berulang mempertahankan tenggat_sla awal
+        $this->actingAs($verifikator)->postJson("/api/v1/verification/{$kuitansi->id}/action", [
+            'action' => 'REVISION_MINOR',
+            'notes' => 'Tambahan catatan revisi',
+        ])->assertOk();
+
+        $this->assertEquals($originalSla->toIso8601String(), $kuitansi->fresh()->tenggat_sla?->toIso8601String());
+
+        // Checklist item kategori B.2 pada kuitansi B.1 ditolak 422
+        $b2Item = MasterChecklistItem::where('kategori_belanja', 'B.2')->firstOrFail();
+        $this->actingAs($verifikator)->postJson("/api/v1/verification/{$kuitansi->id}/action", [
+            'action' => 'REVISION_MINOR',
+            'notes' => 'Salah kategori',
+            'checklist_results' => [
+                ['item_id' => $b2Item->id, 'status' => 'SESUAI'],
+            ],
+        ])->assertStatus(422);
     }
 }

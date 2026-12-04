@@ -83,6 +83,10 @@ class ReceiptWorkflowService
 
             $statusLama = $kuitansi->status;
 
+            if ($statusLama === 'REVISI_MAYOR') {
+                $kuitansi->checklistVerifikasi()->delete();
+            }
+
             // Kunci pagu anggaran via BudgetReservationService
             $this->budgetService->reserveBudget(
                 (string) $kuitansi->anggaran_rekening_id,
@@ -96,8 +100,12 @@ class ReceiptWorkflowService
                 $kuitansi->update([
                     'status' => 'LOLOS_VERIFIKASI',
                     'tanggal_submit' => now(),
+                    'pptk_user_id' => $statusLama === 'REVISI_MAYOR' ? null : $kuitansi->pptk_user_id,
+                    'tanggal_pptk_approve' => $statusLama === 'REVISI_MAYOR' ? null : $kuitansi->tanggal_pptk_approve,
+                    'catatan_pptk' => $statusLama === 'REVISI_MAYOR' ? null : $kuitansi->catatan_pptk,
                     'verifikator_id' => $actor->id,
                     'tanggal_verifikasi' => now(),
+                    'catatan_verifikasi' => 'Difinalisasi otomatis saat pengajuan oleh pejabat berwenang.',
                     'qr_token' => $qrToken,
                     'tenggat_sla' => null,
                 ]);
@@ -130,6 +138,12 @@ class ReceiptWorkflowService
                 'status' => $targetStatus,
                 'tanggal_submit' => now(),
                 'tenggat_sla' => null,
+                'pptk_user_id' => $statusLama === 'REVISI_MAYOR' ? null : $kuitansi->pptk_user_id,
+                'tanggal_pptk_approve' => $statusLama === 'REVISI_MAYOR' ? null : $kuitansi->tanggal_pptk_approve,
+                'catatan_pptk' => $statusLama === 'REVISI_MAYOR' ? null : $kuitansi->catatan_pptk,
+                'verifikator_id' => $statusLama === 'REVISI_MAYOR' ? null : $kuitansi->verifikator_id,
+                'tanggal_verifikasi' => $statusLama === 'REVISI_MAYOR' ? null : $kuitansi->tanggal_verifikasi,
+                'catatan_verifikasi' => $statusLama === 'REVISI_MAYOR' ? null : $kuitansi->catatan_verifikasi,
             ]);
 
             $this->auditTrailService->log(

@@ -42,7 +42,7 @@ class VerificationService implements VerificationServiceInterface
 
         $query = Kuitansi::with(['unitKerja', 'rekening', 'creator'])
             ->withCount('lampiran')
-            ->orderByRaw("CASE WHEN status IN ('MENUNGGU_PPTK', 'MENUNGGU_LURAH', 'MENUNGGU_VERIFIKASI', 'REVISI_MINOR') THEN 0 ELSE 1 END ASC")
+            ->orderByRaw("CASE WHEN status IN ('MENUNGGU_PPTK', 'MENUNGGU_VERIFIKASI', 'REVISI_MINOR') THEN 0 ELSE 1 END ASC")
             ->orderBy('created_at', 'desc');
 
         if (! empty($filters['status'])) {
@@ -51,13 +51,12 @@ class VerificationService implements VerificationServiceInterface
             // Khusus peran PPTK, default antrean adalah kuitansi yang menunggu persetujuannya
             $query->whereIn('status', [
                 'MENUNGGU_PPTK',
-                'MENUNGGU_LURAH',
                 'MENUNGGU_VERIFIKASI',
                 'REVISI_MINOR',
                 'LOLOS_VERIFIKASI',
             ]);
         } else {
-            // Default antrean verifikator/BP mengecualikan DRAFT, MENUNGGU_PPTK, dan MENUNGGU_LURAH
+            // Default antrean verifikator/BP mengecualikan DRAFT dan MENUNGGU_PPTK
             $query->whereIn('status', [
                 'MENUNGGU_VERIFIKASI',
                 'REVISI_MINOR',
@@ -68,8 +67,10 @@ class VerificationService implements VerificationServiceInterface
 
         // Penerapan isolasi wewenang unit & subkegiatan
         if ($user) {
-            if ($user->isKelurahanScoped()) {
-                if ($user->unit_kerja_id) {
+            if (! $user->isSkpdWide()) {
+                if ($user->unit_kerja_id === null) {
+                    $query->whereRaw('1 = 0');
+                } else {
                     $query->where('unit_kerja_id', $user->unit_kerja_id);
                 }
             } elseif (! empty($filters['unit_id'])) {
@@ -263,11 +264,22 @@ class VerificationService implements VerificationServiceInterface
 
             $statusLama = $kuitansi->status;
             $verifierUser = User::find($verifierUserId);
+            $kategori = $this->normalizeChecklistCategory($kuitansi->rekening?->kategori_belanja ?? 'B.1');
+            $activeItems = MasterChecklistItem::where('kategori_belanja', $kategori)
+                ->where('is_active', true)
+                ->orderBy('urutan')
+                ->get();
+            $validItemIds = $activeItems->pluck('id')->all();
 
             // 1. Simpan/update setiap butir checklist verifikasi
             foreach ($checklistResults as $cr) {
                 if (! isset($cr['item_id'])) {
                     continue;
+                }
+
+                $itemId = (int) $cr['item_id'];
+                if (! in_array($itemId, $validItemIds, true)) {
+                    throw new InvalidArgumentException("Butir checklist ID {$itemId} tidak valid untuk kategori belanja {$kategori}.");
                 }
 
                 $statusKesesuaian = $cr['status'] ?? 'SESUAI';
@@ -276,7 +288,7 @@ class VerificationService implements VerificationServiceInterface
                 KuitansiVerifikasiChecklist::updateOrCreate(
                     [
                         'kuitansi_id' => $kuitansi->id,
-                        'master_checklist_item_id' => $cr['item_id'],
+                        'master_checklist_item_id' => $itemId,
                     ],
                     [
                         'is_verified' => $isVerified,
@@ -302,11 +314,6 @@ class VerificationService implements VerificationServiceInterface
                         app(SppdScheduleService::class)->validateReadyForSubmission($kuitansi);
                     }
 
-                    $kategori = $kuitansi->rekening?->kategori_belanja ?? 'B.1';
-                    $activeItems = MasterChecklistItem::where('kategori_belanja', $kategori)
-                        ->where('is_active', true)
-                        ->orderBy('urutan')
-                        ->get();
                     $requiredItemIds = $this->resolveEffectiveRequiredItemIds($kuitansi, $activeItems);
 
                     if ($requiredItemIds->isNotEmpty()) {
@@ -329,6 +336,7 @@ class VerificationService implements VerificationServiceInterface
                         'status' => $newStatus,
                         'qr_token' => $qrToken,
                         'catatan_verifikasi' => $notes ?: 'Dokumen diverifikasi akuntabel dan lengkap.',
+                        'tenggat_sla' => null,
                         'verifikator_id' => $verifierUserId,
                         'tanggal_verifikasi' => now(),
                     ]);
@@ -349,8 +357,10 @@ class VerificationService implements VerificationServiceInterface
                 case 'REVISION_MINOR':
                 case 'REVISI_MINOR':
                     $newStatus = 'REVISI_MINOR';
-                    // SLA 2 hari kerja efektif (mengecualikan akhir pekan)
-                    $tenggatSla = Carbon::now()->addWeekdays(2);
+                    // SLA 2 hari kerja efektif (mengecualikan akhir pekan); pertahankan tenggat awal bila revisi berulang
+                    $tenggatSla = ($statusLama === 'REVISI_MINOR' && $kuitansi->tenggat_sla !== null)
+                        ? $kuitansi->tenggat_sla
+                        : Carbon::now()->addWeekdays(2);
 
                     $kuitansi->update([
                         'status' => $newStatus,
@@ -451,5 +461,20 @@ class VerificationService implements VerificationServiceInterface
         }
 
         return $matched->pluck('id')->values();
+    }
+
+    private function normalizeChecklistCategory(string $raw): string
+    {
+        $upper = strtoupper(trim($raw));
+
+        return match (true) {
+            str_starts_with($upper, 'B1'), str_starts_with($upper, 'B.1') => 'B.1',
+            str_starts_with($upper, 'B2'), str_starts_with($upper, 'B.2') => 'B.2',
+            str_starts_with($upper, 'B3'), str_starts_with($upper, 'B.3') => 'B.3',
+            str_starts_with($upper, 'B4'), str_starts_with($upper, 'B.4') => 'B.4',
+            str_starts_with($upper, 'B5'), str_starts_with($upper, 'B.5') => 'B.5',
+            str_starts_with($upper, 'B6'), str_starts_with($upper, 'B.6') => 'B.6',
+            default => $raw,
+        };
     }
 }
