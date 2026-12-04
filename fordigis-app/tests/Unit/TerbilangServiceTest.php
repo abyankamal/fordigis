@@ -26,4 +26,12 @@ class TerbilangServiceTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $service->format(-1000);
     }
+
+    public function test_formats_trillion_scale(): void
+    {
+        $service = new TerbilangService;
+
+        $this->assertSame('# Satu triliun rupiah #', $service->format(1000000000000));
+        $this->assertSame('# Dua triliun lima ratus miliar rupiah #', $service->format(2500000000000));
+    }
 }

@@ -105,9 +105,16 @@ class TerbilangService
             return trim($this->convertRecursive($millions).' juta '.$this->convertRecursive($rem));
         }
 
-        $billions = intdiv($n, 1000000000);
-        $rem = $n % 1000000000;
+        if ($n < 1000000000000) {
+            $billions = intdiv($n, 1000000000);
+            $rem = $n % 1000000000;
 
-        return trim($this->convertRecursive($billions).' miliar '.$this->convertRecursive($rem));
+            return trim($this->convertRecursive($billions).' miliar '.$this->convertRecursive($rem));
+        }
+
+        $trillions = intdiv($n, 1000000000000);
+        $rem = $n % 1000000000000;
+
+        return trim($this->convertRecursive($trillions).' triliun '.$this->convertRecursive($rem));
     }
 }

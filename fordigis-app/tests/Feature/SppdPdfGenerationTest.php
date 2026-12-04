@@ -229,4 +229,63 @@ class SppdPdfGenerationTest extends TestCase
         $this->assertStringContainsString('Kecamatan Tarogong Kidul (qq. Kelurahan Jayawaras)', $html);
         $this->assertStringContainsString('5.1.02.04.01.0009', $html);
     }
+
+    public function test_pdf_renders_multiday_duration_empty_rekening_dash_and_pemberi_perintah_snapshot(): void
+    {
+        [$unit, $user] = $this->createUnitAndUser('7.01.0.00.0.00.41.0001', 'Kecamatan Tarogong Kidul');
+        $unit->update([
+            'pejabat_nama' => 'Pejabat Unit Baru',
+            'pejabat_nip' => '199999999999999999',
+        ]);
+
+        $pegawai = Pegawai::create([
+            'unit_kerja_id' => $unit->id,
+            'status_kepegawaian' => 'ASN',
+            'nip' => '197001011995031001',
+            'nama' => 'Budi Santoso',
+            'jabatan' => 'Pelaksana',
+            'golongan' => 'Penata III/c',
+            'is_active' => true,
+        ]);
+
+        $assignment = SppdAssignment::create([
+            'unit_kerja_id' => $unit->id,
+            'user_id' => $user->id,
+            'anggaran_rekening_id' => null,
+            'nomor_surat_tugas' => '821/02-Kec/2026',
+            'maksud_perjalanan' => 'Monitoring 3 Hari',
+            'tempat_berangkat' => 'Tarogong Kidul',
+            'tempat_tujuan' => 'Bandung',
+            'tanggal_berangkat' => '2026-10-19',
+            'tanggal_kembali' => '2026-10-21',
+            'pemberi_perintah_nama' => 'Pejabat Snapshot Lama',
+            'pemberi_perintah_nip' => '198888888888888888',
+            'pemberi_perintah_jabatan' => 'Camat Tarogong Kidul',
+            'status' => 'TERBIT',
+        ]);
+
+        $peserta = $assignment->peserta()->create([
+            'pegawai_id' => $pegawai->id,
+            'urutan' => 1,
+            'nomor_spd' => '002/SPD/X/2026',
+        ]);
+        $peserta->biayaItems()->create([
+            'uraian_biaya' => 'Uang Harian',
+            'nominal' => 300000,
+        ]);
+
+        $html = view('pdf.sppd.bundle', [
+            'assignment' => $assignment->fresh(['unitKerja', 'rekening.unitKerja', 'peserta.pegawai', 'peserta.biayaItems', 'kuitansi.rekening.unitKerja']),
+            'scope' => 'all',
+            'lamaHari' => 3,
+            'terbilang' => new TerbilangService,
+            'logoDataUri' => null,
+        ])->render();
+
+        $this->assertStringContainsString('3 (tiga) hari', $html);
+        $this->assertStringNotContainsString('5.1.02.04.01.0003', $html);
+        $this->assertStringContainsString('Pejabat Snapshot Lama', $html);
+        $this->assertStringContainsString('198888888888888888', $html);
+        $this->assertStringNotContainsString('Pejabat Unit Baru', $html);
+    }
 }
