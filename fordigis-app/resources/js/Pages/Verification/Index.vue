@@ -44,8 +44,6 @@ async function loadQueue() {
 onMounted(() => {
     if (['PPTK_KEC', 'PPTK_KEL'].includes(userRole.value)) {
         activeTab.value = 'MENUNGGU_PPTK';
-    } else if (userRole.value === 'LURAH') {
-        activeTab.value = 'MENUNGGU_LURAH';
     }
     loadQueue();
 });
@@ -56,7 +54,6 @@ const filteredQueue = computed(() => {
 });
 
 const countPptk = computed(() => queue.value.filter(item => item.status === 'MENUNGGU_PPTK').length);
-const countLurah = computed(() => queue.value.filter(item => item.status === 'MENUNGGU_LURAH').length);
 const countVerifikasi = computed(() => queue.value.filter(item => item.status === 'MENUNGGU_VERIFIKASI').length);
 const countRevisi = computed(() => queue.value.filter(item => item.status === 'REVISI_MINOR').length);
 const countLolos = computed(() => queue.value.filter(item => item.status === 'LOLOS_VERIFIKASI').length);
@@ -65,15 +62,10 @@ const filterTabs = computed(() => {
     const items = [
         { key: 'ALL', label: 'Semua Berkas', count: queue.value.length },
         { key: 'MENUNGGU_PPTK', label: 'Persetujuan PPTK', count: countPptk.value },
-    ];
-    if (isKelurahan.value || countLurah.value > 0 || userRole.value === 'LURAH') {
-        items.push({ key: 'MENUNGGU_LURAH', label: 'Otorisasi Lurah (Historis)', count: countLurah.value });
-    }
-    items.push(
         { key: 'MENUNGGU_VERIFIKASI', label: 'Verifikasi Teknis', count: countVerifikasi.value },
         { key: 'REVISI_MINOR', label: 'Revisi / SLA', count: countRevisi.value },
         { key: 'LOLOS_VERIFIKASI', label: 'Lolos Verifikasi', count: countLolos.value },
-    );
+    ];
     return items;
 });
 
@@ -317,17 +309,6 @@ async function openAuthModal(item, role, action) {
                                                 <X class="w-3.5 h-3.5" :stroke-width="1.5" />
                                                 Tolak
                                             </button>
-                                            <Link
-                                                :href="route('verification.workspace', { id: item.kuitansi_id ?? item.id })"
-                                                class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium bg-raised text-ink-secondary hover:bg-hairline focus-visible:ring-2 focus-visible:ring-accent"
-                                                title="Periksa kelengkapan berkas"
-                                            >
-                                                Review
-                                            </Link>
-                                        </div>
-
-                                        <!-- Aksi Spesifik LURAH jika status MENUNGGU_LURAH (historis) -->
-                                        <div v-else-if="item.status === 'MENUNGGU_LURAH'" class="flex items-center justify-center gap-1.5">
                                             <Link
                                                 :href="route('verification.workspace', { id: item.kuitansi_id ?? item.id })"
                                                 class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium bg-raised text-ink-secondary hover:bg-hairline focus-visible:ring-2 focus-visible:ring-accent"

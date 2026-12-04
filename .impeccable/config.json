@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "fordigis-app/resources/js/Pages/Receipts/Index.vue"
+        ],
+        "createdAt": "2026-12-04T21:53:04.336Z",
+        "reason": "agent triage: false positive on tab button using rounded-t-lg with bottom-only border-b-2 indicator"
+      }
+    ]
+  }
+}

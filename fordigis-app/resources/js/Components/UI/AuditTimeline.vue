@@ -36,8 +36,11 @@ const ACTION_CONFIG = {
     DRAFT_CREATED:        { icon: FileText,     label: 'Draft Dibuat',            variant: 'neutral', dotClass: 'bg-raised text-ink-secondary border-hairline' },
     RECEIPT_UPDATED:      { icon: Pencil,       label: 'Kuitansi Diperbarui',     variant: 'info',    dotClass: 'bg-sky-50 text-semantic-info border-sky-200' },
     SUBMITTED:            { icon: Send,         label: 'Diajukan',                variant: 'info',    dotClass: 'bg-sky-50 text-semantic-info border-sky-200' },
-    SUBMITTED_TO_PPTK:    { icon: Send,         label: 'Diajukan ke PPTK',        variant: 'info',    dotClass: 'bg-sky-50 text-semantic-info border-sky-200' },
-    PPTK_APPROVED:        { icon: CheckCircle2, label: 'Disetujui PPTK',          variant: 'success', dotClass: 'bg-emerald-50 text-semantic-success border-emerald-200' },
+    SUBMITTED_TO_PPTK:          { icon: Send,         label: 'Diajukan ke PPTK',           variant: 'info',    dotClass: 'bg-sky-50 text-semantic-info border-sky-200' },
+    SUBMITTED_TO_VERIFICATION:  { icon: Send,         label: 'Diajukan ke Verifikator',    variant: 'info',    dotClass: 'bg-sky-50 text-semantic-info border-sky-200' },
+    AUTO_FINALIZED:             { icon: BadgeCheck,   label: 'Finalisasi Otomatis',        variant: 'success', dotClass: 'bg-emerald-50 text-semantic-success border-emerald-200' },
+    RECALLED_BY_OPERATOR:       { icon: RotateCcw,    label: 'Ditarik ke Draft',           variant: 'warning', dotClass: 'bg-amber-50 text-semantic-warning border-amber-200' },
+    PPTK_APPROVED:              { icon: CheckCircle2, label: 'Disetujui PPTK',             variant: 'success', dotClass: 'bg-emerald-50 text-semantic-success border-emerald-200' },
     PPTK_REJECTED:        { icon: XCircle,      label: 'Ditolak PPTK',            variant: 'danger',  dotClass: 'bg-red-50 text-semantic-danger border-red-200' },
     LURAH_APPROVED:       { icon: ShieldCheck,  label: 'Diotorisasi Lurah',       variant: 'success', dotClass: 'bg-emerald-50 text-semantic-success border-emerald-200' },
     LURAH_REJECTED:       { icon: XCircle,      label: 'Ditolak Lurah',           variant: 'danger',  dotClass: 'bg-red-50 text-semantic-danger border-red-200' },
@@ -45,7 +48,8 @@ const ACTION_CONFIG = {
     VERIFIED:             { icon: BadgeCheck,   label: 'Lolos Verifikasi',        variant: 'success', dotClass: 'bg-emerald-50 text-semantic-success border-emerald-200' },
     REVISION_MINOR:       { icon: RotateCcw,    label: 'Revisi Minor',            variant: 'warning', dotClass: 'bg-amber-50 text-semantic-warning border-amber-200' },
     REVISION_MAJOR:       { icon: Ban,          label: 'Revisi Mayor',            variant: 'danger',  dotClass: 'bg-red-50 text-semantic-danger border-red-200' },
-    REVISION_RESUBMITTED: { icon: RefreshCw,    label: 'Revisi Dikirim Ulang',    variant: 'info',    dotClass: 'bg-accent-soft text-accent border-accent-border' },
+    REVISION_RESUBMITTED:       { icon: RefreshCw,    label: 'Revisi Dikirim Ulang',       variant: 'info',    dotClass: 'bg-accent-soft text-accent border-accent-border' },
+    MINOR_REVISION_RESUBMITTED: { icon: RefreshCw,    label: 'Revisi Minor Dikirim Ulang', variant: 'info',    dotClass: 'bg-accent-soft text-accent border-accent-border' },
     BUNDLED:              { icon: Package,      label: 'Masuk Bundel SPP',        variant: 'primary', dotClass: 'bg-accent-soft text-accent border-accent-border' },
     UNBUNDLED:            { icon: PackageOpen,  label: 'Dikeluarkan dari Bundel', variant: 'warning', dotClass: 'bg-amber-50 text-semantic-warning border-amber-200' },
     SP2D_SETTLED:         { icon: Banknote,     label: 'SP2D Cair / Lunas',       variant: 'success', dotClass: 'bg-emerald-50 text-semantic-success border-emerald-200' },
@@ -116,11 +120,11 @@ const sortedEvents = computed(() => {
 
                         <!-- Actor & Time -->
                         <div class="flex items-center gap-2 mt-1 text-xs text-ink-secondary flex-wrap">
-                            <span v-if="event.actor_name" class="font-medium text-ink">
-                                {{ event.actor_name }}
+                            <span v-if="event.actor_name || event.user?.name" class="font-medium text-ink">
+                                {{ event.actor_name || event.user?.name }}
                             </span>
-                            <span v-if="event.actor_role" class="text-ink-muted">
-                                ({{ event.actor_role }})
+                            <span v-if="event.actor_role || event.user?.role" class="text-ink-muted">
+                                ({{ event.actor_role || event.user?.role }})
                             </span>
                             <span class="text-hairline">·</span>
                             <span class="text-ink-muted tabular-nums">{{ formatWaktu(event.created_at) }}</span>
