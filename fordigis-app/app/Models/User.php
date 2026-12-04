@@ -106,7 +106,6 @@ class User extends Authenticatable
                 'bundle.unbundle',
                 'bundle.record_sp2d',
                 'budget.manage',
-                'rekap_belanja_operasi.manage',
                 'pegawai.manage',
                 'tax_settlement.manage',
             ],

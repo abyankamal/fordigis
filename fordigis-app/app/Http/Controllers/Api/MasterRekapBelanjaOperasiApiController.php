@@ -53,6 +53,10 @@ class MasterRekapBelanjaOperasiApiController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+            return $forbidden;
+        }
+
         $request->merge([
             'kode' => strtoupper(trim((string) $request->input('kode', ''))),
         ]);
@@ -77,6 +81,10 @@ class MasterRekapBelanjaOperasiApiController extends Controller
      */
     public function update(Request $request, int $id): JsonResponse
     {
+        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+            return $forbidden;
+        }
+
         $pos = MasterRekapBelanjaOperasi::findOrFail($id);
 
         $request->merge([
@@ -106,11 +114,25 @@ class MasterRekapBelanjaOperasiApiController extends Controller
     /**
      * Menghapus pos Master Rekap Belanja Operasi.
      */
-    public function destroy(int $id): JsonResponse
+    public function destroy(Request $request, int $id): JsonResponse
     {
+        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+            return $forbidden;
+        }
+
         $pos = MasterRekapBelanjaOperasi::findOrFail($id);
         $this->service->delete($pos);
 
         return $this->successResponse(null, 'Pos rekap belanja operasi berhasil dihapus');
+    }
+
+    private function ensureVerifierSkpd(Request $request): ?JsonResponse
+    {
+        $user = $request->user();
+        if (! $user || (! $user->isVerifierSkpdRole() && ! $user->hasAnyRole(['VERIFIKATOR', 'SEKMAT']))) {
+            return $this->errorResponse('FORBIDDEN', 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengubah master rekap belanja operasi.', null, 403);
+        }
+
+        return null;
     }
 }

@@ -87,6 +87,16 @@ class ComplianceSettingsApiTest extends TestCase
                 'tarif' => 0.11,
                 'ambang_batas' => 2000000,
             ])
+            ->assertForbidden();
+
+        $this->actingAs($this->verifikator)
+            ->postJson('/api/v1/compliance/tax-rates', [
+                'tahun_anggaran' => 2026,
+                'kode_pajak' => 'PPN_11',
+                'nama_pajak' => 'PPN 11%',
+                'tarif' => 0.11,
+                'ambang_batas' => 2000000,
+            ])
             ->assertOk();
 
         $this->actingAs($this->verifikator)

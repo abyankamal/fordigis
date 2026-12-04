@@ -40,6 +40,10 @@ class MasterComplianceApiController extends Controller
      */
     public function updateSetting(Request $request): JsonResponse
     {
+        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+            return $forbidden;
+        }
+
         $validated = $request->validate([
             'key' => ['required', 'string', 'in:ntpn_gate_spp_gu,ntpn_gate_lpj_bpp,sbm_soft_warning_enabled'],
             'value' => ['required', 'boolean'],
@@ -59,13 +63,17 @@ class MasterComplianceApiController extends Controller
      */
     public function upsertTaxRate(Request $request): JsonResponse
     {
+        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+            return $forbidden;
+        }
+
         $validated = $request->validate([
             'tahun_anggaran' => ['required', 'integer', 'min:2020', 'max:2100'],
             'kode_pajak' => ['required', 'string', 'max:40'],
             'nama_pajak' => ['required', 'string', 'max:150'],
             'tarif' => ['required', 'numeric', 'min:0', 'max:1'],
-            'ambang_batas' => ['nullable', 'numeric', 'min:0'],
-            'nominal_tetap' => ['nullable', 'numeric', 'min:0'],
+            'ambang_batas' => ['nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
+            'nominal_tetap' => ['nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
@@ -91,13 +99,17 @@ class MasterComplianceApiController extends Controller
      */
     public function upsertSbmItem(Request $request): JsonResponse
     {
+        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+            return $forbidden;
+        }
+
         $validated = $request->validate([
             'tahun_anggaran' => ['required', 'integer', 'min:2020', 'max:2100'],
             'kategori_belanja' => ['required', 'string', 'in:B1_ATK,B2_MAMIN,B3_HONOR,B4_PERJADIN,B5_PEMELIHARAAN,B6_MODAL'],
             'kode_sbm' => ['required', 'string', 'max:40'],
             'uraian_standar' => ['required', 'string', 'max:255'],
             'satuan' => ['required', 'string', 'max:40'],
-            'harga_maksimal' => ['required', 'numeric', 'min:0'],
+            'harga_maksimal' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
@@ -234,5 +246,15 @@ class MasterComplianceApiController extends Controller
         } while ($exists);
 
         return $candidate;
+    }
+
+    private function ensureVerifierSkpd(Request $request): ?JsonResponse
+    {
+        $user = $request->user();
+        if (! $user || (! $user->isVerifierSkpdRole() && ! $user->hasAnyRole(['VERIFIKATOR', 'SEKMAT']))) {
+            return $this->errorResponse('FORBIDDEN', 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengubah pengaturan kepatuhan.', null, 403);
+        }
+
+        return null;
     }
 }

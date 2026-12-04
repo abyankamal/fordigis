@@ -51,7 +51,13 @@ class MasterRekapBelanjaOperasiCrudTest extends TestCase
             'is_leaf' => true,
         ]);
 
-        $createRes = $this->actingAs($bp)->postJson('/api/v1/master/rekap-belanja-operasi', [
+        $this->actingAs($bp)->postJson('/api/v1/master/rekap-belanja-operasi', [
+            'kode' => 'op-01',
+            'nama' => 'Belanja ATK & Bahan',
+            'kode_rekening' => ['5.1.02.01.01.0001'],
+        ])->assertForbidden();
+
+        $createRes = $this->actingAs($verifikator)->postJson('/api/v1/master/rekap-belanja-operasi', [
             'kode' => 'OP-01',
             'nama' => 'Belanja Barang Pakai Habis',
             'urutan' => 1,
@@ -78,7 +84,7 @@ class MasterRekapBelanjaOperasiCrudTest extends TestCase
             ->assertJsonPath('data.nama', 'Belanja Barang & Jasa');
 
         // Kode rekening yang sama tidak boleh dipetakan ke pos lain
-        $conflictRes = $this->actingAs($bp)->postJson('/api/v1/master/rekap-belanja-operasi', [
+        $conflictRes = $this->actingAs($verifikator)->postJson('/api/v1/master/rekap-belanja-operasi', [
             'kode' => 'OP-02',
             'nama' => 'Pos Lain',
             'kode_rekening' => ['5.1.02.01.01.0001'],
@@ -88,7 +94,7 @@ class MasterRekapBelanjaOperasiCrudTest extends TestCase
             ->assertJsonValidationErrors(['kode_rekening']);
 
         // Hapus pos
-        $this->actingAs($bp)
+        $this->actingAs($verifikator)
             ->deleteJson("/api/v1/master/rekap-belanja-operasi/{$posId}")
             ->assertOk();
 
@@ -132,15 +138,15 @@ class MasterRekapBelanjaOperasiCrudTest extends TestCase
 
     public function test_rejects_non_belanja_operasi_kode_rekening(): void
     {
-        $bp = User::factory()->create(['role' => 'BP', 'unit_kerja_id' => $this->kecamatan->id]);
+        $verifikator = User::factory()->create(['role' => 'VERIFIKATOR', 'unit_kerja_id' => $this->kecamatan->id]);
 
-        $this->actingAs($bp)->postJson('/api/v1/master/rekap-belanja-operasi', [
+        $this->actingAs($verifikator)->postJson('/api/v1/master/rekap-belanja-operasi', [
             'kode' => 'OP-ERR',
             'nama' => 'Invalid Prefix',
             'kode_rekening' => ['5.2.02.01.01.0001'],
         ])->assertStatus(422)->assertJsonValidationErrors(['kode_rekening']);
 
-        $this->actingAs($bp)->postJson('/api/v1/master/rekap-belanja-operasi', [
+        $this->actingAs($verifikator)->postJson('/api/v1/master/rekap-belanja-operasi', [
             'kode' => 'OP-ERR2',
             'nama' => 'Invalid 5.10',
             'kode_rekening' => ['5.10.01.01.0001'],
