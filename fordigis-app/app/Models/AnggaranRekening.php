@@ -76,7 +76,7 @@ class AnggaranRekening extends Model
     public function scopeVisibleToPptk(Builder $query, User $user, array $assignedCodes): Builder
     {
         if ($assignedCodes === []) {
-            return $query;
+            return $query->whereRaw('1 = 0');
         }
 
         $user->loadMissing('unitKerja');

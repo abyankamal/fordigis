@@ -258,6 +258,10 @@ class SppdAssignmentApiController extends Controller
         }
 
         if ($assignment === null) {
+            if ($user->role === 'PPTK_KEC') {
+                return ! empty($user->assignedSubkegiatanCodes());
+            }
+
             return true;
         }
 
@@ -265,13 +269,21 @@ class SppdAssignmentApiController extends Controller
             return false;
         }
 
-        if ($user->role === 'PPTK_KEC' && $assignment->anggaran_rekening_id !== null) {
-            $assignment->loadMissing('rekening');
+        if ($user->role === 'PPTK_KEC') {
+            if (empty($user->assignedSubkegiatanCodes())) {
+                return false;
+            }
 
-            return $user->canAccessPptkSubkegiatan(
-                (int) $assignment->unit_kerja_id,
-                (string) ($assignment->rekening?->kode_sub_kegiatan ?? '')
-            );
+            if ($assignment->anggaran_rekening_id !== null) {
+                $assignment->loadMissing('rekening');
+
+                return $user->canAccessPptkSubkegiatan(
+                    (int) $assignment->unit_kerja_id,
+                    (string) ($assignment->rekening?->kode_sub_kegiatan ?? '')
+                );
+            }
+
+            return (int) $assignment->user_id === (int) $user->id;
         }
 
         return true;

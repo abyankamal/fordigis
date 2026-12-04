@@ -412,4 +412,64 @@ class RbacAuthorizationTest extends TestCase
             ->deleteJson("/api/v1/sppd-assignments/{$assignmentKel->id}")
             ->assertStatus(403);
     }
+
+    public function test_unassigned_pptk_kel_cannot_access_kecamatan_sppd_and_can_delete_is_virgin_draft_only(): void
+    {
+        $kecamatan = UnitKerja::where('tipe', 'KECAMATAN')->firstOrFail();
+        $kelurahan = UnitKerja::where('tipe', 'KELURAHAN')->firstOrFail();
+
+        $sppdRekening = AnggaranRekening::create([
+            'unit_kerja_id' => $kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0099',
+            'nama_sub_kegiatan' => 'Perjalanan Dinas',
+            'kode_rekening' => '5.1.02.04.01.0001',
+            'nama_rekening' => 'Belanja Perjalanan Dinas Biasa',
+            'pagu_murni' => 10000000.00,
+            'pagu_perubahan' => 10000000.00,
+            'kategori_belanja' => 'B.4',
+            'is_leaf' => true,
+        ]);
+
+        $unassignedPptkKel = User::factory()->create([
+            'unit_kerja_id' => $kelurahan->id,
+            'role' => 'PPTK_KEL',
+        ]);
+
+        $kelSppdReceipt = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-KEL-SPPD-001',
+            'unit_kerja_id' => $kelurahan->id,
+            'anggaran_rekening_id' => $sppdRekening->id,
+            'user_id' => $this->operator->id,
+            'bulan_anggaran' => 4,
+            'tanggal_transaksi' => '2026-04-12',
+            'uraian' => 'SPPD Kelurahan',
+            'nama_penerima' => 'Pegawai Kel',
+            'nominal_bruto' => 250000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 250000.00,
+            'status' => 'MENUNGGU_PPTK',
+        ]);
+
+        $this->assertFalse($unassignedPptkKel->canAccessRekening($sppdRekening));
+        $this->assertFalse($unassignedPptkKel->canAccessReceipt($kelSppdReceipt));
+        $this->assertCount(0, AnggaranRekening::query()->visibleToPptk($unassignedPptkKel, [])->get());
+
+        $verifiedReceipt = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-VERIFIED-DEL-001',
+            'unit_kerja_id' => $kelurahan->id,
+            'anggaran_rekening_id' => $sppdRekening->id,
+            'user_id' => $this->operator->id,
+            'bulan_anggaran' => 4,
+            'tanggal_transaksi' => '2026-04-12',
+            'uraian' => 'Kuitansi Lolos',
+            'nama_penerima' => 'Toko A',
+            'nominal_bruto' => 100000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 100000.00,
+            'status' => 'LOLOS_VERIFIKASI',
+        ]);
+
+        $this->assertFalse($this->verifikator->canDeleteReceipt($verifiedReceipt));
+        $this->assertFalse($this->operator->canDeleteReceipt($verifiedReceipt));
+    }
 }

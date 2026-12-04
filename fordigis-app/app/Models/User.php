@@ -371,6 +371,23 @@ class User extends Authenticatable
             return false;
         }
 
+        if ($kuitansi->status !== 'DRAFT' || ! empty($kuitansi->qr_token)) {
+            return false;
+        }
+
+        if (
+            $kuitansi->pptk_user_id !== null
+            || $kuitansi->lurah_user_id !== null
+            || $kuitansi->verifikator_id !== null
+            || $kuitansi->tanggal_verifikasi !== null
+            || $kuitansi->tenggat_sla !== null
+            || $kuitansi->spjItems()->exists()
+            || $kuitansi->checklistVerifikasi()->exists()
+            || $kuitansi->riwayat()->whereNotIn('action', ['DRAFT_CREATED', 'RECEIPT_UPDATED', 'ATTACHMENT_DELETED'])->exists()
+        ) {
+            return false;
+        }
+
         if ($this->canInputCrossUnit()) {
             return true;
         }
@@ -467,6 +484,11 @@ class User extends Authenticatable
         $unitId = (int) $kuitansi->unit_kerja_id;
 
         if ($this->isPptkRole()) {
+            $assignedCodes = $this->assignedSubkegiatanCodes();
+            if (empty($assignedCodes)) {
+                return false;
+            }
+
             $kuitansi->loadMissing('rekening.unitKerja');
             if (
                 (int) $this->unit_kerja_id === $unitId
@@ -502,6 +524,10 @@ class User extends Authenticatable
         }
 
         if ($this->isPptkRole()) {
+            if (empty($this->assignedSubkegiatanCodes())) {
+                return false;
+            }
+
             if ($this->canAccessPptkSubkegiatan((int) $rekening->unit_kerja_id, (string) $rekening->kode_sub_kegiatan)) {
                 return true;
             }
