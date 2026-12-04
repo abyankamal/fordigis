@@ -30,7 +30,10 @@ class RekapBelanjaOperasiReportService
 
         $rekeningRows = $rekeningQuery
             ->leftJoin('rekap_belanja_operasi_rekening as rbor', 'anggaran_rekening.kode_rekening', '=', 'rbor.kode_rekening')
-            ->leftJoin('master_rekap_belanja_operasi as mrbo', 'rbor.master_rekap_id', '=', 'mrbo.id')
+            ->leftJoin('master_rekap_belanja_operasi as mrbo', function ($join): void {
+                $join->on('rbor.master_rekap_id', '=', 'mrbo.id')
+                    ->where('mrbo.is_active', true);
+            })
             ->select([
                 'anggaran_rekening.id as anggaran_rekening_id',
                 'anggaran_rekening.kode_rekening',
@@ -43,6 +46,7 @@ class RekapBelanjaOperasiReportService
             ->get();
 
         $rekeningIds = $rekeningRows->pluck('anggaran_rekening_id')->all();
+        $scopedUnitId = $this->resolveScopedKuitansiUnitId($user, $filters);
 
         $rakByRekening = empty($rekeningIds)
             ? collect()
@@ -58,6 +62,7 @@ class RekapBelanjaOperasiReportService
             : $this->applyKuitansiPeriodFilter(
                 Kuitansi::query()
                     ->whereIn('anggaran_rekening_id', $rekeningIds)
+                    ->when($scopedUnitId !== null, fn (Builder $q) => $q->where('unit_kerja_id', $scopedUnitId))
                     ->where('status', 'SELESAI_SP2D'),
                 $period
             )
@@ -67,7 +72,7 @@ class RekapBelanjaOperasiReportService
 
         $grouped = [];
         foreach ($rekeningRows as $row) {
-            $posKey = $row->master_rekap_id !== null ? (string) $row->master_rekap_id : 'unmapped';
+            $posKey = ($row->master_rekap_id !== null && $row->pos_kode !== null) ? (string) $row->master_rekap_id : 'unmapped';
 
             if (! isset($grouped[$posKey])) {
                 $grouped[$posKey] = [
@@ -162,7 +167,10 @@ class RekapBelanjaOperasiReportService
         $filters['master_rekap_id'] = $posKey;
         $rekeningQuery = $this->buildScopedRekeningQuery($user, $filters)
             ->leftJoin('rekap_belanja_operasi_rekening as rbor', 'anggaran_rekening.kode_rekening', '=', 'rbor.kode_rekening')
-            ->leftJoin('master_rekap_belanja_operasi as mrbo', 'rbor.master_rekap_id', '=', 'mrbo.id')
+            ->leftJoin('master_rekap_belanja_operasi as mrbo', function ($join): void {
+                $join->on('rbor.master_rekap_id', '=', 'mrbo.id')
+                    ->where('mrbo.is_active', true);
+            })
             ->with('unitKerja:id,kode_unit,nama_unit')
             ->select('anggaran_rekening.*')
             ->orderBy('anggaran_rekening.kode_rekening')
@@ -170,6 +178,7 @@ class RekapBelanjaOperasiReportService
 
         $rekenings = $rekeningQuery->get();
         $rekeningIds = $rekenings->pluck('id')->all();
+        $scopedUnitId = $this->resolveScopedKuitansiUnitId($user, $filters);
 
         $rakByRekening = empty($rekeningIds)
             ? collect()
@@ -185,6 +194,7 @@ class RekapBelanjaOperasiReportService
             : $this->applyKuitansiPeriodFilter(
                 Kuitansi::query()
                     ->whereIn('anggaran_rekening_id', $rekeningIds)
+                    ->when($scopedUnitId !== null, fn (Builder $q) => $q->where('unit_kerja_id', $scopedUnitId))
                     ->where('status', 'SELESAI_SP2D'),
                 $period
             )
@@ -216,6 +226,7 @@ class RekapBelanjaOperasiReportService
                 Kuitansi::query()
                     ->with(['rekening:id,kode_rekening,nama_rekening', 'unitKerja:id,nama_unit'])
                     ->whereIn('anggaran_rekening_id', $rekeningIds)
+                    ->when($scopedUnitId !== null, fn (Builder $q) => $q->where('unit_kerja_id', $scopedUnitId))
                     ->where('status', 'SELESAI_SP2D'),
                 $period
             )
@@ -298,6 +309,22 @@ class RekapBelanjaOperasiReportService
 
     /**
      * @param  array<string, mixed>  $filters
+     */
+    private function resolveScopedKuitansiUnitId(User $user, array $filters): ?int
+    {
+        if (! $user->isSkpdWide()) {
+            return $user->unit_kerja_id !== null ? (int) $user->unit_kerja_id : null;
+        }
+
+        if (! empty($filters['unit_kerja_id']) && ! $user->isPptkRole()) {
+            return (int) $filters['unit_kerja_id'];
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
      * @return array{bulan_dari: int, bulan_sampai: int, tanggal_dari: ?string, tanggal_sampai: ?string}
      */
     private function resolvePeriodRange(array $filters): array
@@ -310,8 +337,14 @@ class RekapBelanjaOperasiReportService
             : null;
 
         if ($rawDari !== null || $rawSampai !== null) {
-            if ($rawDari !== null && $rawSampai !== null && $rawDari > $rawSampai) {
-                [$rawDari, $rawSampai] = [$rawSampai, $rawDari];
+            if ($rawDari !== null && $rawSampai !== null) {
+                if ($rawDari > $rawSampai) {
+                    [$rawDari, $rawSampai] = [$rawSampai, $rawDari];
+                }
+
+                if (Carbon::parse($rawDari)->year !== Carbon::parse($rawSampai)->year) {
+                    throw new \InvalidArgumentException('Rentang tanggal laporan harus berada dalam tahun anggaran yang sama.');
+                }
             }
 
             $bulanDari = $rawDari !== null ? Carbon::parse($rawDari)->month : 1;

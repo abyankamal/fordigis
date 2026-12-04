@@ -331,4 +331,105 @@ class RekapBelanjaOperasiReportAndExportTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.summary.total_pagu_tahunan', 0);
     }
+
+    public function test_kelurahan_kuitansi_on_shared_kecamatan_rekening_does_not_leak_into_kecamatan_scope(): void
+    {
+        $bp = User::factory()->create(['role' => 'BP', 'unit_kerja_id' => $this->kecamatan->id]);
+
+        $rekeningKec = AnggaranRekening::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'tahun_anggaran' => 2026,
+            'kode_sub_kegiatan' => '7.01.01.2.01.01',
+            'nama_sub_kegiatan' => 'Sub Kegiatan Kecamatan',
+            'kode_rekening' => '5.1.02.04.01.0001',
+            'nama_rekening' => 'Belanja Perjalanan Dinas Dalam Negeri',
+            'pagu_tahunan' => 5_000_000,
+            'is_leaf' => true,
+        ]);
+
+        Kuitansi::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'anggaran_rekening_id' => $rekeningKec->id,
+            'user_id' => $bp->id,
+            'kode_sub_kegiatan' => $rekeningKec->kode_sub_kegiatan,
+            'kode_rekening' => $rekeningKec->kode_rekening,
+            'nomor_kuitansi' => 'KWT-KEC-001',
+            'uraian' => 'SPPD Kecamatan',
+            'nama_penerima' => 'Penerima Kecamatan',
+            'tanggal_transaksi' => '2026-04-10',
+            'bulan_anggaran' => 4,
+            'nominal_bruto' => 1_000_000,
+            'nominal_neto' => 1_000_000,
+            'status' => 'SELESAI_SP2D',
+        ]);
+
+        Kuitansi::create([
+            'unit_kerja_id' => $this->kelurahan->id,
+            'anggaran_rekening_id' => $rekeningKec->id,
+            'user_id' => $bp->id,
+            'kode_sub_kegiatan' => $rekeningKec->kode_sub_kegiatan,
+            'kode_rekening' => $rekeningKec->kode_rekening,
+            'nomor_kuitansi' => 'KWT-KEL-001',
+            'uraian' => 'SPPD Kelurahan on Kecamatan B.4',
+            'nama_penerima' => 'Penerima Kelurahan',
+            'tanggal_transaksi' => '2026-04-15',
+            'bulan_anggaran' => 4,
+            'nominal_bruto' => 2_500_000,
+            'nominal_neto' => 2_500_000,
+            'status' => 'SELESAI_SP2D',
+        ]);
+
+        $this->actingAs($bp)
+            ->getJson("/api/v1/rekap-belanja-operasi?unit_kerja_id={$this->kecamatan->id}&tanggal_dari=2026-04-01&tanggal_sampai=2026-04-30")
+            ->assertOk()
+            ->assertJsonPath('data.summary.total_realisasi_sp2d', 1_000_000);
+
+        $this->actingAs($bp)
+            ->getJson("/api/v1/rekap-belanja-operasi/drilldown?pos_key=unmapped&unit_kerja_id={$this->kecamatan->id}&tanggal_dari=2026-04-01&tanggal_sampai=2026-04-30")
+            ->assertOk()
+            ->assertJsonCount(1, 'data.kuitansi');
+    }
+
+    public function test_inactive_master_rekap_is_excluded_from_report(): void
+    {
+        $bp = User::factory()->create(['role' => 'BP', 'unit_kerja_id' => $this->kecamatan->id]);
+
+        $inactivePos = MasterRekapBelanjaOperasi::create([
+            'kode' => 'OP-INACTIVE',
+            'nama' => 'Pos Nonaktif',
+            'urutan' => 1,
+            'is_active' => false,
+        ]);
+
+        RekapBelanjaOperasiRekening::create([
+            'master_rekap_id' => $inactivePos->id,
+            'kode_rekening' => '5.1.02.01.01.0001',
+        ]);
+
+        AnggaranRekening::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'tahun_anggaran' => 2026,
+            'kode_sub_kegiatan' => '7.01.01.2.01.01',
+            'nama_sub_kegiatan' => 'Sub Kegiatan A',
+            'kode_rekening' => '5.1.02.01.01.0001',
+            'nama_rekening' => 'Belanja ATK',
+            'pagu_tahunan' => 2_000_000,
+            'is_leaf' => true,
+        ]);
+
+        $response = $this->actingAs($bp)
+            ->getJson('/api/v1/rekap-belanja-operasi?tanggal_dari=2026-04-01&tanggal_sampai=2026-04-30')
+            ->assertOk();
+
+        $response->assertJsonMissing(['kode' => 'OP-INACTIVE']);
+    }
+
+    public function test_cross_year_date_range_returns_422(): void
+    {
+        $bp = User::factory()->create(['role' => 'BP', 'unit_kerja_id' => $this->kecamatan->id]);
+
+        $this->actingAs($bp)
+            ->getJson('/api/v1/rekap-belanja-operasi?tanggal_dari=2025-11-01&tanggal_sampai=2026-02-28')
+            ->assertStatus(422);
+    }
 }

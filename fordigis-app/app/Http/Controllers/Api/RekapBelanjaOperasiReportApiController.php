@@ -26,7 +26,14 @@ class RekapBelanjaOperasiReportApiController extends Controller
     public function index(Request $request): JsonResponse
     {
         $filters = $this->validateFilters($request);
-        $data = $this->reportService->getReport($request->user(), $filters);
+        try {
+            $data = $this->reportService->getReport($request->user(), $filters);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         return $this->successResponse($data, 'Rekap belanja operasi berhasil diambil');
     }
@@ -41,11 +48,18 @@ class RekapBelanjaOperasiReportApiController extends Controller
             'pos_key' => ['required', 'string', 'max:32'],
         ]);
 
-        $data = $this->reportService->getDrilldown(
-            $request->user(),
-            $filters,
-            (string) $request->input('pos_key')
-        );
+        try {
+            $data = $this->reportService->getDrilldown(
+                $request->user(),
+                $filters,
+                (string) $request->input('pos_key')
+            );
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         return $this->successResponse($data, 'Rincian pos rekap belanja operasi berhasil diambil');
     }
