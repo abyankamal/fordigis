@@ -124,10 +124,6 @@ watch(
 async function loadInitialData() {
   loading.value = true;
   try {
-    pegawaiOptions.value = await sppdService.getPegawaiOptions({
-      unit_kerja_id: currentUser.value?.unit_kerja_id || undefined,
-    });
-
     let targetUnitId = currentUser.value?.unit_kerja_id;
 
     if (isEditing.value) {
@@ -162,6 +158,10 @@ async function loadInitialData() {
         })),
       };
     }
+
+    pegawaiOptions.value = await sppdService.getPegawaiOptions({
+      unit_kerja_id: targetUnitId || undefined,
+    });
 
     if (targetUnitId) {
       const subs = await budgetService.getSubActivitiesByUnit(targetUnitId, {

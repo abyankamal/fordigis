@@ -223,6 +223,35 @@ onMounted(() => fetchAssignments(1));
             </tbody>
           </table>
         </div>
+
+        <div
+          v-if="pagination.last_page > 1"
+          class="flex items-center justify-between px-4 py-3 border-t border-hairline bg-canvas text-xs text-ink-secondary"
+        >
+          <span>
+            Halaman <strong class="text-ink">{{ pagination.current_page }}</strong> dari
+            <strong class="text-ink">{{ pagination.last_page }}</strong>
+            ({{ pagination.total }} penugasan)
+          </span>
+          <div class="flex items-center gap-2">
+            <GovButton
+              variant="secondary"
+              size="sm"
+              :disabled="pagination.current_page <= 1 || loading"
+              @click="fetchAssignments(pagination.current_page - 1)"
+            >
+              Sebelumnya
+            </GovButton>
+            <GovButton
+              variant="secondary"
+              size="sm"
+              :disabled="pagination.current_page >= pagination.last_page || loading"
+              @click="fetchAssignments(pagination.current_page + 1)"
+            >
+              Berikutnya
+            </GovButton>
+          </div>
+        </div>
       </div>
     </div>
   </GovAppLayout>
