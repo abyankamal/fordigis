@@ -673,8 +673,12 @@ class SettlementService implements SettlementServiceInterface
                         'mime_type' => $file->getMimeType() ?? 'application/pdf',
                         'uploaded_by' => $actor->id,
                     ]);
-                    if ($oldPath && $oldPath !== $storedPath && Storage::disk('local')->exists($oldPath)) {
-                        Storage::disk('local')->delete($oldPath);
+                    if ($oldPath && $oldPath !== $storedPath) {
+                        DB::afterCommit(function () use ($oldPath): void {
+                            if (Storage::disk('local')->exists($oldPath)) {
+                                Storage::disk('local')->delete($oldPath);
+                            }
+                        });
                     }
                     $record = $existing->fresh();
                 } else {
@@ -739,8 +743,12 @@ class SettlementService implements SettlementServiceInterface
             $path = $doc->file_path;
             $doc->delete();
 
-            if ($path && Storage::disk('local')->exists($path)) {
-                Storage::disk('local')->delete($path);
+            if ($path) {
+                DB::afterCommit(function () use ($path): void {
+                    if (Storage::disk('local')->exists($path)) {
+                        Storage::disk('local')->delete($path);
+                    }
+                });
             }
         });
     }

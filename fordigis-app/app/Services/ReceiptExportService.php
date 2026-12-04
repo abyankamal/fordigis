@@ -256,7 +256,7 @@ class ReceiptExportService
     private function buildExportQuery(User $user, array $filters): Builder
     {
         return $this->queryService->buildFilteredQuery($user, $filters)
-            ->with(['rekening.unitKerja', 'pajak', 'activeSpjItem.pengajuanSpj'])
+            ->with(['unitKerja', 'rekening.unitKerja', 'pajak', 'activeSpjItem.pengajuanSpj'])
             ->orderBy('tanggal_transaksi', 'asc')
             ->orderBy('id', 'asc');
     }

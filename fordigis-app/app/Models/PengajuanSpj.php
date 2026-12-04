@@ -86,7 +86,7 @@ class PengajuanSpj extends Model
      */
     public function recalculateTotals(): void
     {
-        $this->loadMissing(['activeItems.kuitansi']);
+        $this->load(['activeItems.kuitansi']);
 
         $totalBruto = 0.0;
         $totalPajak = 0.0;

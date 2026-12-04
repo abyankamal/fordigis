@@ -106,7 +106,7 @@ async function applyBudgetContext(context) {
     );
     form.value.is_cukup_kuitansi = autoSuggest;
     checklistItems.value = applyCukupKuitansiMode(rawChecklist, autoSuggest);
-    form.value.nomor_bukti = `KW-2026-${String(context.month).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
+    form.value.nomor_bukti = `KW-${new Date().getFullYear()}-${String(context.month).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
 watch(
