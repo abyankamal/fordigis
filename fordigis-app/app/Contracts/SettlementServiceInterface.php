@@ -55,11 +55,11 @@ interface SettlementServiceInterface
     public function getBundleDetail(int|string $bundleId, ?User $actor = null): array;
 
     /**
-     * Mengunggah berkas dokumen kelengkapan bundel (hanya saat status DRAFT).
+     * Mengunggah berkas atau menyisipkan tautan eksternal dokumen kelengkapan bundel (hanya saat status DRAFT).
      *
      * @return array<string, mixed>
      */
-    public function uploadBundleDocument(int|string $bundleId, string $kodeDokumen, UploadedFile $file, User $actor): array;
+    public function uploadBundleDocument(int|string $bundleId, string $kodeDokumen, ?UploadedFile $file, User $actor, ?string $externalUrl = null): array;
 
     /**
      * Menghapus berkas dokumen kelengkapan bundel (hanya saat status DRAFT).

@@ -222,7 +222,8 @@ class SettlementApiController extends Controller
 
         $validated = $request->validate([
             'kode_dokumen' => ['required', 'string', 'max:40', 'regex:/^[A-Z0-9_-]+$/'],
-            'file' => ['required', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png'],
+            'file' => ['required_without:external_url', 'prohibits:external_url', 'nullable', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png'],
+            'external_url' => ['required_without:file', 'prohibits:file', 'nullable', 'url:https', 'max:2048'],
         ]);
 
         try {
@@ -230,10 +231,15 @@ class SettlementApiController extends Controller
                 $id,
                 $validated['kode_dokumen'],
                 $request->file('file'),
-                $user
+                $user,
+                $validated['external_url'] ?? null
             );
 
-            return $this->successResponse($uploaded, 'Dokumen bundel berhasil diunggah.');
+            $message = ($uploaded['source_type'] ?? 'FILE') === 'LINK'
+                ? 'Tautan dokumen bundel berhasil disimpan.'
+                : 'Dokumen bundel berhasil diunggah.';
+
+            return $this->successResponse($uploaded, $message);
         } catch (ModelNotFoundException) {
             return $this->errorResponse('BUNDLE_NOT_FOUND', 'Bundel SPJ tidak ditemukan.', null, 404);
         } catch (InvalidArgumentException $e) {
@@ -288,7 +294,7 @@ class SettlementApiController extends Controller
             abort(404, 'Dokumen bundel tidak ditemukan.');
         }
 
-        if (! Storage::disk('local')->exists($doc->file_path)) {
+        if (($doc->source_type ?? 'FILE') === 'LINK' || ! $doc->file_path || ! Storage::disk('local')->exists($doc->file_path)) {
             abort(404, 'File dokumen tidak ditemukan pada storage.');
         }
 

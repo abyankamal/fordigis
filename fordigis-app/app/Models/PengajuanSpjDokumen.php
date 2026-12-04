@@ -13,6 +13,8 @@ class PengajuanSpjDokumen extends Model
         'pengajuan_spj_id',
         'kode_dokumen',
         'nama_dokumen',
+        'source_type',
+        'external_url',
         'file_path',
         'file_name',
         'file_size',

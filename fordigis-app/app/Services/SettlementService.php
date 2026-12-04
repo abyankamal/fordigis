@@ -621,11 +621,11 @@ class SettlementService implements SettlementServiceInterface
     }
 
     /**
-     * Mengunggah berkas dokumen kelengkapan bundel (hanya saat status DRAFT).
+     * Mengunggah berkas atau menyisipkan tautan eksternal dokumen kelengkapan bundel (hanya saat status DRAFT).
      *
      * @return array<string, mixed>
      */
-    public function uploadBundleDocument(int|string $bundleId, string $kodeDokumen, UploadedFile $file, User $actor): array
+    public function uploadBundleDocument(int|string $bundleId, string $kodeDokumen, ?UploadedFile $file, User $actor, ?string $externalUrl = null): array
     {
         if ($actor->isReadOnlyRole()) {
             throw new InvalidArgumentException('Peran monitoring read-only tidak berwenang mengunggah dokumen bundel.');
@@ -635,7 +635,22 @@ class SettlementService implements SettlementServiceInterface
             throw new InvalidArgumentException('Format kode dokumen tidak valid.');
         }
 
-        return DB::transaction(function () use ($bundleId, $kodeDokumen, $file, $actor) {
+        $normalizedUrl = $externalUrl !== null ? trim($externalUrl) : null;
+        if ($normalizedUrl === '') {
+            $normalizedUrl = null;
+        }
+
+        if (($file === null && $normalizedUrl === null) || ($file !== null && $normalizedUrl !== null)) {
+            throw new InvalidArgumentException('Pilih salah satu: unggah berkas file atau sisipkan tautan URL eksternal.');
+        }
+
+        if ($normalizedUrl !== null) {
+            if (! filter_var($normalizedUrl, FILTER_VALIDATE_URL) || ! str_starts_with(strtolower($normalizedUrl), 'https://')) {
+                throw new InvalidArgumentException('Tautan eksternal wajib menggunakan format URL https:// yang valid.');
+            }
+        }
+
+        return DB::transaction(function () use ($bundleId, $kodeDokumen, $file, $normalizedUrl, $actor) {
             $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId, ['dokumen'], lockForUpdate: true);
 
             if ($actor->isKelurahanScoped() && (int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id) {
@@ -659,20 +674,38 @@ class SettlementService implements SettlementServiceInterface
                 ->where('kode_dokumen', $kodeDokumen)
                 ->first();
 
-            $tahun = $bundle->tahun_anggaran ?: date('Y');
-            $storedPath = $file->store("bundles/{$tahun}/{$bundle->id}", 'local');
+            $storedPath = null;
+            if ($file !== null) {
+                $tahun = $bundle->tahun_anggaran ?: date('Y');
+                $storedPath = $file->store("bundles/{$tahun}/{$bundle->id}", 'local');
+                $payload = [
+                    'nama_dokumen' => $config->nama_dokumen,
+                    'source_type' => 'FILE',
+                    'external_url' => null,
+                    'file_path' => $storedPath,
+                    'file_name' => $file->getClientOriginalName(),
+                    'file_size' => (int) $file->getSize(),
+                    'mime_type' => $file->getMimeType() ?? 'application/pdf',
+                    'uploaded_by' => $actor->id,
+                ];
+            } else {
+                $host = parse_url((string) $normalizedUrl, PHP_URL_HOST);
+                $payload = [
+                    'nama_dokumen' => $config->nama_dokumen,
+                    'source_type' => 'LINK',
+                    'external_url' => $normalizedUrl,
+                    'file_path' => null,
+                    'file_name' => is_string($host) && $host !== '' ? $host : 'Link Eksternal',
+                    'file_size' => 0,
+                    'mime_type' => 'text/uri-list',
+                    'uploaded_by' => $actor->id,
+                ];
+            }
 
             try {
                 if ($existing) {
                     $oldPath = $existing->file_path;
-                    $existing->update([
-                        'nama_dokumen' => $config->nama_dokumen,
-                        'file_path' => $storedPath,
-                        'file_name' => $file->getClientOriginalName(),
-                        'file_size' => (int) $file->getSize(),
-                        'mime_type' => $file->getMimeType() ?? 'application/pdf',
-                        'uploaded_by' => $actor->id,
-                    ]);
+                    $existing->update($payload);
                     if ($oldPath && $oldPath !== $storedPath) {
                         DB::afterCommit(function () use ($oldPath): void {
                             if (Storage::disk('local')->exists($oldPath)) {
@@ -682,16 +715,10 @@ class SettlementService implements SettlementServiceInterface
                     }
                     $record = $existing->fresh();
                 } else {
-                    $record = PengajuanSpjDokumen::create([
+                    $record = PengajuanSpjDokumen::create(array_merge([
                         'pengajuan_spj_id' => $bundle->id,
                         'kode_dokumen' => $kodeDokumen,
-                        'nama_dokumen' => $config->nama_dokumen,
-                        'file_path' => $storedPath,
-                        'file_name' => $file->getClientOriginalName(),
-                        'file_size' => (int) $file->getSize(),
-                        'mime_type' => $file->getMimeType() ?? 'application/pdf',
-                        'uploaded_by' => $actor->id,
-                    ]);
+                    ], $payload));
                 }
             } catch (\Throwable $e) {
                 if ($storedPath && Storage::disk('local')->exists($storedPath)) {
@@ -704,10 +731,14 @@ class SettlementService implements SettlementServiceInterface
             return [
                 'id' => $record->id,
                 'kode_dokumen' => $record->kode_dokumen,
+                'source_type' => $record->source_type ?? 'FILE',
+                'external_url' => $record->external_url,
                 'file_name' => $record->file_name,
                 'file_size' => (int) $record->file_size,
                 'mime_type' => $record->mime_type,
-                'preview_url' => "/api/v1/bundles/{$bundle->id}/documents/{$record->kode_dokumen}/preview",
+                'preview_url' => ($record->source_type ?? 'FILE') === 'LINK'
+                    ? null
+                    : "/api/v1/bundles/{$bundle->id}/documents/{$record->kode_dokumen}/preview",
             ];
         });
     }
@@ -789,12 +820,18 @@ class SettlementService implements SettlementServiceInterface
                 return null;
             }
 
+            $sourceType = $doc->source_type ?? 'FILE';
+
             return [
                 'id' => $doc->id,
+                'source_type' => $sourceType,
+                'external_url' => $doc->external_url,
                 'file_name' => $doc->file_name,
                 'file_size' => (int) $doc->file_size,
                 'mime_type' => $doc->mime_type,
-                'preview_url' => "/api/v1/bundles/{$bundle->id}/documents/{$doc->kode_dokumen}/preview",
+                'preview_url' => $sourceType === 'LINK'
+                    ? null
+                    : "/api/v1/bundles/{$bundle->id}/documents/{$doc->kode_dokumen}/preview",
             ];
         };
 

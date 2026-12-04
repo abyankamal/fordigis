@@ -12,6 +12,8 @@ use App\Models\UnitKerja;
 use App\Models\User;
 use Database\Seeders\UnitKerjaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SettlementBundlingTest extends TestCase
@@ -448,5 +450,65 @@ class SettlementBundlingTest extends TestCase
         $this->assertEquals(1000000.00, (float) $kas2->realisasi_bulan);
         $this->assertEquals(0.00, (float) $kas10->terkunci_bulan);
         $this->assertEquals(2000000.00, (float) $kas10->realisasi_bulan);
+    }
+
+    public function test_bundle_document_supports_https_external_link_and_safely_handles_preview_and_replacement(): void
+    {
+        Storage::fake('local');
+
+        $k = $this->createKuitansiLolos('KW-LINK-01', 1500000.00);
+        $bundleId = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
+            'kuitansi_ids' => [$k->id],
+            'jenis_bundel' => 'SPP_GU',
+        ])->assertStatus(201)->json('data.id');
+
+        // 1. Tolak URL non-HTTPS dan pengiriman file + external_url bersamaan
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bundleId}/documents", [
+            'kode_dokumen' => 'A_01',
+            'external_url' => 'http://drive.google.com/file/d/abc/view',
+        ])->assertStatus(422)->assertJsonValidationErrors(['external_url']);
+
+        $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bundleId}/documents", [
+            'kode_dokumen' => 'A_01',
+            'external_url' => 'javascript:alert(1)',
+        ])->assertStatus(422)->assertJsonValidationErrors(['external_url']);
+
+        $this->actingAs($this->bppUser)->post("/api/v1/bundles/{$bundleId}/documents", [
+            'kode_dokumen' => 'A_01',
+            'file' => UploadedFile::fake()->create('npd.pdf', 100, 'application/pdf'),
+            'external_url' => 'https://drive.google.com/file/d/abc/view',
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+
+        // 2. Unggah file fisik terlebih dahulu, lalu ganti dengan link eksternal -> file lama terhapus
+        $uploadRes = $this->actingAs($this->bppUser)->post("/api/v1/bundles/{$bundleId}/documents", [
+            'kode_dokumen' => 'A_01',
+            'file' => UploadedFile::fake()->create('npd-lama.pdf', 100, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertOk();
+        $this->assertEquals('FILE', $uploadRes->json('data.source_type'));
+        $storedFiles = Storage::disk('local')->allFiles("bundles/2026/{$bundleId}");
+        $this->assertCount(1, $storedFiles);
+
+        $linkUrl = 'https://drive.google.com/file/d/1AbCDefGhI/view?usp=sharing';
+        $linkRes = $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bundleId}/documents", [
+            'kode_dokumen' => 'A_01',
+            'external_url' => $linkUrl,
+        ])->assertOk();
+
+        $linkRes->assertJsonPath('data.source_type', 'LINK')
+            ->assertJsonPath('data.external_url', $linkUrl)
+            ->assertJsonPath('data.preview_url', null);
+
+        Storage::disk('local')->assertMissing($storedFiles[0]);
+
+        // 3. Detail bundel mengembalikan metadata LINK dan preview endpoint mengembalikan 404 (bukan TypeError 500)
+        $detailRes = $this->actingAs($this->bppUser)->getJson("/api/v1/bundles/{$bundleId}")->assertOk();
+        $docA01 = collect($detailRes->json('data.checklist_bagian_a'))->firstWhere('id', 'A_01');
+        $this->assertEquals('LINK', $docA01['uploaded_file']['source_type']);
+        $this->assertEquals($linkUrl, $docA01['uploaded_file']['external_url']);
+        $this->assertNull($docA01['uploaded_file']['preview_url']);
+
+        $this->actingAs($this->bppUser)
+            ->get("/api/v1/bundles/{$bundleId}/documents/A_01/preview")
+            ->assertStatus(404);
     }
 }
