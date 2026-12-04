@@ -135,4 +135,19 @@ return [
 
     'seed_initial_password' => env('SEED_INITIAL_PASSWORD'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Trusted Proxies
+    |--------------------------------------------------------------------------
+    |
+    | Daftar IP proxy tepercaya (dipisahkan koma di env TRUSTED_PROXIES).
+    | Jangan gunakan REMOTE_ADDR agar header X-Forwarded-For tidak dapat dipalsukan.
+    |
+    */
+
+    'trusted_proxies' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1'))
+    ))) ?: ['127.0.0.1'],
+
 ];

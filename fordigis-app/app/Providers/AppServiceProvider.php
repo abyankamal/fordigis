@@ -14,6 +14,7 @@ use App\Services\RakImporterService;
 use App\Services\SettlementService;
 use App\Services\TaxCalculationService;
 use App\Services\VerificationService;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
@@ -61,6 +62,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        TrustProxies::at(config('app.trusted_proxies', ['127.0.0.1']));
         Vite::prefetch(concurrency: 3);
     }
 }
