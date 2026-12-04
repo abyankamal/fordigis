@@ -46,27 +46,36 @@ class KelurahanAnggaranSeeder extends Seeder
                 [
                     'name' => "PPTK Sarpras Kelurahan {$namaSingkat}",
                     'username' => "pptk.sarpras.{$slug}",
-                    'role' => 'PPTK',
+                    'role' => 'PPTK_KEL',
                     'assignment_subkegiatan' => '7.01.03.2.02.0002',
                 ],
                 [
                     'name' => "PPTK Pemberdayaan Kelurahan {$namaSingkat}",
                     'username' => "pptk.pemberdayaan.{$slug}",
-                    'role' => 'PPTK',
+                    'role' => 'PPTK_KEL',
                     'assignment_subkegiatan' => '7.01.03.2.02.0003',
                 ],
             ];
 
             foreach ($accounts as $account) {
-                $user = User::updateOrCreate(
-                    ['username' => $account['username']],
-                    [
+                $user = User::where('username', $account['username'])->first();
+
+                if ($user) {
+                    $user->update([
                         'name' => $account['name'],
+                        'role' => $account['role'],
+                        'unit_kerja_id' => $kelurahan->id,
+                    ]);
+                } else {
+                    $user = User::create([
+                        'name' => $account['name'],
+                        'username' => $account['username'],
                         'email' => null,
+                        'role' => $account['role'],
                         'password' => Hash::make($plainPassword),
                         'unit_kerja_id' => $kelurahan->id,
-                    ]
-                );
+                    ]);
+                }
 
                 $user->syncRoles([$account['role']]);
 

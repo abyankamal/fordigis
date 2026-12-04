@@ -12,6 +12,15 @@ class BppAndKasubbagUserSeeder extends Seeder
 {
     public function run(): void
     {
+        $isLocalOrTesting = app()->environment(['local', 'testing']);
+        $seedPassword = config('app.seed_initial_password');
+
+        if (! $isLocalOrTesting && (empty($seedPassword) || $seedPassword === 'password')) {
+            throw new \RuntimeException('SEED_INITIAL_PASSWORD wajib disetel (dan bukan "password") pada environment non-local.');
+        }
+
+        $plainPassword = is_string($seedPassword) && $seedPassword !== '' ? $seedPassword : 'password';
+
         $units = UnitKerja::whereIn('kode_unit', [
             '7.01.0.00.0.00.41.0000', // Kecamatan Tarogong Kidul
             '7.01.0.00.0.00.41.0001', // Kelurahan Pataruman
@@ -90,19 +99,29 @@ class BppAndKasubbagUserSeeder extends Seeder
                 ? Pegawai::where('nip', $acc['nip'])->first()
                 : null;
 
-            $user = User::updateOrCreate(
-                ['username' => $acc['username']],
-                [
+            $user = User::where('username', $acc['username'])->first();
+
+            if ($user) {
+                $user->update([
+                    'name' => $pegawai?->nama ?? $acc['name'],
+                    'nip' => $pegawai?->nip ?? $acc['nip'],
+                    'role' => $acc['role'],
+                    'jabatan' => $acc['jabatan'],
+                    'unit_kerja_id' => $unit->id,
+                ]);
+            } else {
+                $user = User::create([
+                    'username' => $acc['username'],
                     'name' => $pegawai?->nama ?? $acc['name'],
                     'email' => null,
                     'nip' => $pegawai?->nip ?? $acc['nip'],
                     'role' => $acc['role'],
                     'jabatan' => $acc['jabatan'],
                     'unit_kerja_id' => $unit->id,
-                    'password' => Hash::make('password'),
+                    'password' => Hash::make($plainPassword),
                     'email_verified_at' => null,
-                ]
-            );
+                ]);
+            }
 
             if (method_exists($user, 'syncRoles')) {
                 $user->syncRoles([$acc['role']]);

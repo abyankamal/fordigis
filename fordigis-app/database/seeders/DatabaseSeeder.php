@@ -79,6 +79,7 @@ class DatabaseSeeder extends Seeder
                 'email' => null,
                 'role' => 'PPTK_KEC',
                 'unit_kerja_id' => $kecamatan?->id,
+                'assignment_subkegiatan' => '7.01.01.2.01.0001',
             ],
             [
                 'name' => 'Kasubag Keuangan (PPK Kecamatan)',
