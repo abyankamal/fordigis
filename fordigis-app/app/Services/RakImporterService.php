@@ -337,6 +337,11 @@ class RakImporterService implements RakImporterServiceInterface
      */
     private function determineCategory(string $kodeRekening, string $uraian): string
     {
+        // B.6: Belanja Modal (prioritaskan kode akun 5.2.* sebelum kata kunci uraian)
+        if (str_starts_with($kodeRekening, '5.2')) {
+            return 'B.6';
+        }
+
         $u = strtolower($uraian);
 
         // B.2: Makanan dan Minuman
@@ -357,11 +362,6 @@ class RakImporterService implements RakImporterServiceInterface
         // B.5: Pemeliharaan & Operasional
         if (str_contains($u, 'pemeliharaan') || str_contains($u, 'servis') || str_contains($u, 'perawatan') || str_contains($kodeRekening, '5.1.02.03')) {
             return 'B.5';
-        }
-
-        // B.6: Belanja Modal
-        if (str_starts_with($kodeRekening, '5.2')) {
-            return 'B.6';
         }
 
         // B.1: ATK, Bahan Cetak, Kertas (default)

@@ -73,6 +73,10 @@ class BudgetReservationService implements BudgetReservationServiceInterface
      */
     public function reserveBudget(string $anggaranRekeningId, int $bulan, float $nominalBruto, ?int $activeMonth = null): void
     {
+        if ($bulan < 1 || $bulan > 12) {
+            throw new InvalidArgumentException("Bulan anggaran tidak valid: {$bulan}. Harus antara 1 dan 12.");
+        }
+
         if ($nominalBruto <= 0.0) {
             throw new InvalidArgumentException("Nominal reservasi anggaran harus lebih besar dari 0. Diberikan: {$nominalBruto}");
         }
@@ -83,9 +87,9 @@ class BudgetReservationService implements BudgetReservationServiceInterface
         }
 
         DB::transaction(function () use ($anggaranRekeningId, $bulan, $nominalBruto) {
-            // Kunci baris dengan urutan deterministik ORDER BY bulan ASC untuk mencegah race condition & deadlock
+            // Kunci hanya baris bulan target secara atomik (per-bulan murni)
             $rows = AnggaranKasBulanan::where('anggaran_rekening_id', $anggaranRekeningId)
-                ->orderBy('bulan', 'asc')
+                ->where('bulan', $bulan)
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('bulan');
@@ -108,7 +112,8 @@ class BudgetReservationService implements BudgetReservationServiceInterface
                 );
             }
 
-            $targetRow->terkunci_bulan = (float) $targetRow->terkunci_bulan + $nominalBruto;
+            $terkunciCents = (int) round((float) $targetRow->terkunci_bulan * 100);
+            $targetRow->terkunci_bulan = ($terkunciCents + $nominalCents) / 100;
             $targetRow->save();
         });
     }
@@ -118,6 +123,14 @@ class BudgetReservationService implements BudgetReservationServiceInterface
      */
     public function releaseBudget(string $anggaranRekeningId, int $bulan, float $nominalBruto): void
     {
+        if ($bulan < 1 || $bulan > 12) {
+            throw new InvalidArgumentException("Bulan anggaran tidak valid: {$bulan}. Harus antara 1 dan 12.");
+        }
+
+        if ($nominalBruto <= 0.0) {
+            throw new InvalidArgumentException("Nominal pelepasan anggaran harus lebih besar dari 0. Diberikan: {$nominalBruto}");
+        }
+
         DB::transaction(function () use ($anggaranRekeningId, $bulan, $nominalBruto) {
             $targetRow = AnggaranKasBulanan::where('anggaran_rekening_id', $anggaranRekeningId)
                 ->where('bulan', $bulan)
@@ -125,7 +138,9 @@ class BudgetReservationService implements BudgetReservationServiceInterface
                 ->first();
 
             if ($targetRow) {
-                $targetRow->terkunci_bulan = max(0.0, (float) $targetRow->terkunci_bulan - $nominalBruto);
+                $terkunciCents = (int) round((float) $targetRow->terkunci_bulan * 100);
+                $nominalCents = (int) round($nominalBruto * 100);
+                $targetRow->terkunci_bulan = max(0, $terkunciCents - $nominalCents) / 100;
                 $targetRow->save();
             }
         });

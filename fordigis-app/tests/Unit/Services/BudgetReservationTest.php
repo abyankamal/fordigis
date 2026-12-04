@@ -489,4 +489,17 @@ class BudgetReservationTest extends TestCase
 
         $this->service->settleBudget((string) $this->defaultRekening->id, 2, 0.00);
     }
+
+    public function test_release_budget_menolak_nominal_negatif_dan_bulan_tidak_valid(): void
+    {
+        try {
+            $this->service->releaseBudget((string) $this->defaultRekening->id, 2, -50000.00);
+            $this->fail('Seharusnya menolak nominal pelepasan <= 0.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('lebih besar dari 0', $e->getMessage());
+        }
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->releaseBudget((string) $this->defaultRekening->id, 0, 50000.00);
+    }
 }

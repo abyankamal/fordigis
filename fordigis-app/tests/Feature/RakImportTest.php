@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Contracts\RakImporterServiceInterface;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
+use App\Services\RakImporterService;
 use Database\Seeders\UnitKerjaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -145,5 +146,15 @@ class RakImportTest extends TestCase
             $this->assertStringContainsString($rekening->kode_rekening, $e->getMessage());
             $this->assertStringContainsString('bulan 1', $e->getMessage());
         }
+    }
+
+    public function test_determine_category_prioritizes_5_2_belanja_modal_over_keywords(): void
+    {
+        $importer = new RakImporterService;
+        $method = new \ReflectionMethod($importer, 'determineCategory');
+        $method->setAccessible(true);
+
+        $this->assertSame('B.6', $method->invoke($importer, '5.2.02.05.01.0005', 'Belanja Modal Dispenser Air Minum'));
+        $this->assertSame('B.6', $method->invoke($importer, '5.2.02.10.01.0001', 'Belanja Modal Alat Pemeliharaan Taman'));
     }
 }

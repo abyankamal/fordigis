@@ -435,6 +435,10 @@ class BudgetApiController extends Controller
     public function rakContext(Request $request, int|string $rekeningId): JsonResponse
     {
         $user = $request->user();
+        if (! ctype_digit((string) $rekeningId)) {
+            return $this->errorResponse('REKENING_NOT_FOUND', 'Rekening anggaran tidak ditemukan.', null, 404);
+        }
+
         $rekening = AnggaranRekening::find($rekeningId);
         if (! $rekening) {
             return $this->errorResponse('REKENING_NOT_FOUND', 'Rekening anggaran tidak ditemukan.', null, 404);
