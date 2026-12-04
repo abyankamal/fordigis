@@ -168,8 +168,13 @@ class KelurahanLurahWorkflowTest extends TestCase
         ]);
 
         $this->pptkKecamatan = User::factory()->create([
-            'role' => 'PPTK_KEL',
+            'role' => 'PPTK_KEC',
             'unit_kerja_id' => $this->kecamatan->id,
+        ]);
+        PptkSubkegiatanAssignment::create([
+            'user_id' => $this->pptkKecamatan->id,
+            'unit_kerja_id' => $this->kecamatan->id,
+            'kode_sub_kegiatan' => $this->rekeningKecamatan->kode_sub_kegiatan,
         ]);
 
         $this->verifikatorKecamatan = User::factory()->create([

@@ -8,6 +8,8 @@ use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\KuitansiLampiran;
 use App\Models\MasterChecklistItem;
+use App\Models\PptkSubkegiatanAssignment;
+use App\Models\SppdAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
 use Database\Seeders\MasterChecklistSeeder;
@@ -285,5 +287,129 @@ class RbacAuthorizationTest extends TestCase
             'kuitansi_ids' => [$kuitansi->id],
         ]);
         $resIllegalBundle->assertStatus(403);
+    }
+
+    public function test_pptk_without_subkegiatan_assignment_is_fail_closed(): void
+    {
+        $unassignedPptk = User::factory()->create([
+            'unit_kerja_id' => $this->unit->id,
+            'role' => 'PPTK_KEC',
+        ]);
+
+        $kuitansi = Kuitansi::create([
+            'unit_kerja_id' => $this->unit->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'user_id' => $this->operator->id,
+            'nomor_kuitansi' => 'KW-RBAC-FAILCLOSED-01',
+            'bulan_anggaran' => 2,
+            'tanggal_transaksi' => '2026-02-18',
+            'uraian' => 'Uji fail-closed PPTK tanpa assignment',
+            'nama_penerima' => 'CV Mitra Sejahtera',
+            'nominal_bruto' => 1000000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 1000000.00,
+            'status' => 'MENUNGGU_PPTK',
+        ]);
+
+        $this->assertFalse($unassignedPptk->canAccessPptkSubkegiatan($this->unit->id, $this->rekening->kode_sub_kegiatan));
+        $this->assertFalse($unassignedPptk->canAccessReceipt($kuitansi));
+
+        $this->actingAs($unassignedPptk)
+            ->getJson('/api/v1/receipts')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.data');
+
+        $this->actingAs($unassignedPptk)
+            ->getJson('/api/v1/verification/queue')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->actingAs($unassignedPptk)
+            ->getJson('/api/v1/budget/sub-activities')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->actingAs($unassignedPptk)
+            ->postJson("/api/v1/receipts/{$kuitansi->id}/pptk-approve", ['catatan' => 'Bypass'])
+            ->assertStatus(403);
+    }
+
+    public function test_pptk_kec_cannot_mutate_other_subkegiatan_sppd_assignment_and_pptk_kel_is_forbidden(): void
+    {
+        $kecamatan = UnitKerja::where('tipe', 'KECAMATAN')->firstOrFail();
+
+        $rekSubA = AnggaranRekening::create([
+            'unit_kerja_id' => $kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0091',
+            'nama_sub_kegiatan' => 'Sub A',
+            'kode_rekening' => '5.1.02.04.01.0001',
+            'nama_rekening' => 'Belanja Perjadin A',
+            'pagu_murni' => 10000000.00,
+            'pagu_perubahan' => 10000000.00,
+            'kategori_belanja' => 'B.4',
+            'is_leaf' => true,
+        ]);
+
+        $rekSubB = AnggaranRekening::create([
+            'unit_kerja_id' => $kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0092',
+            'nama_sub_kegiatan' => 'Sub B',
+            'kode_rekening' => '5.1.02.04.01.0001',
+            'nama_rekening' => 'Belanja Perjadin B',
+            'pagu_murni' => 10000000.00,
+            'pagu_perubahan' => 10000000.00,
+            'kategori_belanja' => 'B.4',
+            'is_leaf' => true,
+        ]);
+
+        $pptkSubA = User::factory()->create([
+            'unit_kerja_id' => $kecamatan->id,
+            'role' => 'PPTK_KEC',
+        ]);
+        PptkSubkegiatanAssignment::create([
+            'user_id' => $pptkSubA->id,
+            'unit_kerja_id' => $kecamatan->id,
+            'kode_sub_kegiatan' => $rekSubA->kode_sub_kegiatan,
+        ]);
+
+        $assignmentSubB = SppdAssignment::create([
+            'unit_kerja_id' => $kecamatan->id,
+            'user_id' => $this->verifikator->id,
+            'anggaran_rekening_id' => $rekSubB->id,
+            'maksud_perjalanan' => 'Koordinasi Sub B',
+            'tempat_berangkat' => 'Tarogong Kidul',
+            'tempat_tujuan' => 'Bandung',
+            'tanggal_berangkat' => '2026-10-05',
+            'tanggal_kembali' => '2026-10-05',
+            'pemberi_perintah_nama' => 'Camat',
+            'pemberi_perintah_jabatan' => 'Camat',
+            'status' => 'DRAFT',
+        ]);
+
+        $this->actingAs($pptkSubA)
+            ->deleteJson("/api/v1/sppd-assignments/{$assignmentSubB->id}")
+            ->assertStatus(403);
+
+        $kelurahan = UnitKerja::where('tipe', 'KELURAHAN')->firstOrFail();
+        $pptkKel = User::factory()->create([
+            'unit_kerja_id' => $kelurahan->id,
+            'role' => 'PPTK_KEL',
+        ]);
+        $assignmentKel = SppdAssignment::create([
+            'unit_kerja_id' => $kelurahan->id,
+            'user_id' => $this->operator->id,
+            'maksud_perjalanan' => 'Koordinasi Kelurahan',
+            'tempat_berangkat' => 'Kelurahan',
+            'tempat_tujuan' => 'Kecamatan',
+            'tanggal_berangkat' => '2026-10-06',
+            'tanggal_kembali' => '2026-10-06',
+            'pemberi_perintah_nama' => 'Lurah',
+            'pemberi_perintah_jabatan' => 'Lurah',
+            'status' => 'DRAFT',
+        ]);
+
+        $this->actingAs($pptkKel)
+            ->deleteJson("/api/v1/sppd-assignments/{$assignmentKel->id}")
+            ->assertStatus(403);
     }
 }

@@ -9,6 +9,7 @@ use App\Models\KuitansiItem;
 use App\Models\KuitansiLampiran;
 use App\Models\KuitansiPajak;
 use App\Models\MasterChecklistItem;
+use App\Models\PptkSubkegiatanAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
 use Database\Seeders\MasterChecklistSeeder;
@@ -78,6 +79,12 @@ class ReceiptLifecycleEndToEndTest extends TestCase
             'pagu_perubahan' => 50000000.00,
             'kategori_belanja' => 'B.1',
             'is_leaf' => true,
+        ]);
+
+        PptkSubkegiatanAssignment::create([
+            'user_id' => $this->pptk->id,
+            'unit_kerja_id' => $this->unit->id,
+            'kode_sub_kegiatan' => $this->rekening->kode_sub_kegiatan,
         ]);
 
         for ($m = 1; $m <= 12; $m++) {

@@ -245,7 +245,7 @@ class SppdAssignmentApiController extends Controller
 
     private function canMutate(?User $user, ?SppdAssignment $assignment = null): bool
     {
-        if (! $user || $user->isReadOnlyRole()) {
+        if (! $user || $user->isReadOnlyRole() || $user->role === 'PPTK_KEL') {
             return false;
         }
 
@@ -257,6 +257,23 @@ class SppdAssignmentApiController extends Controller
             return false;
         }
 
-        return $assignment === null || (int) $assignment->unit_kerja_id === (int) $user->unit_kerja_id;
+        if ($assignment === null) {
+            return true;
+        }
+
+        if ((int) $assignment->unit_kerja_id !== (int) $user->unit_kerja_id) {
+            return false;
+        }
+
+        if ($user->role === 'PPTK_KEC' && $assignment->anggaran_rekening_id !== null) {
+            $assignment->loadMissing('rekening');
+
+            return $user->canAccessPptkSubkegiatan(
+                (int) $assignment->unit_kerja_id,
+                (string) ($assignment->rekening?->kode_sub_kegiatan ?? '')
+            );
+        }
+
+        return true;
     }
 }

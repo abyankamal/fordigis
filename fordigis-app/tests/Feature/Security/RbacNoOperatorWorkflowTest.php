@@ -7,6 +7,7 @@ use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\KuitansiLampiran;
 use App\Models\MasterChecklistItem;
+use App\Models\PptkSubkegiatanAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -275,6 +276,11 @@ class RbacNoOperatorWorkflowTest extends TestCase
     {
         $pptkKel = User::factory()->create(['role' => 'PPTK_KEL', 'unit_kerja_id' => $this->kelurahanA->id]);
         $pptkKec = User::factory()->create(['role' => 'PPTK_KEC', 'unit_kerja_id' => $this->kecamatan->id]);
+        PptkSubkegiatanAssignment::create([
+            'user_id' => $pptkKec->id,
+            'unit_kerja_id' => $this->kecamatan->id,
+            'kode_sub_kegiatan' => $this->rekKecamatan->kode_sub_kegiatan,
+        ]);
 
         // 1. PPTK Kelurahan ditolak 403 saat mencoba membuat kuitansi
         $this->actingAs($pptkKel)

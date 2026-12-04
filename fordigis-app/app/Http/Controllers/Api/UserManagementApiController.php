@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\AnggaranAuditLog;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
+use App\Models\KuitansiPajak;
 use App\Models\KuitansiRiwayat;
 use App\Models\KuitansiVerifikasiChecklist;
 use App\Models\PengajuanSpj;
+use App\Models\PengajuanSpjDokumen;
 use App\Models\PptkSubkegiatanAssignment;
 use App\Models\SppdAssignment;
 use App\Models\UnitKerja;
@@ -248,7 +250,9 @@ class UserManagementApiController extends Controller
             || KuitansiRiwayat::where('user_id', $user->id)->exists()
             || KuitansiVerifikasiChecklist::where('verified_by', $user->id)->exists()
             || AnggaranAuditLog::where('user_id', $user->id)->exists()
-            || SppdAssignment::where('user_id', $user->id)->exists();
+            || SppdAssignment::where('user_id', $user->id)->exists()
+            || PengajuanSpjDokumen::where('uploaded_by', $user->id)->exists()
+            || KuitansiPajak::where('ntpn_updated_by', $user->id)->exists();
 
         if ($hasTransactions) {
             return response()->json([

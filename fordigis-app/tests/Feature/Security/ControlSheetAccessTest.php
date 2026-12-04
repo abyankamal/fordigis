@@ -4,6 +4,7 @@ namespace Tests\Feature\Security;
 
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
+use App\Models\PptkSubkegiatanAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
 use Database\Seeders\MasterChecklistSeeder;
@@ -70,6 +71,11 @@ class ControlSheetAccessTest extends TestCase
         $this->operator = User::factory()->create(['unit_kerja_id' => $this->kelurahan->id, 'role' => 'BPP']);
         $this->otherUnitOperator = User::factory()->create(['unit_kerja_id' => $this->otherKelurahan->id, 'role' => 'BPP']);
         $this->pptk = User::factory()->create(['unit_kerja_id' => $this->kelurahan->id, 'role' => 'PPTK_KEL']);
+        PptkSubkegiatanAssignment::create([
+            'user_id' => $this->pptk->id,
+            'unit_kerja_id' => $this->kelurahan->id,
+            'kode_sub_kegiatan' => $this->rekening->kode_sub_kegiatan,
+        ]);
         $this->lurah = User::factory()->create(['unit_kerja_id' => $this->kelurahan->id, 'role' => 'LURAH']);
         $this->bpp = User::factory()->create(['unit_kerja_id' => $this->kelurahan->id, 'role' => 'BPP']);
         $this->verifikator = User::factory()->create(['unit_kerja_id' => $this->kelurahan->id, 'role' => 'VERIFIKATOR']);

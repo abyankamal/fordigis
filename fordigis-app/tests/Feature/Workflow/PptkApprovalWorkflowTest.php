@@ -9,6 +9,7 @@ use App\Models\KuitansiLampiran;
 use App\Models\MasterChecklistItem;
 use App\Models\PengajuanSpj;
 use App\Models\PengajuanSpjItem;
+use App\Models\PptkSubkegiatanAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
 use Database\Seeders\MasterChecklistSeeder;
@@ -63,6 +64,12 @@ class PptkApprovalWorkflowTest extends TestCase
             'pagu_murni' => 50000000.00,
             'pagu_perubahan' => 50000000.00,
             'kategori_belanja' => 'B.1',
+        ]);
+
+        PptkSubkegiatanAssignment::create([
+            'user_id' => $this->pptk->id,
+            'unit_kerja_id' => $this->unit->id,
+            'kode_sub_kegiatan' => $this->rekening->kode_sub_kegiatan,
         ]);
 
         for ($b = 1; $b <= 12; $b++) {

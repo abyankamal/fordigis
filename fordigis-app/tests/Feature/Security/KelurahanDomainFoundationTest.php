@@ -175,9 +175,9 @@ class KelurahanDomainFoundationTest extends TestCase
         $this->assertFalse($pptkPemberdayaan->canAccessPptkSubkegiatan($this->kelurahanPataruman->id, '7.01.03.2.02.0002'));
         $this->assertTrue($pptkPemberdayaan->canAccessPptkSubkegiatan($this->kelurahanPataruman->id, '7.01.03.2.02.0003'));
 
-        // 1-PPTK fallback (0 assignment rows -> access all subkegiatan in own unit)
-        $this->assertTrue($pptkGeneral->canAccessPptkSubkegiatan($this->kelurahanPataruman->id, '7.01.03.2.02.0002'));
-        $this->assertTrue($pptkGeneral->canAccessPptkSubkegiatan($this->kelurahanPataruman->id, '7.01.03.2.02.0003'));
+        // Fail-closed: PPTK tanpa assignment tidak mendapat akses ke subkegiatan mana pun
+        $this->assertFalse($pptkGeneral->canAccessPptkSubkegiatan($this->kelurahanPataruman->id, '7.01.03.2.02.0002'));
+        $this->assertFalse($pptkGeneral->canAccessPptkSubkegiatan($this->kelurahanPataruman->id, '7.01.03.2.02.0003'));
         $this->assertFalse($pptkGeneral->canAccessPptkSubkegiatan($this->kelurahanSukagalih->id, '7.01.03.2.02.0002'));
     }
 

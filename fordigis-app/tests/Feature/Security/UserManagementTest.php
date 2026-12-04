@@ -2,6 +2,11 @@
 
 namespace Tests\Feature\Security;
 
+use App\Models\AnggaranRekening;
+use App\Models\Kuitansi;
+use App\Models\KuitansiPajak;
+use App\Models\PengajuanSpj;
+use App\Models\PengajuanSpjDokumen;
 use App\Models\PptkSubkegiatanAssignment;
 use App\Models\SppdAssignment;
 use App\Models\UnitKerja;
@@ -321,6 +326,90 @@ class UserManagementTest extends TestCase
 
         $this->actingAs($this->adminUser)
             ->deleteJson('/api/v1/users/'.$sppdCreator->id)
+            ->assertStatus(422);
+    }
+
+    public function test_admin_cannot_delete_user_who_uploaded_bundle_doc_or_updated_tax_ntpn(): void
+    {
+        $docUploader = User::factory()->create([
+            'role' => 'BPP',
+            'unit_kerja_id' => $this->pataruman->id,
+        ]);
+
+        $bundle = PengajuanSpj::create([
+            'nomor_bundel' => 'BND-LPJ_BPP/2026/05/0099',
+            'unit_kerja_id' => $this->pataruman->id,
+            'user_id' => $this->operatorUser->id,
+            'jenis_bundel' => 'LPJ_BPP',
+            'tahun_anggaran' => 2026,
+            'bulan_periode' => 5,
+            'total_bruto' => 0,
+            'total_pajak' => 0,
+            'total_neto' => 0,
+            'status_bundel' => 'DRAFT',
+        ]);
+
+        PengajuanSpjDokumen::create([
+            'pengajuan_spj_id' => $bundle->id,
+            'kode_dokumen' => 'A_01',
+            'nama_dokumen' => 'Nota Pencairan Dana (NPD)',
+            'file_path' => 'bundles/2026/npd.pdf',
+            'file_name' => 'npd.pdf',
+            'file_size' => 1024,
+            'mime_type' => 'application/pdf',
+            'uploaded_by' => $docUploader->id,
+        ]);
+
+        $this->actingAs($this->adminUser)
+            ->deleteJson('/api/v1/users/'.$docUploader->id)
+            ->assertStatus(422);
+
+        $ntpnUpdater = User::factory()->create([
+            'role' => 'BPP',
+            'unit_kerja_id' => $this->pataruman->id,
+        ]);
+
+        $rekening = AnggaranRekening::create([
+            'unit_kerja_id' => $this->pataruman->id,
+            'kode_sub_kegiatan' => '7.01.03.2.02.0001',
+            'nama_sub_kegiatan' => 'Subkegiatan Test',
+            'kode_rekening' => '5.1.02.01.01.0024',
+            'nama_rekening' => 'Belanja ATK',
+            'pagu_murni' => 10000000,
+            'pagu_perubahan' => 10000000,
+            'kategori_belanja' => 'B.1',
+            'is_leaf' => true,
+        ]);
+
+        $kuitansi = Kuitansi::create([
+            'unit_kerja_id' => $this->pataruman->id,
+            'anggaran_rekening_id' => $rekening->id,
+            'user_id' => $this->operatorUser->id,
+            'nomor_kuitansi' => 'KW-UM-TAX-01',
+            'bulan_anggaran' => 5,
+            'tanggal_transaksi' => '2026-05-10',
+            'uraian' => 'ATK',
+            'nama_penerima' => 'Toko A',
+            'nominal_bruto' => 1000000,
+            'total_pajak' => 0,
+            'nominal_neto' => 1000000,
+            'status' => 'DRAFT',
+        ]);
+
+        KuitansiPajak::create([
+            'kuitansi_id' => $kuitansi->id,
+            'kode_pajak' => 'PPN_11',
+            'nama_pajak' => 'PPN 11%',
+            'tarif' => 0.11,
+            'tipe_tarif' => 'PERSENTASE_DPP',
+            'dpp' => 1000000,
+            'nominal' => 110000,
+            'ntpn' => 'NTPN123456',
+            'ntpn_updated_by' => $ntpnUpdater->id,
+        ]);
+
+        $this->actingAs($this->adminUser)
+            ->deleteJson('/api/v1/users/'.$ntpnUpdater->id)
             ->assertStatus(422);
     }
 }
