@@ -211,4 +211,22 @@ class PegawaiCrudTest extends TestCase
         $this->assertSame($pegawaiA->id, $items[0]['id']);
         $this->assertArrayNotHasKey('nik', $items[0]);
     }
+
+    public function test_search_dash_does_not_match_all_records(): void
+    {
+        Pegawai::create([
+            'unit_kerja_id' => $this->kelurahanA->id,
+            'status_kepegawaian' => 'ASN',
+            'nip' => '199001012020121001',
+            'nama' => 'Ahmad Pegawai',
+            'jabatan' => 'Staf',
+            'is_active' => true,
+        ]);
+
+        $res = $this->actingAs($this->bppA)
+            ->getJson('/api/v1/pegawai?search=-')
+            ->assertOk();
+
+        $this->assertCount(0, $res->json('data.data'));
+    }
 }

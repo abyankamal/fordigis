@@ -98,6 +98,10 @@ class UserManagementApiController extends Controller
             return $forbidden;
         }
 
+        if ($request->has('username')) {
+            $request->merge(['username' => strtolower(trim((string) $request->input('username')))]);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'username' => ['required', 'string', 'max:60', 'regex:/^[a-zA-Z0-9._-]+$/', 'unique:users,username'],
@@ -108,15 +112,20 @@ class UserManagementApiController extends Controller
             'nip' => 'nullable|string|max:50',
             'jabatan' => 'nullable|string|max:100',
             'sub_kegiatan_codes' => 'nullable|array',
-            'sub_kegiatan_codes.*' => 'string',
+            'sub_kegiatan_codes.*' => [
+                'string',
+                Rule::exists('anggaran_rekening', 'kode_sub_kegiatan')
+                    ->where('unit_kerja_id', $request->input('unit_kerja_id')),
+            ],
         ]);
 
         $this->validateRoleUnitCompatibility($validated['role'], (int) $validated['unit_kerja_id']);
+        $subKegiatanCodes = array_values(array_unique($validated['sub_kegiatan_codes'] ?? []));
 
-        return DB::transaction(function () use ($validated) {
+        return DB::transaction(function () use ($validated, $subKegiatanCodes) {
             $user = User::create([
                 'name' => $validated['name'],
-                'username' => strtolower($validated['username']),
+                'username' => $validated['username'],
                 'email' => $validated['email'] ?? null,
                 'password' => Hash::make($validated['password']),
                 'role' => $validated['role'],
@@ -125,8 +134,8 @@ class UserManagementApiController extends Controller
                 'jabatan' => $validated['jabatan'] ?? null,
             ]);
 
-            if ($user->isPptkRole() && ! empty($validated['sub_kegiatan_codes'])) {
-                foreach ($validated['sub_kegiatan_codes'] as $code) {
+            if ($user->isPptkRole() && ! empty($subKegiatanCodes)) {
+                foreach ($subKegiatanCodes as $code) {
                     PptkSubkegiatanAssignment::create([
                         'user_id' => $user->id,
                         'unit_kerja_id' => $user->unit_kerja_id,
@@ -154,6 +163,10 @@ class UserManagementApiController extends Controller
 
         $user = User::findOrFail($id);
 
+        if ($request->has('username')) {
+            $request->merge(['username' => strtolower(trim((string) $request->input('username')))]);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'username' => ['required', 'string', 'max:60', 'regex:/^[a-zA-Z0-9._-]+$/', Rule::unique('users', 'username')->ignore($user->id)],
@@ -164,10 +177,15 @@ class UserManagementApiController extends Controller
             'nip' => 'nullable|string|max:50',
             'jabatan' => 'nullable|string|max:100',
             'sub_kegiatan_codes' => 'nullable|array',
-            'sub_kegiatan_codes.*' => 'string',
+            'sub_kegiatan_codes.*' => [
+                'string',
+                Rule::exists('anggaran_rekening', 'kode_sub_kegiatan')
+                    ->where('unit_kerja_id', $request->input('unit_kerja_id')),
+            ],
         ]);
 
         $this->validateRoleUnitCompatibility($validated['role'], (int) $validated['unit_kerja_id']);
+        $subKegiatanCodes = array_values(array_unique($validated['sub_kegiatan_codes'] ?? []));
 
         if ($user->id === $request->user()->id
             && ($validated['role'] !== $user->role || (int) $validated['unit_kerja_id'] !== (int) $user->unit_kerja_id)
@@ -180,10 +198,30 @@ class UserManagementApiController extends Controller
             ], 422);
         }
 
-        return DB::transaction(function () use ($user, $validated) {
+        return DB::transaction(function () use ($user, $validated, $subKegiatanCodes) {
+            $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedUser->isVerifierSkpdRole() && ! in_array($validated['role'], ['VERIFIKATOR', 'SEKMAT'], true)) {
+                $remainingAdmins = User::whereIn('role', ['VERIFIKATOR', 'SEKMAT'])
+                    ->where('id', '!=', $lockedUser->id)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->pluck('id')
+                    ->count();
+
+                if ($remainingAdmins === 0) {
+                    return response()->json([
+                        'success' => false,
+                        'error' => [
+                            'message' => 'Tidak dapat menurunkan peran administrator terakhir (VERIFIKATOR/SEKMAT).',
+                        ],
+                    ], 422);
+                }
+            }
+
             $updateData = [
                 'name' => $validated['name'],
-                'username' => strtolower($validated['username']),
+                'username' => $validated['username'],
                 'email' => $validated['email'] ?? null,
                 'role' => $validated['role'],
                 'unit_kerja_id' => $validated['unit_kerja_id'],
@@ -195,28 +233,28 @@ class UserManagementApiController extends Controller
                 $updateData['password'] = Hash::make($validated['password']);
             }
 
-            $user->update($updateData);
+            $lockedUser->update($updateData);
 
-            if ($user->isPptkRole()) {
-                PptkSubkegiatanAssignment::where('user_id', $user->id)->delete();
+            if ($lockedUser->isPptkRole()) {
+                PptkSubkegiatanAssignment::where('user_id', $lockedUser->id)->delete();
 
-                if (! empty($validated['sub_kegiatan_codes'])) {
-                    foreach ($validated['sub_kegiatan_codes'] as $code) {
+                if (! empty($subKegiatanCodes)) {
+                    foreach ($subKegiatanCodes as $code) {
                         PptkSubkegiatanAssignment::create([
-                            'user_id' => $user->id,
-                            'unit_kerja_id' => $user->unit_kerja_id,
+                            'user_id' => $lockedUser->id,
+                            'unit_kerja_id' => $lockedUser->unit_kerja_id,
                             'kode_sub_kegiatan' => $code,
                         ]);
                     }
                 }
             } else {
-                PptkSubkegiatanAssignment::where('user_id', $user->id)->delete();
+                PptkSubkegiatanAssignment::where('user_id', $lockedUser->id)->delete();
             }
 
             return response()->json([
                 'success' => true,
                 'message' => 'Data pengguna berhasil diperbarui.',
-                'data' => $user->load(['unitKerja', 'pptkSubkegiatanAssignments']),
+                'data' => $lockedUser->load(['unitKerja', 'pptkSubkegiatanAssignments']),
             ]);
         });
     }

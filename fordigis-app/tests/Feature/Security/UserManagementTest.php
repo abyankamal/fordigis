@@ -444,4 +444,42 @@ class UserManagementTest extends TestCase
             ->deleteJson('/api/v1/users/'.$bundleDocUpdater->id)
             ->assertStatus(422);
     }
+
+    public function test_case_insensitive_username_returns_422_and_last_admin_demotion_is_blocked(): void
+    {
+        // Username beda kapitalisasi yang sudah ada -> 422 (bukan 500 PG16)
+        $this->actingAs($this->adminUser)->postJson('/api/v1/users', [
+            'name' => 'Duplikat Kapital',
+            'username' => strtoupper($this->operatorUser->username),
+            'password' => 'password123',
+            'role' => 'BPP',
+            'unit_kerja_id' => $this->pataruman->id,
+        ])->assertStatus(422)->assertJsonValidationErrors(['username']);
+
+        // sub_kegiatan_codes yang tidak ada di anggaran_rekening unit terkait -> 422
+        $this->actingAs($this->adminUser)->postJson('/api/v1/users', [
+            'name' => 'PPTK Kode Salah',
+            'username' => 'pptk.kodesalah',
+            'password' => 'password123',
+            'role' => 'PPTK_KEL',
+            'unit_kerja_id' => $this->pataruman->id,
+            'sub_kegiatan_codes' => ['7.01.99.9.99.9999'],
+        ])->assertStatus(422);
+
+        // Demosi admin terakhir (saat hanya tersisa 1 VERIFIKATOR/SEKMAT) ditolak 422
+        $otherAdmin = User::factory()->create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'role' => 'SEKMAT',
+        ]);
+        User::whereIn('role', ['VERIFIKATOR', 'SEKMAT'])
+            ->where('id', '!=', $otherAdmin->id)
+            ->update(['role' => 'BP']);
+
+        $this->actingAs($this->adminUser)->putJson('/api/v1/users/'.$otherAdmin->id, [
+            'name' => $otherAdmin->name,
+            'username' => $otherAdmin->username,
+            'role' => 'BP',
+            'unit_kerja_id' => $this->kecamatan->id,
+        ])->assertStatus(422);
+    }
 }

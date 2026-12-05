@@ -88,7 +88,7 @@ class PegawaiApiController extends Controller
     public function store(Request $request): JsonResponse
     {
         $user = $request->user();
-        if ($forbidden = $this->ensureScopedAccess($user)) {
+        if ($forbidden = $this->ensureMutateAccess($user)) {
             return $forbidden;
         }
 
@@ -144,7 +144,7 @@ class PegawaiApiController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         $user = $request->user();
-        if ($forbidden = $this->ensureScopedAccess($user)) {
+        if ($forbidden = $this->ensureMutateAccess($user)) {
             return $forbidden;
         }
 
@@ -215,7 +215,7 @@ class PegawaiApiController extends Controller
     public function destroy(Request $request, int $id): JsonResponse
     {
         $user = $request->user();
-        if ($forbidden = $this->ensureScopedAccess($user)) {
+        if ($forbidden = $this->ensureMutateAccess($user)) {
             return $forbidden;
         }
 
@@ -240,6 +240,19 @@ class PegawaiApiController extends Controller
         $pegawai->delete();
 
         return $this->successResponse(null, 'Data pegawai berhasil dihapus');
+    }
+
+    private function ensureMutateAccess(?User $user): ?JsonResponse
+    {
+        if ($forbidden = $this->ensureScopedAccess($user)) {
+            return $forbidden;
+        }
+
+        if ($user->isReadOnlyRole()) {
+            return $this->errorResponse('FORBIDDEN', 'Role Anda hanya memiliki akses baca.', null, 403);
+        }
+
+        return null;
     }
 
     /**
@@ -271,13 +284,16 @@ class PegawaiApiController extends Controller
         $normalizedNip = Pegawai::normalizeNip($trimmed);
         $likeOperator = $query->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
         $keyword = '%'.$trimmed.'%';
-        $nipKeyword = '%'.$normalizedNip.'%';
 
-        $query->where(function ($q) use ($likeOperator, $keyword, $nipKeyword) {
+        $query->where(function ($q) use ($likeOperator, $keyword, $normalizedNip) {
             $q->where('nama', $likeOperator, $keyword)
-                ->orWhere('nip', $likeOperator, $nipKeyword)
-                ->orWhere('nik', $likeOperator, $nipKeyword)
                 ->orWhere('jabatan', $likeOperator, $keyword);
+
+            if (filled($normalizedNip)) {
+                $nipKeyword = '%'.$normalizedNip.'%';
+                $q->orWhere('nip', $likeOperator, $nipKeyword)
+                    ->orWhere('nik', $likeOperator, $nipKeyword);
+            }
         });
     }
 }
