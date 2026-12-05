@@ -431,5 +431,46 @@ class RekapBelanjaOperasiReportAndExportTest extends TestCase
         $this->actingAs($bp)
             ->getJson('/api/v1/rekap-belanja-operasi?tanggal_dari=2025-11-01&tanggal_sampai=2026-02-28')
             ->assertStatus(422);
+
+        $this->actingAs($bp)
+            ->getJson('/api/v1/rekap-belanja-operasi/export?tanggal_dari=2025-11-01&tanggal_sampai=2026-02-28&format=xlsx')
+            ->assertStatus(422);
+    }
+
+    public function test_inactive_pos_appears_in_unmapped_drilldown(): void
+    {
+        $bp = User::factory()->create(['role' => 'BP', 'unit_kerja_id' => $this->kecamatan->id]);
+
+        $inactivePos = MasterRekapBelanjaOperasi::create([
+            'kode' => 'OP-NONAKTIF',
+            'nama' => 'Pos Nonaktif',
+            'urutan' => 1,
+            'is_active' => false,
+        ]);
+
+        RekapBelanjaOperasiRekening::create([
+            'master_rekap_id' => $inactivePos->id,
+            'kode_rekening' => '5.1.02.04.01.0001',
+        ]);
+
+        AnggaranRekening::create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'tahun_anggaran' => 2026,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0099',
+            'nama_sub_kegiatan' => 'Perjadin Kecamatan',
+            'kode_rekening' => '5.1.02.04.01.0001',
+            'nama_rekening' => 'Belanja Perjalanan Dinas Biasa',
+            'pagu_murni' => 5_000_000,
+            'pagu_perubahan' => 5_000_000,
+            'kategori_belanja' => 'B.4',
+            'is_leaf' => true,
+        ]);
+
+        $drill = $this->actingAs($bp)
+            ->getJson("/api/v1/rekap-belanja-operasi/drilldown?pos_key=unmapped&unit_kerja_id={$this->kecamatan->id}&bulan_dari=1&bulan_sampai=12")
+            ->assertOk();
+
+        $rekeningCodes = collect($drill->json('data.rekenings'))->pluck('kode_rekening')->all();
+        $this->assertContains('5.1.02.04.01.0001', $rekeningCodes);
     }
 }

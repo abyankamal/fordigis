@@ -69,14 +69,21 @@ class RekapBelanjaOperasiReportApiController extends Controller
      */
     public function export(Request $request): Response
     {
-        $filters = $this->validateFilters($request, withFormat: true);
-        $format = strtolower((string) $request->input('format', 'xlsx'));
+        try {
+            $filters = $this->validateFilters($request, withFormat: true);
+            $format = strtolower((string) $request->input('format', 'xlsx'));
 
-        if ($format === 'pdf') {
-            return $this->exportService->downloadPdfExport($request->user(), $filters);
+            if ($format === 'pdf') {
+                return $this->exportService->downloadPdfExport($request->user(), $filters);
+            }
+
+            return $this->exportService->streamXlsxExport($request->user(), $filters);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
-
-        return $this->exportService->streamXlsxExport($request->user(), $filters);
     }
 
     /**

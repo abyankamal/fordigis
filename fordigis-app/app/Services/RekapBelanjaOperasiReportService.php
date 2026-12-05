@@ -282,9 +282,9 @@ class RekapBelanjaOperasiReportService
 
         if (isset($filters['master_rekap_id']) && $filters['master_rekap_id'] !== '') {
             if ($filters['master_rekap_id'] === 'unmapped') {
-                $query->whereNull('rbor.master_rekap_id');
+                $query->whereNull('mrbo.id');
             } else {
-                $query->where('rbor.master_rekap_id', (int) $filters['master_rekap_id']);
+                $query->where('mrbo.id', (int) $filters['master_rekap_id']);
             }
         }
 
