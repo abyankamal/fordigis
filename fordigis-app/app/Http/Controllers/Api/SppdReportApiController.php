@@ -86,6 +86,11 @@ class SppdReportApiController extends Controller
      */
     public function checkConflict(Request $request): JsonResponse
     {
+        $user = $request->user();
+        if (! $user || $user->isReadOnlyRole()) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memeriksa bentrok jadwal SPPD.', null, 403);
+        }
+
         $validated = $request->validate([
             'exclude_kuitansi_id' => ['nullable', 'integer'],
             'sppd_peserta' => ['nullable', 'array'],
@@ -94,9 +99,17 @@ class SppdReportApiController extends Controller
             'sppd_peserta.*.tanggal_pulang' => ['required_with:sppd_peserta', 'date', 'after_or_equal:sppd_peserta.*.tanggal_berangkat'],
         ]);
 
+        $peserta = $validated['sppd_peserta'] ?? [];
+        $pegawaiIds = array_column($peserta, 'pegawai_id');
+        if ($this->sppdService->hasForeignUnitPegawai($user, $pegawaiIds)) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memeriksa jadwal pegawai unit kerja lain.', null, 403);
+        }
+
         $conflicts = $this->sppdService->findConflicts(
-            $validated['sppd_peserta'] ?? [],
-            isset($validated['exclude_kuitansi_id']) ? (int) $validated['exclude_kuitansi_id'] : null
+            $peserta,
+            isset($validated['exclude_kuitansi_id']) ? (int) $validated['exclude_kuitansi_id'] : null,
+            null,
+            $user
         );
 
         return $this->successResponse([

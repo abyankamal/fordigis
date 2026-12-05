@@ -386,4 +386,100 @@ class SppdScheduleConflictTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['peserta.0.pegawai_id']);
     }
+
+    public function test_check_conflict_endpoints_reject_foreign_unit_pegawai_and_redact_cross_unit_metadata(): void
+    {
+        $unitB = UnitKerja::create([
+            'kode_unit' => '7.01.02',
+            'nama_unit' => 'Kelurahan Sukakarya',
+            'tipe' => 'KELURAHAN',
+            'is_active' => true,
+        ]);
+
+        $pegawaiUnitB = Pegawai::create([
+            'unit_kerja_id' => $unitB->id,
+            'nama' => 'Pegawai Unit B',
+            'nip' => '199202022020121002',
+            'jabatan' => 'Staf',
+            'golongan' => 'III/a',
+            'is_active' => true,
+        ]);
+
+        // BPP Unit A ditolak 403 saat mengecek pegawai Unit B
+        $this->actingAs($this->bppA)
+            ->postJson('/api/v1/sppd/check-conflict', [
+                'sppd_peserta' => [
+                    [
+                        'pegawai_id' => $pegawaiUnitB->id,
+                        'tanggal_berangkat' => '2026-07-01',
+                        'tanggal_pulang' => '2026-07-02',
+                    ],
+                ],
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($this->bppA)
+            ->postJson('/api/v1/sppd-assignments/check-conflicts', [
+                'tanggal_berangkat' => '2026-07-01',
+                'tanggal_kembali' => '2026-07-02',
+                'peserta' => [
+                    ['pegawai_id' => $pegawaiUnitB->id],
+                ],
+            ])
+            ->assertForbidden();
+
+        // Jika pegawai Unit A bentrok dengan kuitansi Unit B, metadata Unit B tetap ter-redaksi
+        $rekB = AnggaranRekening::create([
+            'unit_kerja_id' => $unitB->id,
+            'kode_sub_kegiatan' => '7.01.02.2.01.0001',
+            'nama_sub_kegiatan' => 'Sub Kegiatan Rahasia B',
+            'kode_rekening' => '5.1.02.04.01.0001',
+            'nama_rekening' => 'Belanja Perjadin',
+            'pagu_murni' => 10000000,
+            'pagu_perubahan' => 10000000,
+            'kategori_belanja' => 'B.4',
+            'is_leaf' => true,
+        ]);
+
+        $userB = User::factory()->create(['unit_kerja_id' => $unitB->id, 'role' => 'BPP']);
+        $kuitansiB = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-RAHASIA-B-001',
+            'unit_kerja_id' => $unitB->id,
+            'anggaran_rekening_id' => $rekB->id,
+            'user_id' => $userB->id,
+            'bulan_anggaran' => 7,
+            'tanggal_transaksi' => '2026-07-05',
+            'uraian' => 'Perjadin Unit B',
+            'nama_penerima' => 'Pelaksana',
+            'nominal_bruto' => 250000,
+            'total_pajak' => 0,
+            'nominal_neto' => 250000,
+            'status' => 'MENUNGGU_VERIFIKASI',
+        ]);
+
+        KuitansiSppdPeserta::create([
+            'kuitansi_id' => $kuitansiB->id,
+            'pegawai_id' => $this->pegawai1->id,
+            'tanggal_berangkat' => '2026-07-05',
+            'tanggal_pulang' => '2026-07-06',
+        ]);
+
+        $res = $this->actingAs($this->bppA)
+            ->postJson('/api/v1/sppd/check-conflict', [
+                'sppd_peserta' => [
+                    [
+                        'pegawai_id' => $this->pegawai1->id,
+                        'tanggal_berangkat' => '2026-07-05',
+                        'tanggal_pulang' => '2026-07-06',
+                    ],
+                ],
+            ])
+            ->assertOk();
+
+        $conflict = $res->json('data.conflicts.0');
+        $this->assertNull($conflict['kuitansi_id']);
+        $this->assertNull($conflict['nomor_kuitansi']);
+        $this->assertNull($conflict['sub_kegiatan']);
+        $this->assertStringNotContainsString('KW-RAHASIA-B-001', $conflict['message']);
+    }
 }

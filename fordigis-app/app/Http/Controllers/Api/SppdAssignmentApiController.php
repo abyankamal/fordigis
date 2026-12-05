@@ -158,11 +158,17 @@ class SppdAssignmentApiController extends Controller
             'peserta.*.pegawai_id' => ['required', 'integer', 'exists:pegawai,id'],
         ]);
 
+        $pegawaiIds = array_column($validated['peserta'], 'pegawai_id');
+        if ($this->scheduleService->hasForeignUnitPegawai($user, $pegawaiIds)) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memeriksa jadwal pegawai unit kerja lain.', null, 403);
+        }
+
         $payload = $this->assignmentService->buildSchedulePayload($validated['peserta'], $validated);
         $conflicts = $this->scheduleService->findConflicts(
             $payload,
             $validated['exclude_kuitansi_id'] ?? null,
-            $validated['exclude_sppd_assignment_id'] ?? null
+            $validated['exclude_sppd_assignment_id'] ?? null,
+            $user
         );
 
         return $this->successResponse([

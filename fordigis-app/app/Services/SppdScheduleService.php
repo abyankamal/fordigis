@@ -7,6 +7,7 @@ use App\Models\Kuitansi;
 use App\Models\KuitansiSppdPeserta;
 use App\Models\Pegawai;
 use App\Models\SppdPeserta;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,29 @@ class SppdScheduleService
         return str_starts_with(trim((string) $rekening->kode_rekening), '5.1.02.04');
     }
 
+    public function hasForeignUnitPegawai(User $user, array $pegawaiIds): bool
+    {
+        if ($user->isSkpdWide()) {
+            return false;
+        }
+
+        $ids = array_values(array_unique(array_filter(array_map('intval', $pegawaiIds), fn ($id) => $id > 0)));
+        if (empty($ids)) {
+            return false;
+        }
+
+        if ($user->unit_kerja_id === null) {
+            return true;
+        }
+
+        return Pegawai::whereIn('id', $ids)
+            ->where(function ($q) use ($user) {
+                $q->whereNull('unit_kerja_id')
+                    ->orWhere('unit_kerja_id', '!=', $user->unit_kerja_id);
+            })
+            ->exists();
+    }
+
     /**
      * Mencari potensi bentrok jadwal (overlap tanggal atau duplikat peserta) lintas Sub Kegiatan & Unit Kerja.
      *
@@ -51,7 +75,8 @@ class SppdScheduleService
     public function findConflicts(
         array $participants,
         ?int $excludeKuitansiId = null,
-        ?int $excludeSppdAssignmentId = null
+        ?int $excludeSppdAssignmentId = null,
+        ?User $viewer = null
     ): array {
         if (empty($participants)) {
             return [];
@@ -165,7 +190,10 @@ class SppdScheduleService
                 }
 
                 $kuitansiBentrok = $overlapping->kuitansi;
-                $subKegiatan = $kuitansiBentrok->rekening?->nama_sub_kegiatan ?? '-';
+                $isCrossUnitRedacted = $viewer !== null
+                    && ! $viewer->isSkpdWide()
+                    && (int) $kuitansiBentrok->unit_kerja_id !== (int) $viewer->unit_kerja_id;
+                $subKegiatan = $isCrossUnitRedacted ? null : ($kuitansiBentrok->rekening?->nama_sub_kegiatan ?? '-');
                 $tglMulai = $overlapping->tanggal_berangkat?->format('d/m/Y') ?? $start;
                 $tglSelesai = $overlapping->tanggal_pulang?->format('d/m/Y') ?? $end;
 
@@ -176,13 +204,15 @@ class SppdScheduleService
                     'pegawai_nip' => $pegawai?->nip ?? '-',
                     'type' => 'SCHEDULE_OVERLAP',
                     'source' => 'KUITANSI',
-                    'kuitansi_id' => $kuitansiBentrok->id,
-                    'nomor_kuitansi' => $kuitansiBentrok->nomor_kuitansi,
+                    'kuitansi_id' => $isCrossUnitRedacted ? null : $kuitansiBentrok->id,
+                    'nomor_kuitansi' => $isCrossUnitRedacted ? null : $kuitansiBentrok->nomor_kuitansi,
                     'sub_kegiatan' => $subKegiatan,
                     'unit_kerja' => $kuitansiBentrok->unitKerja?->nama_unit ?? '-',
                     'tanggal_berangkat' => $overlapping->tanggal_berangkat?->toDateString(),
                     'tanggal_pulang' => $overlapping->tanggal_pulang?->toDateString(),
-                    'message' => "{$nama} ({$nipLabel}) sudah terjadwal berangkat pada {$tglMulai} s/d {$tglSelesai} di Kuitansi {$kuitansiBentrok->nomor_kuitansi} ({$subKegiatan}).",
+                    'message' => $isCrossUnitRedacted
+                        ? "{$nama} ({$nipLabel}) sudah terjadwal berangkat pada {$tglMulai} s/d {$tglSelesai} di unit kerja lain."
+                        : "{$nama} ({$nipLabel}) sudah terjadwal berangkat pada {$tglMulai} s/d {$tglSelesai} di Kuitansi {$kuitansiBentrok->nomor_kuitansi} ({$subKegiatan}).",
                 ];
             }
 
@@ -204,6 +234,9 @@ class SppdScheduleService
                     continue;
                 }
 
+                $isCrossUnitRedacted = $viewer !== null
+                    && ! $viewer->isSkpdWide()
+                    && (int) $assignmentBentrok->unit_kerja_id !== (int) $viewer->unit_kerja_id;
                 $nomorSt = $assignmentBentrok->nomor_surat_tugas ?: "Penugasan #{$assignmentBentrok->id}";
                 $tglMulai = $assignmentBentrok->tanggal_berangkat?->format('d/m/Y') ?? $start;
                 $tglSelesai = $assignmentBentrok->tanggal_kembali?->format('d/m/Y') ?? $end;
@@ -215,13 +248,15 @@ class SppdScheduleService
                     'pegawai_nip' => $pegawai?->nip ?? '-',
                     'type' => 'SCHEDULE_OVERLAP',
                     'source' => 'SPPD_ASSIGNMENT',
-                    'sppd_assignment_id' => $assignmentBentrok->id,
-                    'nomor_surat_tugas' => $nomorSt,
-                    'sub_kegiatan' => $assignmentBentrok->rekening?->nama_sub_kegiatan ?? '-',
+                    'sppd_assignment_id' => $isCrossUnitRedacted ? null : $assignmentBentrok->id,
+                    'nomor_surat_tugas' => $isCrossUnitRedacted ? null : $nomorSt,
+                    'sub_kegiatan' => $isCrossUnitRedacted ? null : ($assignmentBentrok->rekening?->nama_sub_kegiatan ?? '-'),
                     'unit_kerja' => $assignmentBentrok->unitKerja?->nama_unit ?? '-',
                     'tanggal_berangkat' => $assignmentBentrok->tanggal_berangkat?->toDateString(),
                     'tanggal_pulang' => $assignmentBentrok->tanggal_kembali?->toDateString(),
-                    'message' => "{$nama} ({$nipLabel}) sudah terjadwal berangkat pada {$tglMulai} s/d {$tglSelesai} di Penugasan SPPD {$nomorSt}.",
+                    'message' => $isCrossUnitRedacted
+                        ? "{$nama} ({$nipLabel}) sudah terjadwal berangkat pada {$tglMulai} s/d {$tglSelesai} di unit kerja lain."
+                        : "{$nama} ({$nipLabel}) sudah terjadwal berangkat pada {$tglMulai} s/d {$tglSelesai} di Penugasan SPPD {$nomorSt}.",
                 ];
             }
         }
