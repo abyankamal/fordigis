@@ -361,4 +361,72 @@ class TaxSettlementAndSbmIntegrationTest extends TestCase
             ->deleteJson("/api/v1/users/{$targetUser->id}")
             ->assertStatus(422);
     }
+
+    public function test_tax_settlement_rejects_invalid_ntpn_bea_meterai_and_revisi_mayor(): void
+    {
+        $kuitansi = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-NTPN-VAL-001',
+            'unit_kerja_id' => $this->kecamatan->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'user_id' => $this->bp->id,
+            'bulan_anggaran' => 3,
+            'tanggal_transaksi' => '2026-03-10',
+            'uraian' => 'Belanja Validasi NTPN',
+            'nama_penerima' => 'CV Valid',
+            'nominal_bruto' => 6000000,
+            'total_pajak' => 594595,
+            'nominal_neto' => 5405405,
+            'status' => 'REVISI_MAYOR',
+        ]);
+
+        $ppnRow = KuitansiPajak::create([
+            'kuitansi_id' => $kuitansi->id,
+            'kode_pajak' => 'PPN_11',
+            'nama_pajak' => 'PPN 11%',
+            'tarif' => 0.11,
+            'nominal' => 594595,
+        ]);
+
+        $meteraiRow = KuitansiPajak::create([
+            'kuitansi_id' => $kuitansi->id,
+            'kode_pajak' => 'BEA_METERAI',
+            'nama_pajak' => 'Bea Meterai',
+            'tarif' => 0,
+            'nominal' => 10000,
+        ]);
+
+        // REVISI_MAYOR ditolak
+        $this->actingAs($this->bp)
+            ->postJson("/api/v1/receipts/{$kuitansi->id}/tax-settlement", [
+                'kuitansi_pajak_id' => $ppnRow->id,
+                'ntpn' => '1234567890ABCDEF',
+            ])
+            ->assertStatus(422);
+
+        $kuitansi->update(['status' => 'LOLOS_VERIFIKASI']);
+
+        // NTPN terlalu pendek ("x") ditolak
+        $this->actingAs($this->bp)
+            ->postJson("/api/v1/receipts/{$kuitansi->id}/tax-settlement", [
+                'kuitansi_pajak_id' => $ppnRow->id,
+                'ntpn' => 'x',
+            ])
+            ->assertStatus(422);
+
+        // BEA_METERAI ditolak
+        $this->actingAs($this->bp)
+            ->postJson("/api/v1/receipts/{$kuitansi->id}/tax-settlement", [
+                'kuitansi_pajak_id' => $meteraiRow->id,
+                'ntpn' => '1234567890ABCDEF',
+            ])
+            ->assertStatus(422);
+
+        // NTPN / bukti bayar valid diterima
+        $this->actingAs($this->bp)
+            ->postJson("/api/v1/receipts/{$kuitansi->id}/tax-settlement", [
+                'kuitansi_pajak_id' => $ppnRow->id,
+                'ntpn' => 'PBJT-2026/001234',
+            ])
+            ->assertOk();
+    }
 }

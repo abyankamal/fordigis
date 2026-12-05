@@ -222,8 +222,18 @@ class ReceiptService
     private function isAutoNumberUniqueViolation(QueryException $e, string $column): bool
     {
         $isUniqueCode = in_array((string) $e->getCode(), ['23000', '23505'], true);
+        if (! $isUniqueCode) {
+            return false;
+        }
 
-        return $isUniqueCode && str_contains($e->getMessage(), $column);
+        $msg = $e->getMessage();
+        if (str_contains($msg, $column)) {
+            return true;
+        }
+
+        return $column === 'uq_rekening_file_hash'
+            && str_contains($msg, 'anggaran_rekening_id')
+            && str_contains($msg, 'file_hash');
     }
 
     /**
@@ -279,7 +289,7 @@ class ReceiptService
                 ]);
             }
 
-            $processedAttachments = $this->prepareAttachments($attachments, $rekening->id, $kuitansi->id);
+            $processedAttachments = $this->prepareAttachments($attachments, $rekening->id);
             $statusLama = $kuitansi->status;
 
             if ((int) $rekening->id !== (int) $kuitansi->anggaran_rekening_id) {
@@ -295,8 +305,18 @@ class ReceiptService
                         ]);
                     }
 
-                    KuitansiLampiran::where('kuitansi_id', $kuitansi->id)
-                        ->update(['anggaran_rekening_id' => $rekening->id]);
+                    try {
+                        KuitansiLampiran::where('kuitansi_id', $kuitansi->id)
+                            ->update(['anggaran_rekening_id' => $rekening->id]);
+                    } catch (QueryException $e) {
+                        if ($this->isAutoNumberUniqueViolation($e, 'uq_rekening_file_hash')) {
+                            throw ValidationException::withMessages([
+                                'anggaran_rekening_id' => ['Lampiran kuitansi ini bentrok dengan bukti identik yang sudah ada pada rekening tujuan.'],
+                            ]);
+                        }
+
+                        throw $e;
+                    }
                 }
             }
 

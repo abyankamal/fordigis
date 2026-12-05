@@ -602,24 +602,25 @@ class ReceiptApiController extends Controller
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memperbarui setoran pajak kuitansi ini.', null, 403);
         }
 
-        if ($kuitansi->status === 'DRAFT') {
-            return $this->errorResponse('INVALID_RECEIPT_STATE', 'Setoran pajak (Billing/NTPN) hanya dapat dicatat setelah kuitansi diajukan.', null, 422);
-        }
-
         if ($kuitansi->status === 'SELESAI_SP2D') {
             return $this->errorResponse('RECEIPT_SETTLED_LOCKED', 'Kuitansi yang telah selesai SP2D tidak dapat diubah data setoran pajaknya.', null, 422);
+        }
+
+        $allowedStatuses = ['MENUNGGU_PPTK', 'MENUNGGU_VERIFIKASI', 'REVISI_MINOR', 'LOLOS_VERIFIKASI', 'DIBUNDEL'];
+        if (! in_array($kuitansi->status, $allowedStatuses, true)) {
+            return $this->errorResponse('INVALID_RECEIPT_STATE', 'Setoran pajak (Billing/NTPN) hanya dapat dicatat pada kuitansi aktif yang sedang diproses.', null, 422);
         }
 
         $validated = $request->validate([
             'kuitansi_pajak_id' => ['required_without:settlements', 'integer'],
             'kode_billing' => ['nullable', 'string', 'max:30'],
-            'ntpn' => ['required_without:settlements', 'string', 'max:30'],
+            'ntpn' => ['required_without:settlements', 'string', 'min:6', 'max:30', 'regex:/^[A-Za-z0-9\-\/]+$/'],
             'tanggal_setor' => ['nullable', 'date'],
             'bukti_setor' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'settlements' => ['required_without:kuitansi_pajak_id', 'array', 'min:1'],
             'settlements.*.kuitansi_pajak_id' => ['required', 'integer'],
             'settlements.*.kode_billing' => ['nullable', 'string', 'max:30'],
-            'settlements.*.ntpn' => ['required', 'string', 'max:30'],
+            'settlements.*.ntpn' => ['required', 'string', 'min:6', 'max:30', 'regex:/^[A-Za-z0-9\-\/]+$/'],
             'settlements.*.tanggal_setor' => ['nullable', 'date'],
             'settlements.*.bukti_setor' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
@@ -637,14 +638,14 @@ class ReceiptApiController extends Controller
         $replacedOldPaths = [];
 
         try {
-            $earlyError = DB::transaction(function () use ($items, $requestedIds, $request, $kuitansi, $user, &$newlyStoredPaths, &$replacedOldPaths): ?JsonResponse {
+            $earlyError = DB::transaction(function () use ($items, $requestedIds, $request, $kuitansi, $user, $allowedStatuses, &$newlyStoredPaths, &$replacedOldPaths): ?JsonResponse {
                 $lockedKuitansi = Kuitansi::whereKey($kuitansi->id)->lockForUpdate()->firstOrFail();
-                if ($lockedKuitansi->status === 'DRAFT') {
-                    return $this->errorResponse('INVALID_RECEIPT_STATE', 'Setoran pajak (Billing/NTPN) hanya dapat dicatat setelah kuitansi diajukan.', null, 422);
-                }
-
                 if ($lockedKuitansi->status === 'SELESAI_SP2D') {
                     return $this->errorResponse('RECEIPT_SETTLED_LOCKED', 'Kuitansi yang telah selesai SP2D tidak dapat diubah data setoran pajaknya.', null, 422);
+                }
+
+                if (! in_array($lockedKuitansi->status, $allowedStatuses, true)) {
+                    return $this->errorResponse('INVALID_RECEIPT_STATE', 'Setoran pajak (Billing/NTPN) hanya dapat dicatat pada kuitansi aktif yang sedang diproses.', null, 422);
                 }
 
                 $activeBundleStatus = $lockedKuitansi->activeSpjItem()
@@ -674,6 +675,15 @@ class ReceiptApiController extends Controller
                         return $this->errorResponse(
                             'TAX_ROW_NOT_FOUND',
                             "Baris pajak ID {$pajakId} tidak ditemukan pada kuitansi ini.",
+                            null,
+                            422
+                        );
+                    }
+
+                    if ($taxRows->get($pajakId)->kode_pajak === 'BEA_METERAI') {
+                        return $this->errorResponse(
+                            'INVALID_TAX_TYPE',
+                            'Bea Meterai adalah pajak dokumen fisik dan tidak memiliki Kode Billing / NTPN.',
                             null,
                             422
                         );

@@ -417,4 +417,56 @@ class ReceiptAttachmentTest extends TestCase
         $disposition = (string) $response->headers->get('Content-Disposition');
         $this->assertStringStartsWith('attachment;', $disposition);
     }
+
+    public function test_update_receipt_rejects_reuploading_identical_sha256_file_with_422(): void
+    {
+        $operator = User::factory()->create([
+            'unit_kerja_id' => $this->unit->id,
+            'role' => 'BPP',
+        ]);
+        $operator->assignRole('BPP');
+
+        $draft = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-SELF-DUP-001',
+            'unit_kerja_id' => $this->unit->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'user_id' => $operator->id,
+            'bulan_anggaran' => 4,
+            'tanggal_transaksi' => '2026-04-10',
+            'uraian' => 'Draft Self Dup',
+            'nama_penerima' => 'Toko A',
+            'nominal_bruto' => 100000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 100000.00,
+            'status' => 'DRAFT',
+        ]);
+
+        $content = '%PDF-1.4 same-file-content';
+        KuitansiLampiran::create([
+            'kuitansi_id' => $draft->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'checklist_code' => 'B.1.4',
+            'nama_dokumen' => 'Nota Awal',
+            'file_path' => 'receipts/2026/04/same.pdf',
+            'file_name' => 'same.pdf',
+            'file_size' => strlen($content),
+            'mime_type' => 'application/pdf',
+            'file_hash' => hash('sha256', $content),
+        ]);
+
+        $duplicateUpload = UploadedFile::fake()->createWithContent('same_again.pdf', $content);
+
+        $this->actingAs($operator)
+            ->post("/api/v1/receipts/{$draft->id}/update", [
+                'anggaran_rekening_id' => $this->rekening->id,
+                'bulan_anggaran' => 4,
+                'tanggal_transaksi' => '2026-04-10',
+                'nama_penerima' => 'Toko A',
+                'items' => [
+                    ['nama_barang' => 'Kertas', 'volume' => 1, 'harga_satuan' => 100000],
+                ],
+                'files' => [$duplicateUpload],
+            ], ['Accept' => 'application/json'])
+            ->assertStatus(422);
+    }
 }
