@@ -283,7 +283,8 @@
                 <td style="font-size: 7.5pt;">
                     @if(count($pajak) > 0)
                         @foreach($pajak as $p)
-                            &bull; {{ $p->nama_pajak ?? ($p['nama_pajak'] ?? 'Pajak') }}: Rp {{ number_format($p->nominal ?? ($p['nominal'] ?? 0), 2, ',', '.') }}<br>
+                            @php($kodePajak = $p->kode_pajak ?? ($p['kode_pajak'] ?? ''))
+                            &bull; {{ $p->nama_pajak ?? ($p['nama_pajak'] ?? 'Pajak') }}: Rp {{ number_format($p->nominal ?? ($p['nominal'] ?? 0), 2, ',', '.') }}@if($kodePajak === 'BEA_METERAI') <em>(Tidak memotong neto)</em>@endif<br>
                         @endforeach
                     @else
                         <em>Bebas pungut pajak (Bawah ambang batas PMK 59/2022)</em>
@@ -357,7 +358,7 @@
                     </p>
                     <div style="margin-top: 8px; font-size: 7.5pt; color: #64748b;">
                         Status Berkas: <strong>{{ str_replace('_', ' ', $status) }}</strong><br>
-                        Waktu Verifikasi: {{ $tanggal_verifikasi ? date('d/m/Y H:i:s', strtotime($tanggal_verifikasi)) : date('d/m/Y H:i:s') }} WIB
+                        Waktu Verifikasi: {{ $tanggal_verifikasi ? date('d/m/Y H:i:s', strtotime($tanggal_verifikasi)).' WIB' : '-' }}
                     </div>
                 </div>
             </td>

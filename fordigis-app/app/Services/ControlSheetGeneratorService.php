@@ -91,15 +91,19 @@ class ControlSheetGeneratorService implements ControlSheetGeneratorServiceInterf
     {
         $data = $this->generateData((string) $kuitansiIdOrNumber);
 
-        // Render QR Code SVG offline menggunakan BaconQrCode
-        $verificationUrl = $data['verification_url'] ?? ($data['qr_token'] ? url("/verify/{$data['qr_token']}") : url("/verify/{$kuitansiIdOrNumber}"));
+        // Render QR Code SVG offline hanya jika qr_token tersedia (hindari URL /verify/{id} palsu)
+        $verificationUrl = $data['verification_url'] ?? (! empty($data['qr_token']) ? url("/verify/{$data['qr_token']}") : null);
 
-        $renderer = new ImageRenderer(
-            new RendererStyle(120, 1),
-            new SvgImageBackEnd
-        );
-        $writer = new Writer($renderer);
-        $data['qr_code_svg'] = $writer->writeString($verificationUrl);
+        if ($verificationUrl !== null) {
+            $renderer = new ImageRenderer(
+                new RendererStyle(120, 1),
+                new SvgImageBackEnd
+            );
+            $writer = new Writer($renderer);
+            $data['qr_code_svg'] = $writer->writeString($verificationUrl);
+        } else {
+            $data['qr_code_svg'] = null;
+        }
 
         /** @var DomPdfInstance $pdf */
         $pdf = Pdf::loadView('pdf.lembar-kendali', $data);

@@ -199,4 +199,33 @@ class ControlSheetPdfTest extends TestCase
 
         $response->assertStatus(403);
     }
+
+    public function test_null_qr_token_skips_qr_and_null_timestamp_renders_dash_and_meterai_labeled(): void
+    {
+        $this->kuitansi->update([
+            'qr_token' => null,
+            'tanggal_verifikasi' => null,
+        ]);
+
+        KuitansiPajak::create([
+            'kuitansi_id' => $this->kuitansi->id,
+            'kode_pajak' => 'BEA_METERAI',
+            'nama_pajak' => 'Bea Meterai Lunas',
+            'tarif' => 0,
+            'nominal' => 10000,
+        ]);
+
+        /** @var ControlSheetGeneratorServiceInterface $service */
+        $service = app(ControlSheetGeneratorServiceInterface::class);
+        $data = $service->generateData((string) $this->kuitansi->id);
+        $data['qr_code_svg'] = null;
+
+        $html = view('pdf.lembar-kendali', $data)->render();
+        $this->assertStringContainsString('(Tidak memotong neto)', $html);
+        $this->assertStringContainsString('Waktu Verifikasi: -', $html);
+
+        // Pastikan generatePdf tidak gagal dan tetap menghasilkan PDF tanpa fallback /verify/{id}
+        $pdf = $service->generatePdf($this->kuitansi->id);
+        $this->assertStringStartsWith('%PDF-', $pdf->output());
+    }
 }
