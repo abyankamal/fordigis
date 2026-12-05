@@ -15,6 +15,7 @@ use App\Services\SettlementService;
 use App\Services\TaxCalculationService;
 use App\Services\VerificationService;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
@@ -62,6 +63,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
+
         TrustProxies::at(config('app.trusted_proxies', ['127.0.0.1']));
         Vite::prefetch(concurrency: 3);
     }
