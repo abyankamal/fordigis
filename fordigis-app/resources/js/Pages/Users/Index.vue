@@ -34,6 +34,7 @@ const ROLES = [
     { value: 'SEKMAT', label: 'Sekretaris Camat / Sekmat (PPK)' },
     { value: 'VERIFIKATOR', label: 'Kasubag Keuangan (Verifikator)' },
     { value: 'KPA', label: 'Camat / KPA (Monitoring)' },
+    { value: 'INSPEKTORAT', label: 'Auditor Inspektorat (Monitoring)' },
 ];
 
 const ROLE_BADGE_MAP = {
@@ -45,6 +46,7 @@ const ROLE_BADGE_MAP = {
     SEKMAT: 'primary',
     VERIFIKATOR: 'primary',
     KPA: 'primary',
+    INSPEKTORAT: 'primary',
 };
 
 // State Data

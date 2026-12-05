@@ -140,6 +140,12 @@ class User extends Authenticatable
                 'budget.view',
                 'dashboard.view_all',
             ],
+            'INSPEKTORAT' => [
+                'kuitansi.view',
+                'bundle.view',
+                'budget.view',
+                'dashboard.view_all',
+            ],
             'SEKMAT' => $verifierPermissions,
         ];
 
@@ -295,7 +301,7 @@ class User extends Authenticatable
      */
     public function isSkpdWide(): bool
     {
-        return in_array($this->role, ['VERIFIKATOR', 'KPA', 'SEKMAT', 'BP'], true);
+        return in_array($this->role, ['VERIFIKATOR', 'KPA', 'INSPEKTORAT', 'SEKMAT', 'BP'], true);
     }
 
     /**
@@ -327,7 +333,7 @@ class User extends Authenticatable
      */
     public function isReadOnlyRole(): bool
     {
-        return in_array($this->role, ['LURAH', 'KPA'], true);
+        return in_array($this->role, ['LURAH', 'KPA', 'INSPEKTORAT'], true);
     }
 
     /**

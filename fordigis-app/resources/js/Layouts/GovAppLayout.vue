@@ -43,6 +43,7 @@ const roleDisplayName = computed(() => {
     if (user.value?.role === 'PPTK_KEL') return 'PPTK Kelurahan';
     if (user.value?.role === 'VERIFIKATOR') return 'Kasubag Keuangan (PPK)';
     if (user.value?.role === 'KPA') return 'Camat / KPA (Monitoring)';
+    if (user.value?.role === 'INSPEKTORAT') return 'Auditor Inspektorat (Monitoring)';
     return user.value?.role || 'Pegawai';
 });
 
@@ -56,7 +57,7 @@ const rawNavGroups = [
                 route: 'dashboard',
                 activeRoutes: ['dashboard'],
                 iconComponent: LayoutGrid,
-                roles: ['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'KPA', 'SEKMAT', 'LURAH'],
+                roles: ['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'KPA', 'INSPEKTORAT', 'SEKMAT', 'LURAH'],
             },
             {
                 name: 'Input Kuitansi',
@@ -70,7 +71,7 @@ const rawNavGroups = [
                 route: 'receipts.index',
                 activeRoutes: ['receipts.index', 'receipts.edit', 'control-sheet.show'],
                 iconComponent: Receipt,
-                roles: ['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'KPA', 'SEKMAT', 'LURAH'],
+                roles: ['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'KPA', 'INSPEKTORAT', 'SEKMAT', 'LURAH'],
             },
             {
                 name: 'Workspace Verifikasi',
@@ -84,7 +85,7 @@ const rawNavGroups = [
                 route: 'bundles.index',
                 activeRoutes: ['bundles.index'],
                 iconComponent: FolderKanban,
-                roles: ['BPP', 'BP', 'KPA', 'SEKMAT', 'VERIFIKATOR', 'LURAH'],
+                roles: ['BPP', 'BP', 'KPA', 'INSPEKTORAT', 'SEKMAT', 'VERIFIKATOR', 'LURAH'],
             },
         ],
     },
@@ -96,21 +97,21 @@ const rawNavGroups = [
                 route: 'sppd-assignments.index',
                 activeRoutes: ['sppd-assignments.*'],
                 iconComponent: Route,
-                roles: ['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'KPA', 'SEKMAT', 'LURAH'],
+                roles: ['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'KPA', 'INSPEKTORAT', 'SEKMAT', 'LURAH'],
             },
             {
                 name: 'Laporan SPPD',
                 route: 'sppd.report.index',
                 activeRoutes: ['sppd.report.index'],
                 iconComponent: Route,
-                roles: ['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'KPA', 'SEKMAT', 'LURAH'],
+                roles: ['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'KPA', 'INSPEKTORAT', 'SEKMAT', 'LURAH'],
             },
             {
                 name: 'Rekap Belanja Operasi',
                 route: 'rekap-belanja-operasi.index',
                 activeRoutes: ['rekap-belanja-operasi.index'],
                 iconComponent: BarChart3,
-                roles: ['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'KPA', 'SEKMAT', 'LURAH'],
+                roles: ['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'KPA', 'INSPEKTORAT', 'SEKMAT', 'LURAH'],
             },
         ],
     },
