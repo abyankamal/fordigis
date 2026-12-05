@@ -279,10 +279,24 @@ class ReceiptService
                     ]);
                 }
 
-                if ($this->hasSppdPayload($data)) {
-                    throw ValidationException::withMessages([
-                        'sppd_peserta' => ["Peserta perjalanan dinas pada Kuitansi yang tertaut ke Penugasan SPPD #{$linkedAssignment->id} harus diubah melalui Penugasan SPPD."],
-                    ]);
+                if (! empty($data['sppd_peserta']) && is_array($data['sppd_peserta'])) {
+                    $existingSig = $kuitansi->sppdPeserta()
+                        ->orderBy('id')
+                        ->get(['pegawai_id', 'tanggal_berangkat', 'tanggal_pulang'])
+                        ->map(fn ($p) => "{$p->pegawai_id}|{$p->tanggal_berangkat?->toDateString()}|{$p->tanggal_pulang?->toDateString()}")
+                        ->values()
+                        ->all();
+
+                    $incomingSig = collect($data['sppd_peserta'])
+                        ->map(fn ($p) => ((int) ($p['pegawai_id'] ?? 0)).'|'.($p['tanggal_berangkat'] ?? '').'|'.($p['tanggal_pulang'] ?? ($p['tanggal_berangkat'] ?? '')))
+                        ->values()
+                        ->all();
+
+                    if ($incomingSig !== $existingSig) {
+                        throw ValidationException::withMessages([
+                            'sppd_peserta' => ["Peserta perjalanan dinas pada Kuitansi yang tertaut ke Penugasan SPPD #{$linkedAssignment->id} harus diubah melalui Penugasan SPPD."],
+                        ]);
+                    }
                 }
 
                 if (isset($data['items']) && is_array($data['items'])) {

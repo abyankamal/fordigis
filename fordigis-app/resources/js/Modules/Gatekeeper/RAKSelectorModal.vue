@@ -446,16 +446,16 @@ function handleConfirm() {
                                     <!-- Sisa Bebas Input -->
                                     <div class="p-3 rounded-lg mt-3 border" :class="[rakContext.sisa_dapat_digunakan <= 0 ? 'bg-red-50/70 border-red-200' : 'bg-emerald-50/70 border-emerald-200']">
                                         <div class="text-xs font-medium" :class="rakContext.sisa_dapat_digunakan <= 0 ? 'text-semantic-danger' : 'text-semantic-success'">
-                                            {{ rakContext.sisa_dapat_digunakan <= 0 ? 'Pagu Bulan Habis' : 'Sisa Pagu Dapat Digunakan' }}
+                                            {{ rakContext.sisa_dapat_digunakan <= 0 ? 'Sisa Pagu Rekening Habis' : 'Sisa Pagu Rekening Tersedia' }}
                                         </div>
                                         <div class="text-lg font-medium font-mono tabular-nums mt-0.5" :class="rakContext.sisa_dapat_digunakan <= 0 ? 'text-semantic-danger' : 'text-semantic-success'">
                                             {{ formatRupiah(rakContext.sisa_dapat_digunakan) }}
                                         </div>
                                         <p v-if="rakContext.sisa_dapat_digunakan <= 0" class="text-xs text-semantic-danger mt-1 leading-relaxed">
-                                            Sisa alokasi pagu pada bulan terpilih sudah habis atau belum tersedia.
+                                            Sisa pagu tahunan rekening ini sudah habis.
                                         </p>
                                         <p v-else class="text-xs text-semantic-success mt-1 leading-relaxed">
-                                            Pagu mencukupi untuk pembuatan kuitansi belanja baru.
+                                            Pagu rekening mencukupi; realisasi dapat diinput pada bulan terpilih.
                                         </p>
                                     </div>
                                 </div>

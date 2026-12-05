@@ -63,7 +63,7 @@ class RekeningManagementTest extends TestCase
         // Integrasi langsung dengan BudgetReservationService (popup & reserve)
         $reservationService = app(BudgetReservationService::class);
         $popup = $reservationService->getPopupAllocationData((string) $rekening->id, 4, 4);
-        $this->assertEquals(1500000.00, $popup['pagu_murni_bulan']);
+        $this->assertEquals(5000000.00, $popup['pagu_murni_bulan']);
         $this->assertEquals(0.0, $popup['carry_over_lalu']);
 
         $reservationService->reserveBudget((string) $rekening->id, 4, 500000.00, 4);

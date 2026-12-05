@@ -476,7 +476,7 @@ async function handleSubmitDraft(andSubmit = true) {
                         <div class="text-xl font-semibold text-semantic-success font-mono tabular-nums">
                             {{ formatRupiah(budgetContext.rakContext?.sisa_dapat_digunakan) }}
                         </div>
-                        <span class="text-xs text-ink-muted">Kuota murni bulan terpilih</span>
+                        <span class="text-xs text-ink-muted">Sisa pagu rekening tahun 2026</span>
                     </div>
                 </div>
             </div>
@@ -485,7 +485,7 @@ async function handleSubmitDraft(andSubmit = true) {
             <div v-if="isExceedingBudget" class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-900 text-xs flex items-center gap-3">
                 <AlertTriangle class="w-5 h-5 text-semantic-danger shrink-0" :stroke-width="1.5" />
                 <div>
-                    <strong>Pagu RAK Tidak Mencukupi:</strong> Total belanja ({{ formatRupiah(totalNilaiBelanja) }}) melampaui sisa pagu bulan berjalan ({{ formatRupiah(budgetContext.rakContext?.sisa_dapat_digunakan) }}). Silakan kurangi volume barang atau sesuaikan alokasi.
+                    <strong>Pagu Rekening Tidak Mencukupi:</strong> Total belanja ({{ formatRupiah(totalNilaiBelanja) }}) melampaui sisa pagu rekening yang tersedia ({{ formatRupiah(budgetContext.rakContext?.sisa_dapat_digunakan) }}). Silakan kurangi volume barang atau sesuaikan alokasi.
                 </div>
             </div>
 

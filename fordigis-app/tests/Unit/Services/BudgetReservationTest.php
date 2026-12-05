@@ -289,11 +289,11 @@ class BudgetReservationTest extends TestCase
 
         $rekeningId = (string) $rekening->id;
 
-        // 1. Validasi alokasi popup membaca database sesuai kuota murni bulan (tanpa carry-over)
+        // 1. Validasi alokasi popup membaca sisa pagu tahunan rekening (tanpa pembatasan per bulan)
         $data = $this->service->getPopupAllocationData($rekeningId, 2, 2);
         $this->assertEquals(0.0, $data['carry_over_lalu']);
-        $this->assertEquals(15000000.00, $data['total_tersedia']);
-        $this->assertEquals(15000000.00, $data['sisa_dapat_digunakan']);
+        $this->assertEquals(114000000.00, $data['total_tersedia']);
+        $this->assertEquals(114000000.00, $data['sisa_dapat_digunakan']);
 
         // 2. Reserve budget mengunci baris database secara atomik
         $this->service->reserveBudget($rekeningId, 2, 3000000.00, 2);
@@ -303,9 +303,9 @@ class BudgetReservationTest extends TestCase
             ->first();
         $this->assertEquals(3000000.00, (float) $rowBulan2->terkunci_bulan);
 
-        // 3. Overlimit reservation melempar PaguOverlimitException
+        // 3. Overlimit terhadap sisa pagu tahunan melempar PaguOverlimitException
         $this->expectException(PaguOverlimitException::class);
-        $this->service->reserveBudget($rekeningId, 2, 25000000.00, 2);
+        $this->service->reserveBudget($rekeningId, 2, 120000000.00, 2);
     }
 
     /**
@@ -405,14 +405,17 @@ class BudgetReservationTest extends TestCase
 
         $this->service->reserveBudget($rekeningId, 2, 8000000.00, 3);
 
-        // Bulan 3 tetap murni sesuai jatahnya Rp 10 jt (tanpa carry-over dari Bulan 1 maupun Bulan 2)
+        // Sisa pagu tahunan rekening = 120 jt - 8 jt = 112 jt, tidak terblokir kuota bulan 3 (10 jt)
         $dataBulan3 = $this->service->getPopupAllocationData($rekeningId, 3, 3);
         $this->assertEquals(0.0, $dataBulan3['carry_over_lalu']);
-        $this->assertEquals(10000000.0, $dataBulan3['total_tersedia']);
-        $this->assertEquals(10000000.0, $dataBulan3['sisa_dapat_digunakan']);
+        $this->assertEquals(120000000.0, $dataBulan3['total_tersedia']);
+        $this->assertEquals(112000000.0, $dataBulan3['sisa_dapat_digunakan']);
+
+        // Penarikan 15 jt di bulan 3 berhasil karena sisa pagu tahunan 112 jt mencukupi
+        $this->service->reserveBudget($rekeningId, 3, 15000000.00, 3);
 
         $this->expectException(PaguOverlimitException::class);
-        $this->service->reserveBudget($rekeningId, 3, 15000000.00, 3);
+        $this->service->reserveBudget($rekeningId, 3, 100000000.00, 3);
     }
 
     /**
@@ -454,12 +457,45 @@ class BudgetReservationTest extends TestCase
             $dataBulan2['total_tersedia'] - $dataBulan2['terkunci_komitmen'],
             $dataBulan2['sisa_dapat_digunakan']
         );
-        $this->assertEquals(10000000.0, $dataBulan2['sisa_dapat_digunakan']);
+        $this->assertEquals(110000000.0, $dataBulan2['sisa_dapat_digunakan']);
 
-        // Bulan 4 tetap berstatus OPEN dengan kuota murni Rp 10 jt (tanpa carry-over)
+        // Bulan 4 tetap berstatus OPEN dengan sisa pagu tahunan 110 jt
         $dataBulan4 = $this->service->getPopupAllocationData($rekeningId, 4, 3);
         $this->assertEquals('OPEN', $dataBulan4['status_lock']);
-        $this->assertEquals(10000000.0, $dataBulan4['sisa_dapat_digunakan']);
+        $this->assertEquals(110000000.0, $dataBulan4['sisa_dapat_digunakan']);
+    }
+
+    public function test_reserve_budget_succeeds_when_target_month_allocation_is_zero_if_annual_budget_sufficient(): void
+    {
+        $rekening = AnggaranRekening::create([
+            'unit_kerja_id' => $this->defaultRekening->unit_kerja_id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0097',
+            'nama_sub_kegiatan' => 'Uji Bulan Alokasi Nol',
+            'kode_rekening' => '5.1.02.01.01.0097',
+            'nama_rekening' => 'Belanja Uji Alokasi Nol',
+            'pagu_murni' => 10000000.00,
+            'pagu_perubahan' => 10000000.00,
+            'kategori_belanja' => 'B.1',
+            'is_leaf' => true,
+        ]);
+
+        for ($b = 1; $b <= 12; $b++) {
+            AnggaranKasBulanan::create([
+                'anggaran_rekening_id' => $rekening->id,
+                'bulan' => $b,
+                'alokasi_pagu' => $b === 1 ? 10000000.00 : 0.00,
+                'terkunci_bulan' => 0.00,
+                'realisasi_bulan' => 0.00,
+            ]);
+        }
+
+        $data = $this->service->getPopupAllocationData((string) $rekening->id, 12, 3);
+        $this->assertSame('OPEN', $data['status_lock']);
+        $this->assertEquals(10000000.0, $data['sisa_dapat_digunakan']);
+
+        $this->service->reserveBudget((string) $rekening->id, 12, 2500000.00, 3);
+        $after = $this->service->getPopupAllocationData((string) $rekening->id, 12, 3);
+        $this->assertEquals(7500000.0, $after['sisa_dapat_digunakan']);
     }
 
     /**
