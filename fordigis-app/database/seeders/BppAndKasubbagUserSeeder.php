@@ -87,6 +87,14 @@ class BppAndKasubbagUserSeeder extends Seeder
                 'jabatan' => 'Sekretaris Kecamatan (PPK Kecamatan)',
                 'kode_unit' => '7.01.0.00.0.00.41.0000',
             ],
+            [
+                'username' => 'inspektorat',
+                'name' => 'Auditor Inspektorat',
+                'nip' => null,
+                'role' => 'INSPEKTORAT',
+                'jabatan' => 'Auditor Inspektorat',
+                'kode_unit' => '7.01.0.00.0.00.41.0000',
+            ],
         ];
 
         foreach ($accounts as $acc) {
