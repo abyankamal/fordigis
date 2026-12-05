@@ -161,7 +161,7 @@ class SettlementService implements SettlementServiceInterface
                         'total_bruto' => 0.00,
                         'total_pajak' => 0.00,
                         'total_neto' => 0.00,
-                        'status_bundel' => $data['status_bundel'] ?? 'DRAFT',
+                        'status_bundel' => 'DRAFT',
                         'nomor_spp_sipd' => $data['nomor_spp_sipd'] ?? null,
                         'checklist_bagian_a' => $data['checklist_bagian_a'] ?? $this->defaultChecklistBagianA,
                     ]);
@@ -205,9 +205,17 @@ class SettlementService implements SettlementServiceInterface
                     return $bundle->fresh(['unitKerja', 'creator', 'activeItems.kuitansi.rekening']);
                 });
             } catch (QueryException $e) {
-                if (! $isAutoNumber || $attempt >= $maxAttempts || ! $this->isAutoNumberUniqueViolation($e, 'nomor_bundel')) {
-                    throw $e;
+                if ($this->isAutoNumberUniqueViolation($e, 'nomor_bundel')) {
+                    if (! $isAutoNumber) {
+                        throw new InvalidArgumentException("Nomor bundel '{$data['nomor_bundel']}' sudah digunakan.");
+                    }
+
+                    if ($attempt < $maxAttempts) {
+                        continue;
+                    }
                 }
+
+                throw $e;
             }
         }
 

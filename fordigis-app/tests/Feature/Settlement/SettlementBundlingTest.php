@@ -603,4 +603,34 @@ class SettlementBundlingTest extends TestCase
             ),
         ];
     }
+
+    public function test_duplicate_manual_nomor_bundel_returns_422_and_status_bundel_is_always_draft(): void
+    {
+        $k1 = $this->createKuitansiLolos('KW-MAN-BND-1', 500000.00);
+        $k2 = $this->createKuitansiLolos('KW-MAN-BND-2', 500000.00);
+
+        $first = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
+            'kuitansi_ids' => [$k1->id],
+            'jenis_bundel' => 'SPP_GU',
+            'nomor_bundel' => 'SPP-GU/MANUAL/2026/001',
+        ])->assertCreated();
+
+        $this->assertSame('DRAFT', $first->json('data.status_bundel'));
+
+        // Duplikat manual nomor_bundel -> 422 (bukan 500)
+        $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
+            'kuitansi_ids' => [$k2->id],
+            'jenis_bundel' => 'SPP_GU',
+            'nomor_bundel' => 'SPP-GU/MANUAL/2026/001',
+        ])->assertStatus(422);
+
+        // Service-level status_bundel override diabaikan (tetap DRAFT)
+        $createdByService = app(SettlementServiceInterface::class)->createBundle([
+            'jenis_bundel' => 'SPP_GU',
+            'nomor_bundel' => 'SPP-GU/MANUAL/2026/002',
+            'status_bundel' => 'DISETUJUI_PPK',
+        ], [$k2->id], $this->bppUser);
+
+        $this->assertSame('DRAFT', $createdByService->status_bundel);
+    }
 }
