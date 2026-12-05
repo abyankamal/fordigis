@@ -159,7 +159,6 @@ class SppdReportExportService
 
                     if (in_array($idx, self::NUMERIC_COLUMN_INDICES, true)) {
                         $sheet->setCellValueExplicit($cell, (int) $value, DataType::TYPE_NUMERIC);
-                        $sheet->getStyle($cell)->getNumberFormat()->setFormatCode('#,##0');
                     } else {
                         $sheet->setCellValueExplicit(
                             $cell,
@@ -177,7 +176,14 @@ class SppdReportExportService
             $sheet->setCellValueExplicit("A{$currentRow}", "TOTAL ({$totalPerjalanan} Perjalanan)", DataType::TYPE_STRING);
             $sheet->mergeCells("A{$currentRow}:C{$currentRow}");
             $sheet->setCellValueExplicit("D{$currentRow}", $totalHariOrang, DataType::TYPE_NUMERIC);
-            $sheet->getStyle("D{$currentRow}")->getNumberFormat()->setFormatCode('#,##0');
+
+            $dataStartRow = $headerRow + 1;
+            foreach (self::NUMERIC_COLUMN_INDICES as $idx) {
+                $colLetter = Coordinate::stringFromColumnIndex($idx + 1);
+                $sheet->getStyle("{$colLetter}{$dataStartRow}:{$colLetter}{$currentRow}")
+                    ->getNumberFormat()
+                    ->setFormatCode('#,##0');
+            }
 
             $sheet->getStyle("A{$currentRow}:{$lastColLetter}{$currentRow}")->applyFromArray([
                 'font' => ['bold' => true, 'size' => 10],
@@ -277,7 +283,7 @@ class SppdReportExportService
             $item->tanggal_berangkat?->format('Y-m-d') ?? '-',
             $item->tanggal_pulang?->format('Y-m-d') ?? '-',
             $durasi,
-            (string) ($item->pegawai?->nip ?? '-'),
+            (string) ($item->pegawai?->nip ?: ($item->pegawai?->nik ?: '-')),
             (string) ($item->pegawai?->nama ?? '-'),
             (string) ($item->pegawai?->jabatan ?: '-'),
             (string) ($item->pegawai?->golongan ?: '-'),
@@ -319,7 +325,7 @@ class SppdReportExportService
     private function sanitizeSpreadsheetCell(mixed $value): string
     {
         $str = (string) ($value ?? '');
-        if ($str !== '' && $str !== '-' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        if ($str !== '' && $str !== '-' && preg_match('/^[\s]*[=+\-@]|^[\t\r\n]/', $str) === 1) {
             return "'".$str;
         }
 

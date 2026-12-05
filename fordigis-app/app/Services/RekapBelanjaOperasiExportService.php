@@ -119,6 +119,7 @@ class RekapBelanjaOperasiExportService
         return response()->streamDownload(function () use ($spreadsheet): void {
             $writer = new Xlsx($spreadsheet);
             $writer->save('php://output');
+            $spreadsheet->disconnectWorksheets();
         }, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
@@ -147,7 +148,7 @@ class RekapBelanjaOperasiExportService
 
     private function sanitizeSpreadsheetCell(string $value): string
     {
-        if ($value !== '' && preg_match('/^[=+\-@\t\r]/', $value) === 1) {
+        if ($value !== '' && $value !== '-' && preg_match('/^[\s]*[=+\-@]|^[\t\r\n]/', $value) === 1) {
             return "'".$value;
         }
 

@@ -169,7 +169,6 @@ class ReceiptExportService
                         $numericVal = round((float) $value, 2);
                         $totals[$idx] = round($totals[$idx] + $numericVal, 2);
                         $sheet->setCellValueExplicit($cell, $numericVal, DataType::TYPE_NUMERIC);
-                        $sheet->getStyle($cell)->getNumberFormat()->setFormatCode('#,##0.00');
                     } else {
                         $sheet->setCellValueExplicit(
                             $cell,
@@ -185,11 +184,14 @@ class ReceiptExportService
             // Baris TOTAL (aman untuk dataset 0 baris)
             $sheet->setCellValueExplicit("A{$currentRow}", 'TOTAL', DataType::TYPE_STRING);
             $sheet->mergeCells("A{$currentRow}:F{$currentRow}");
+            $dataStartRow = $headerRow + 1;
             foreach (self::NUMERIC_COLUMN_INDICES as $idx) {
                 $colLetter = Coordinate::stringFromColumnIndex($idx + 1);
                 $cell = "{$colLetter}{$currentRow}";
                 $sheet->setCellValueExplicit($cell, $totals[$idx], DataType::TYPE_NUMERIC);
-                $sheet->getStyle($cell)->getNumberFormat()->setFormatCode('#,##0.00');
+                $sheet->getStyle("{$colLetter}{$dataStartRow}:{$cell}")
+                    ->getNumberFormat()
+                    ->setFormatCode('#,##0.00');
             }
 
             $sheet->getStyle("A{$currentRow}:{$lastColLetter}{$currentRow}")->applyFromArray([
@@ -356,7 +358,7 @@ class ReceiptExportService
     private function sanitizeSpreadsheetCell(mixed $value): string
     {
         $str = (string) ($value ?? '');
-        if ($str !== '' && $str !== '-' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        if ($str !== '' && $str !== '-' && preg_match('/^[\s]*[=+\-@]|^[\t\r\n]/', $str) === 1) {
             return "'".$str;
         }
 

@@ -230,4 +230,38 @@ class SppdReportAndExportTest extends TestCase
             ->get("/sppd/photo/{$this->kuitansiA->id}")
             ->assertForbidden();
     }
+
+    public function test_export_includes_non_asn_nik_and_neutralizes_newline_formula_injection(): void
+    {
+        $nonAsn = Pegawai::create([
+            'unit_kerja_id' => $this->unitA->id,
+            'status_kepegawaian' => 'NON_ASN',
+            'nip' => null,
+            'nik' => '3205011234560001',
+            'nama' => 'Tenaga Non ASN',
+            'jabatan' => 'Operator',
+            'golongan' => null,
+            'is_active' => true,
+        ]);
+
+        $pesertaNonAsn = KuitansiSppdPeserta::create([
+            'kuitansi_id' => $this->kuitansiA->id,
+            'pegawai_id' => $nonAsn->id,
+            'tanggal_berangkat' => '2026-04-02',
+            'tanggal_pulang' => '2026-04-02',
+            'tujuan' => "\n=HYPERLINK(\"http://evil.test\",\"Click\")",
+        ]);
+
+        $exportService = app(SppdReportExportService::class);
+        $row = $exportService->extractReportRow($pesertaNonAsn->load(['pegawai', 'kuitansi.unitKerja', 'kuitansi.rekening']), 1);
+        $this->assertSame('3205011234560001', $row[4]);
+
+        $csvRes = $this->actingAs($this->bppA)
+            ->get('/api/v1/sppd/report/export?format=csv')
+            ->assertOk();
+
+        $csvContent = $csvRes->streamedContent();
+        $this->assertStringContainsString('3205011234560001', $csvContent);
+        $this->assertStringContainsString("'\n=HYPERLINK", $csvContent);
+    }
 }

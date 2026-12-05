@@ -6,6 +6,7 @@ use App\Models\AnggaranRekening;
 use App\Models\KuitansiSppdPeserta;
 use App\Models\UnitKerja;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -136,11 +137,18 @@ class SppdReportService
      */
     public function getSummaryKpi(User $user, array $filters = []): array
     {
-        $baseQuery = $this->buildFilteredQuery($user, $filters);
+        $baseQuery = $this->buildFilteredQuery($user, $filters)->setEagerLoads([]);
 
         $rows = (clone $baseQuery)
-            ->with('kuitansi:id,sppd_foto_path')
-            ->get(['id', 'kuitansi_id', 'pegawai_id', 'tanggal_berangkat', 'tanggal_pulang', 'foto_path']);
+            ->leftJoin('kuitansi as k_kpi', 'k_kpi.id', '=', 'kuitansi_sppd_peserta.kuitansi_id')
+            ->toBase()
+            ->get([
+                'kuitansi_sppd_peserta.pegawai_id',
+                'kuitansi_sppd_peserta.tanggal_berangkat',
+                'kuitansi_sppd_peserta.tanggal_pulang',
+                'kuitansi_sppd_peserta.foto_path',
+                'k_kpi.sppd_foto_path as kuitansi_sppd_foto_path',
+            ]);
 
         $totalPerjalanan = $rows->count();
         $uniquePegawai = $rows->pluck('pegawai_id')->unique()->count();
@@ -149,11 +157,11 @@ class SppdReportService
 
         foreach ($rows as $row) {
             $days = ($row->tanggal_berangkat && $row->tanggal_pulang)
-                ? (int) $row->tanggal_berangkat->diffInDays($row->tanggal_pulang) + 1
+                ? (int) Carbon::parse($row->tanggal_berangkat)->diffInDays(Carbon::parse($row->tanggal_pulang)) + 1
                 : 1;
             $totalHariOrang += $days;
 
-            $hasPhoto = filled($row->foto_path) || filled($row->kuitansi?->sppd_foto_path);
+            $hasPhoto = filled($row->foto_path) || filled($row->kuitansi_sppd_foto_path);
             if (! $hasPhoto) {
                 $belumAdaFoto++;
             }
