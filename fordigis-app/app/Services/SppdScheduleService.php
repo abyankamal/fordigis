@@ -438,8 +438,13 @@ class SppdScheduleService
     {
         $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
         $filename = Str::uuid()->toString().'.'.$ext;
+        $storedPath = $file->storeAs($directory, $filename, 'local');
 
-        return (string) $file->storeAs($directory, $filename, 'local');
+        if (! is_string($storedPath) || $storedPath === '') {
+            throw new \RuntimeException('Gagal menyimpan file foto SPPD ke storage.');
+        }
+
+        return $storedPath;
     }
 
     private function normalizeDateString(mixed $value): ?string
