@@ -87,6 +87,11 @@ const sppdHasConflict = ref(false);
 
 const toast = useToast();
 
+function handleCancel() {
+    sessionStorage.removeItem('sitaliti_budget_context');
+    router.visit(route('dashboard'));
+}
+
 async function applyBudgetContext(context) {
     budgetContext.value = context;
     showRakSelector.value = false;
@@ -411,7 +416,7 @@ async function handleSubmitDraft(andSubmit = true) {
                     </h1>
                 </div>
                 <div class="flex items-center gap-3">
-                    <GovButton variant="secondary" size="sm" @click="router.visit(route('dashboard'))">
+                    <GovButton variant="secondary" size="sm" @click="handleCancel">
                         Batal
                     </GovButton>
                     <GovButton
