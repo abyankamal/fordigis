@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Kuitansi;
 use App\Services\AuditTrailService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class CheckSlaBreachCommand extends Command
 {
@@ -44,37 +45,48 @@ class CheckSlaBreachCommand extends Command
         $tableRows = [];
         $loggedCount = 0;
 
-        foreach ($breachedList as $kuitansi) {
-            $alreadyLogged = $kuitansi->riwayat()
-                ->where('action', 'SLA_BREACHED')
-                ->when($kuitansi->tanggal_verifikasi, fn ($q, $ts) => $q->where('created_at', '>=', $ts))
-                ->exists();
+        foreach ($breachedList as $candidate) {
+            DB::transaction(function () use ($candidate, $auditTrail, &$tableRows, &$loggedCount): void {
+                $kuitansi = Kuitansi::with('unitKerja')
+                    ->whereKey($candidate->id)
+                    ->lockForUpdate()
+                    ->first();
 
-            if (! $alreadyLogged) {
-                $auditTrail->log(
-                    kuitansi: $kuitansi,
-                    action: 'SLA_BREACHED',
-                    statusLama: $kuitansi->status,
-                    statusBaru: $kuitansi->status,
-                    catatan: 'Peringatan SLA: Kuitansi telah melampaui tenggat batas revisi 2 hari kerja.',
-                    user: null,
-                    metadata: [
-                        'tenggat_sla' => $kuitansi->tenggat_sla?->toIso8601String(),
-                        'overdue_hours' => abs((float) $kuitansi->sla_remaining_hours),
-                        'detected_by' => 'artisan:sitaliti:check-sla',
-                    ]
-                );
-                $loggedCount++;
-            }
+                if (! $kuitansi || $kuitansi->status !== 'REVISI_MINOR' || $kuitansi->tenggat_sla === null || ! $kuitansi->tenggat_sla->lt(now())) {
+                    return;
+                }
 
-            $tableRows[] = [
-                $kuitansi->id,
-                $kuitansi->nomor_kuitansi,
-                $kuitansi->unitKerja?->nama_unit ?? '-',
-                $kuitansi->tenggat_sla?->translatedFormat('d M Y H:i') ?? '-',
-                abs((float) $kuitansi->sla_remaining_hours).' jam',
-                $alreadyLogged ? 'Tercatat Sebelumnya' : 'Baru Dicatat',
-            ];
+                $alreadyLogged = $kuitansi->riwayat()
+                    ->where('action', 'SLA_BREACHED')
+                    ->when($kuitansi->tanggal_verifikasi, fn ($q, $ts) => $q->where('created_at', '>=', $ts))
+                    ->exists();
+
+                if (! $alreadyLogged) {
+                    $auditTrail->log(
+                        kuitansi: $kuitansi,
+                        action: 'SLA_BREACHED',
+                        statusLama: $kuitansi->status,
+                        statusBaru: $kuitansi->status,
+                        catatan: 'Peringatan SLA: Kuitansi telah melampaui tenggat batas revisi 2 hari kerja.',
+                        user: null,
+                        metadata: [
+                            'tenggat_sla' => $kuitansi->tenggat_sla?->toIso8601String(),
+                            'overdue_hours' => abs((float) $kuitansi->sla_remaining_hours),
+                            'detected_by' => 'artisan:sitaliti:check-sla',
+                        ]
+                    );
+                    $loggedCount++;
+                }
+
+                $tableRows[] = [
+                    $kuitansi->id,
+                    $kuitansi->nomor_kuitansi,
+                    $kuitansi->unitKerja?->nama_unit ?? '-',
+                    $kuitansi->tenggat_sla?->translatedFormat('d M Y H:i') ?? '-',
+                    abs((float) $kuitansi->sla_remaining_hours).' jam',
+                    $alreadyLogged ? 'Tercatat Sebelumnya' : 'Baru Dicatat',
+                ];
+            });
         }
 
         $this->table(

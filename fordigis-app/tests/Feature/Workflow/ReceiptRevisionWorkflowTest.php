@@ -333,5 +333,26 @@ class ReceiptRevisionWorkflowTest extends TestCase
                 ['item_id' => $b2Item->id, 'status' => 'SESUAI'],
             ],
         ])->assertStatus(422);
+
+        // Siklus REVISI_MINOR -> resubmit-revision -> REVISION_MINOR tetap mempertahankan tenggat_sla awal
+        $this->actingAs($this->operator)->postJson("/api/v1/receipts/{$kuitansi->id}/resubmit-revision", [
+            'notes' => 'Sudah diperbaiki',
+        ])->assertOk();
+
+        $this->assertSame('MENUNGGU_VERIFIKASI', $kuitansi->fresh()->status);
+
+        $this->actingAs($verifikator)->postJson("/api/v1/verification/{$kuitansi->id}/action", [
+            'action' => 'REVISION_MINOR',
+            'notes' => 'Masih kurang lengkap',
+        ])->assertOk();
+
+        $this->assertEquals($originalSla->toIso8601String(), $kuitansi->fresh()->tenggat_sla?->toIso8601String());
+
+        // CheckSlaBreachCommand hanya mencatat SLA_BREACHED satu kali secara atomik ketika tenggat lewat
+        $kuitansi->update(['tenggat_sla' => now()->subHour()]);
+        $this->artisan('sitaliti:check-sla')->assertSuccessful();
+        $this->artisan('sitaliti:check-sla')->assertSuccessful();
+
+        $this->assertSame(1, $kuitansi->riwayat()->where('action', 'SLA_BREACHED')->count());
     }
 }

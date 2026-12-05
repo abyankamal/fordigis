@@ -357,10 +357,8 @@ class VerificationService implements VerificationServiceInterface
                 case 'REVISION_MINOR':
                 case 'REVISI_MINOR':
                     $newStatus = 'REVISI_MINOR';
-                    // SLA 2 hari kerja efektif (mengecualikan akhir pekan); pertahankan tenggat awal bila revisi berulang
-                    $tenggatSla = ($statusLama === 'REVISI_MINOR' && $kuitansi->tenggat_sla !== null)
-                        ? $kuitansi->tenggat_sla
-                        : Carbon::now()->addWeekdays(2);
+                    // SLA 2 hari kerja efektif (mengecualikan akhir pekan); pertahankan tenggat awal selama siklus revisi minor aktif
+                    $tenggatSla = $kuitansi->tenggat_sla ?? Carbon::now()->addWeekdays(2);
 
                     $kuitansi->update([
                         'status' => $newStatus,
