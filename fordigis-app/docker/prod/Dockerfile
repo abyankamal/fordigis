@@ -22,7 +22,9 @@ RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-av
     && printf '<Directory /var/www/html/public>\n\tOptions -Indexes +FollowSymLinks\n\tAllowOverride All\n\tRequire all granted\n</Directory>\n' > /etc/apache2/conf-available/fordigis.conf \
     && a2enconf fordigis
 
-# PHP upload & memory configuration
+# PHP production hardening & upload configuration
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && printf "expose_php = Off\ndisplay_errors = Off\n" > /usr/local/etc/php/conf.d/zz-prod-hardening.ini
 COPY docker/prod/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
 
 WORKDIR /var/www/html

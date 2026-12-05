@@ -32,6 +32,8 @@ services:
         depends_on:
             pgsql:
                 condition: service_healthy
+            fordigis.app:
+                condition: service_started
 
     fordigis.queue:
         image: 'fordigis-app:prod'
@@ -47,6 +49,8 @@ services:
         depends_on:
             pgsql:
                 condition: service_healthy
+            fordigis.app:
+                condition: service_started
 
     pgsql:
         image: 'postgres:16-alpine'
