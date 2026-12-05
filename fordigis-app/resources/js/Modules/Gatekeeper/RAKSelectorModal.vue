@@ -371,7 +371,7 @@ function handleConfirm() {
                         <div class="pt-2">
                             <div class="flex items-center justify-between mb-2">
                                 <label class="block text-xs font-medium text-ink-secondary">
-                                    4. Pilih Alokasi Bulan RAK (2026) <span class="text-semantic-danger">*</span>
+                                    4. Pilih Alokasi Bulan RAK <span class="text-semantic-danger">*</span>
                                 </label>
                                 <span class="text-xs text-ink-muted">
                                     Bulan berjalan: <span class="font-medium text-ink">{{ NAMA_BULAN[activeMonth - 1] || `Bulan ${activeMonth}` }} ({{ activeMonth }})</span>

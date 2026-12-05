@@ -130,7 +130,7 @@ const rawNavGroups = [
                 route: 'master-rekap-belanja-operasi.index',
                 activeRoutes: ['master-rekap-belanja-operasi.index'],
                 iconComponent: ListTree,
-                roles: ['VERIFIKATOR', 'SEKMAT', 'BP'],
+                roles: ['VERIFIKATOR', 'SEKMAT'],
                 skpdOnly: true,
             },
             {
@@ -153,7 +153,7 @@ const rawNavGroups = [
                 route: 'compliance-settings.index',
                 activeRoutes: ['compliance-settings.index'],
                 iconComponent: ShieldCheck,
-                roles: ['VERIFIKATOR', 'SEKMAT', 'BP'],
+                roles: ['VERIFIKATOR', 'SEKMAT'],
                 skpdOnly: true,
             },
         ],

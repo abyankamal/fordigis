@@ -30,7 +30,7 @@ class ControlSheetPdfController extends Controller
         }
 
         $user = $request->user();
-        if ($user && ! $user->canAccessReceipt($kuitansi)) {
+        if (! $user || ! $user->canAccessReceipt($kuitansi)) {
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang mengakses Lembar Kendali ini.', null, 403);
         }
 
@@ -51,7 +51,7 @@ class ControlSheetPdfController extends Controller
         $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($id);
 
         $user = $request->user();
-        if ($user && ! $user->canAccessReceipt($kuitansi)) {
+        if (! $user || ! $user->canAccessReceipt($kuitansi)) {
             abort(403, 'Anda tidak berwenang mengunduh Lembar Kendali ini.');
         }
 

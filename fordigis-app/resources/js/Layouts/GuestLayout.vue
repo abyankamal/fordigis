@@ -27,7 +27,7 @@ import { Link } from '@inertiajs/vue3';
                     </h1>
                     <div class="w-12 h-1 rounded-full bg-[#F97316]"></div>
                     <p class="text-sm text-white/85 leading-relaxed">
-                        Sistem Informasi Tata Kelola, Asistensi, dan Pre-Audit Akuntabilitas SPJ untuk Kecamatan Tarogong Kidul dan 5 Kelurahan.
+                        Transformasi Digital Verifikasi SPJ Kecamatan Tarogong Kidul dan 5 Kelurahan.
                     </p>
                 </div>
 

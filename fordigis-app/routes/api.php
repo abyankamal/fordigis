@@ -214,7 +214,7 @@ Route::prefix('v1')->group(function () {
             Route::put('rekening/{id}', [RekeningManagementApiController::class, 'update'])->whereNumber('id');
         });
 
-        // Pengaturan Kepatuhan, Tarif Pajak, & Master SBM (Eksklusif VERIFIKATOR & BP Kecamatan)
+        // Pengaturan Kepatuhan, Tarif Pajak, & Master SBM (Eksklusif VERIFIKATOR & SEKMAT Kecamatan)
         Route::prefix('compliance')->middleware('permission:rekap_belanja_operasi.manage')->group(function () {
             Route::get('/', [MasterComplianceApiController::class, 'index']);
             Route::post('settings', [MasterComplianceApiController::class, 'updateSetting']);
