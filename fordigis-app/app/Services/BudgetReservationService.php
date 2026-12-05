@@ -6,14 +6,13 @@ use App\Contracts\BudgetReservationServiceInterface;
 use App\DTOs\BudgetContextData;
 use App\Exceptions\PaguOverlimitException;
 use App\Models\AnggaranKasBulanan;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class BudgetReservationService implements BudgetReservationServiceInterface
 {
     /**
-     * Mengambil alokasi kuota RAK bulanan beserta sisa akumulasi carry-over untuk rekening tertentu.
+     * Mengambil alokasi kuota RAK bulanan murni untuk rekening tertentu (bulan 1..12).
      *
      * @return array<string, mixed>
      *
@@ -25,12 +24,10 @@ class BudgetReservationService implements BudgetReservationServiceInterface
             throw new InvalidArgumentException("Bulan RAK tidak valid: {$bulanDipilih}.");
         }
 
-        $rows = AnggaranKasBulanan::where('anggaran_rekening_id', $anggaranRekeningId)
-            ->orderBy('bulan', 'asc')
-            ->get()
-            ->keyBy('bulan');
+        $targetRow = AnggaranKasBulanan::where('anggaran_rekening_id', $anggaranRekeningId)
+            ->where('bulan', $bulanDipilih)
+            ->first();
 
-        $targetRow = $rows->get($bulanDipilih);
         if (! $targetRow) {
             throw new PaguOverlimitException(
                 "Alokasi RAK bulan {$bulanDipilih} untuk rekening {$anggaranRekeningId} belum diimpor."
@@ -39,15 +36,9 @@ class BudgetReservationService implements BudgetReservationServiceInterface
 
         $systemMonth = $activeMonth ?? (int) date('n');
         $isFutureMonth = $bulanDipilih > $systemMonth;
-        $context = $this->calculateMonthlyBudgetContext($rows, $bulanDipilih);
-
-        if ($isFutureMonth) {
-            $statusLock = 'LOCKED_FUTURE';
-            $sisaDapatDigunakan = 0.0;
-        } else {
-            $statusLock = 'OPEN';
-            $sisaDapatDigunakan = $context['sisa_dapat_digunakan'];
-        }
+        $context = $this->calculateMonthlyBudgetContext($targetRow);
+        $statusLock = 'OPEN';
+        $sisaDapatDigunakan = $context['sisa_dapat_digunakan'];
 
         $contextDTO = new BudgetContextData(
             rekeningId: $anggaranRekeningId,
@@ -81,25 +72,18 @@ class BudgetReservationService implements BudgetReservationServiceInterface
             throw new InvalidArgumentException("Nominal reservasi anggaran harus lebih besar dari 0. Diberikan: {$nominalBruto}");
         }
 
-        $systemMonth = $activeMonth ?? (int) date('n');
-        if ($bulan > $systemMonth) {
-            throw new PaguOverlimitException("Tidak dapat mereservasi pagu untuk bulan masa depan (Bulan {$bulan} > Bulan Aktif {$systemMonth}).");
-        }
-
         DB::transaction(function () use ($anggaranRekeningId, $bulan, $nominalBruto) {
             // Kunci hanya baris bulan target secara atomik (per-bulan murni)
-            $rows = AnggaranKasBulanan::where('anggaran_rekening_id', $anggaranRekeningId)
+            $targetRow = AnggaranKasBulanan::where('anggaran_rekening_id', $anggaranRekeningId)
                 ->where('bulan', $bulan)
                 ->lockForUpdate()
-                ->get()
-                ->keyBy('bulan');
+                ->first();
 
-            $targetRow = $rows->get($bulan);
             if (! $targetRow) {
                 throw new PaguOverlimitException("Alokasi RAK bulan {$bulan} untuk rekening {$anggaranRekeningId} belum diimpor.");
             }
 
-            $context = $this->calculateMonthlyBudgetContext($rows, $bulan);
+            $context = $this->calculateMonthlyBudgetContext($targetRow);
             $nominalCents = (int) round($nominalBruto * 100);
 
             if ($nominalCents > $context['sisa_dapat_digunakan_cents']) {
@@ -190,10 +174,8 @@ class BudgetReservationService implements BudgetReservationServiceInterface
     }
 
     /**
-     * Menghitung konteks pagu bulanan secara kumulatif (dalam sen integer)
-     * termasuk pemotongan carry-over bila bulan berikutnya telah memakai sisa periode lalu.
+     * Menghitung konteks pagu bulanan murni (dalam sen integer) untuk baris bulan target.
      *
-     * @param  Collection<int, AnggaranKasBulanan>  $rows
      * @return array{
      *     pagu_murni_bulan: float,
      *     carry_over_lalu: float,
@@ -203,9 +185,8 @@ class BudgetReservationService implements BudgetReservationServiceInterface
      *     sisa_dapat_digunakan_cents: int
      * }
      */
-    private function calculateMonthlyBudgetContext($rows, int $bulanDipilih): array
+    private function calculateMonthlyBudgetContext(AnggaranKasBulanan $targetRow): array
     {
-        $targetRow = $rows->get($bulanDipilih);
 
         $paguMurniCents = (int) round((float) $targetRow->alokasi_pagu * 100);
         $realisasiCents = (int) round((float) $targetRow->realisasi_bulan * 100);

@@ -1,7 +1,7 @@
 # ADR-002: Accumulative Carry-Over and Future Month Budget Reservation
 
 ## Status
-Superseded (Updated 2026-12-04: Aturan diselaraskan ke **Per-Bulan Murni Tanpa Carry-Over**)
+Superseded (Updated 2026-12-04: Aturan diselaraskan ke **Per-Bulan Murni Tanpa Carry-Over**; Updated 2026-12-05: Pembatasan `LOCKED_FUTURE` dihapus — input & reservasi diizinkan untuk bulan `1..12` mana pun selama `alokasi_pagu` bulan target mencukupi)
 
 ## Date
 2026-11-05

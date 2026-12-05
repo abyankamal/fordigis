@@ -91,13 +91,13 @@ class BudgetReservationTest extends TestCase
     }
 
     /**
-     * Test 2: Bulan mendatang (future month) otomatis terkunci dan sisa dapat digunakan adalah Rp 0.
+     * Test 2: Bulan mendatang tetap berstatus OPEN dan menampilkan sisa pagu aktual bulan tersebut.
      * Skenario:
      * - Sistem berada di Bulan 3 (Maret).
-     * - Pengguna mencoba memeriksa alokasi Bulan 5 (Mei).
-     * - Mei berstatus LOCKED_FUTURE, is_future_month = true, sisa_dapat_digunakan = 0.
+     * - Pengguna memeriksa alokasi Bulan 5 (Mei).
+     * - Mei berstatus OPEN, is_future_month = true, dan sisa_dapat_digunakan > 0 sesuai pagu Mei.
      */
-    public function test_bulan_mendatang_otomatis_terkunci_dan_sisa_nol(): void
+    public function test_bulan_mendatang_tetap_open_dengan_sisa_pagu_aktual(): void
     {
         $rekeningId = (string) $this->defaultRekening->id;
         $bulanDipilih = 5; // Mei
@@ -106,8 +106,8 @@ class BudgetReservationTest extends TestCase
         $data = $this->service->getPopupAllocationData($rekeningId, $bulanDipilih, $activeMonth);
 
         $this->assertTrue($data['is_future_month']);
-        $this->assertEquals('LOCKED_FUTURE', $data['status_lock']);
-        $this->assertEquals(0.0, $data['sisa_dapat_digunakan'], 'Bulan masa depan tidak boleh memiliki sisa yang dapat ditarik');
+        $this->assertEquals('OPEN', $data['status_lock']);
+        $this->assertEquals($data['pagu_murni_bulan'], $data['sisa_dapat_digunakan'], 'Bulan masa depan harus menampilkan sisa pagu aktual bulan tersebut');
     }
 
     /**
@@ -155,17 +155,21 @@ class BudgetReservationTest extends TestCase
     }
 
     /**
-     * Test 5: reserveBudget melempar PaguOverlimitException jika mencoba menarik pagu bulan masa depan.
+     * Test 5: reserveBudget mengizinkan penarikan pada bulan masa depan selama alokasi bulan tersebut mencukupi.
      */
-    public function test_reserve_budget_menolak_penarikan_pada_bulan_masa_depan(): void
+    public function test_reserve_budget_mengizinkan_penarikan_pada_bulan_masa_depan(): void
     {
         $rekeningId = (string) $this->defaultRekening->id;
         $bulan = 6; // Juni
         $activeMonth = 3; // Maret
         $nominal = 1000000.0;
 
-        $this->expectException(PaguOverlimitException::class);
+        $before = $this->service->getPopupAllocationData($rekeningId, $bulan, $activeMonth);
         $this->service->reserveBudget($rekeningId, $bulan, $nominal, $activeMonth);
+        $after = $this->service->getPopupAllocationData($rekeningId, $bulan, $activeMonth);
+
+        $this->assertEquals($before['terkunci_komitmen'] + $nominal, $after['terkunci_komitmen']);
+        $this->assertEquals($before['sisa_dapat_digunakan'] - $nominal, $after['sisa_dapat_digunakan']);
     }
 
     /**
@@ -452,10 +456,10 @@ class BudgetReservationTest extends TestCase
         );
         $this->assertEquals(10000000.0, $dataBulan2['sisa_dapat_digunakan']);
 
-        // Bulan 4 tetap LOCKED_FUTURE dengan sisa 0
+        // Bulan 4 tetap berstatus OPEN dengan kuota murni Rp 10 jt (tanpa carry-over)
         $dataBulan4 = $this->service->getPopupAllocationData($rekeningId, 4, 3);
-        $this->assertEquals('LOCKED_FUTURE', $dataBulan4['status_lock']);
-        $this->assertEquals(0.0, $dataBulan4['sisa_dapat_digunakan']);
+        $this->assertEquals('OPEN', $dataBulan4['status_lock']);
+        $this->assertEquals(10000000.0, $dataBulan4['sisa_dapat_digunakan']);
     }
 
     /**

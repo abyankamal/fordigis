@@ -73,5 +73,5 @@ Convenience scripts di `composer.json` / `package.json`:
 
 | ID | Aturan yang Dikecualikan | Path / Modul | Alasan Teknis | Penanggung Jawab | Kedaluwarsa |
 |---|---|---|---|---|---|
-| *Belum ada pengecualian* | - | - | - | - | - |
+| EXC-001 | Larangan penarikan bulan $n+1 \dots 12$ pada **Kuota Kas Per-Bulan Murni** | `BudgetReservationService`, `RAKSelectorModal.vue` | Kebijakan klien (2026-12-05): input realisasi kuitansi diizinkan di bulan `1..12` mana pun selama `alokasi_pagu` bulan target mencukupi (tetap per-bulan murni tanpa *carry-over*). | Project Owner | Permanen |
 

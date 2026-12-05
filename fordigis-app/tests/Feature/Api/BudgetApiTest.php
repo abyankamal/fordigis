@@ -102,10 +102,21 @@ class BudgetApiTest extends TestCase
                 'data' => [
                     'selected_month' => 2,
                     'is_future_month' => false,
+                    'status_lock' => 'OPEN',
                 ],
             ]);
 
         $this->assertGreaterThan(0, $response->json('data.total_tersedia'));
+
+        $decemberResponse = $this->actingAs($this->user)->getJson("/api/v1/budget/rak-context/{$this->rekening->id}?month=12");
+        $decemberResponse->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'data' => [
+                    'selected_month' => 12,
+                    'status_lock' => 'OPEN',
+                ],
+            ]);
     }
 
     /**
