@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { usePage } from '@inertiajs/vue3';
-import { Lock, X, Check, Search, ChevronDown } from 'lucide-vue-next';
+import { X, Check, Search, ChevronDown } from 'lucide-vue-next';
 import GovButton from '@/Components/UI/GovButton.vue';
 import GovBadge from '@/Components/UI/GovBadge.vue';
 import { budgetService } from '@/Services/budgetService';
@@ -201,7 +201,6 @@ const canProceed = computed(() => {
         selectedAccountId.value &&
         selectedMonth.value &&
         rakContext.value &&
-        !rakContext.value.is_future_month &&
         rakContext.value.sisa_dapat_digunakan > 0
     );
 });
@@ -389,21 +388,12 @@ function handleConfirm() {
                                     :class="[
                                         selectedMonth === (index + 1)
                                             ? 'bg-accent text-white font-medium border-accent shadow-subtle'
-                                            : index + 1 > activeMonth
-                                                ? 'bg-raised text-ink-muted border-hairline cursor-not-allowed opacity-70'
-                                                : 'bg-surface text-ink-secondary border-hairline hover:border-accent hover:text-ink'
+                                            : 'bg-surface text-ink-secondary border-hairline hover:border-accent hover:text-ink'
                                     ]"
                                     class="py-2 px-1.5 text-center rounded-lg border text-xs transition-colors duration-150 ease-unslop relative"
                                 >
                                     <div class="text-xs font-mono opacity-75">Bln {{ index + 1 }}</div>
                                     <div class="font-medium truncate">{{ bulan.slice(0, 3) }}</div>
-                                    <span
-                                        v-if="index + 1 > activeMonth"
-                                        class="absolute top-1 right-1 text-ink-muted"
-                                        title="Bulan mendatang terkunci"
-                                    >
-                                        <Lock class="w-3 h-3" :stroke-width="1.5" />
-                                    </span>
                                 </button>
                             </div>
                         </div>
@@ -454,15 +444,15 @@ function handleConfirm() {
                                     </div>
 
                                     <!-- Sisa Bebas Input -->
-                                    <div class="p-3 rounded-lg mt-3 border" :class="[rakContext.is_future_month ? 'bg-red-50/70 border-red-200' : 'bg-emerald-50/70 border-emerald-200']">
-                                        <div class="text-xs font-medium" :class="rakContext.is_future_month ? 'text-semantic-danger' : 'text-semantic-success'">
-                                            {{ rakContext.is_future_month ? 'Status Pagu Terkunci' : 'Sisa Pagu Dapat Digunakan' }}
+                                    <div class="p-3 rounded-lg mt-3 border" :class="[rakContext.sisa_dapat_digunakan <= 0 ? 'bg-red-50/70 border-red-200' : 'bg-emerald-50/70 border-emerald-200']">
+                                        <div class="text-xs font-medium" :class="rakContext.sisa_dapat_digunakan <= 0 ? 'text-semantic-danger' : 'text-semantic-success'">
+                                            {{ rakContext.sisa_dapat_digunakan <= 0 ? 'Pagu Bulan Habis' : 'Sisa Pagu Dapat Digunakan' }}
                                         </div>
-                                        <div class="text-lg font-medium font-mono tabular-nums mt-0.5" :class="rakContext.is_future_month ? 'text-semantic-danger' : 'text-semantic-success'">
+                                        <div class="text-lg font-medium font-mono tabular-nums mt-0.5" :class="rakContext.sisa_dapat_digunakan <= 0 ? 'text-semantic-danger' : 'text-semantic-success'">
                                             {{ formatRupiah(rakContext.sisa_dapat_digunakan) }}
                                         </div>
-                                        <p v-if="rakContext.is_future_month" class="text-xs text-semantic-danger mt-1 leading-relaxed">
-                                            Aturan sistem: pagu alokasi bulan mendatang (di atas {{ NAMA_BULAN[activeMonth - 1] || `Bulan ${activeMonth}` }}) belum dapat ditarik untuk pencairan saat ini.
+                                        <p v-if="rakContext.sisa_dapat_digunakan <= 0" class="text-xs text-semantic-danger mt-1 leading-relaxed">
+                                            Sisa alokasi pagu pada bulan terpilih sudah habis atau belum tersedia.
                                         </p>
                                         <p v-else class="text-xs text-semantic-success mt-1 leading-relaxed">
                                             Pagu mencukupi untuk pembuatan kuitansi belanja baru.

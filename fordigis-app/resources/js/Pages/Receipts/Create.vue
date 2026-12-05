@@ -476,7 +476,7 @@ async function handleSubmitDraft(andSubmit = true) {
                         <div class="text-xl font-semibold text-semantic-success font-mono tabular-nums">
                             {{ formatRupiah(budgetContext.rakContext?.sisa_dapat_digunakan) }}
                         </div>
-                        <span class="text-xs text-ink-muted">Termasuk Carry-Over bulan lalu</span>
+                        <span class="text-xs text-ink-muted">Kuota murni bulan terpilih</span>
                     </div>
                 </div>
             </div>
