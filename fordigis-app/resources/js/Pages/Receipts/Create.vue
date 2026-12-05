@@ -174,7 +174,7 @@ async function refreshTaxPreview() {
             npwp_penerima: form.value.npwp_penerima,
             golongan_asn: categoryCode.value === 'B.3' ? form.value.golongan_asn : null,
             is_sewa_kendaraan: categoryCode.value === 'B.4' ? form.value.is_sewa_kendaraan : false,
-            is_pkp: categoryCode.value === 'B.5' ? form.value.is_pkp : true,
+            is_pkp: ['B.1', 'B.5', 'B.6'].includes(categoryCode.value) ? form.value.is_pkp : true,
             items: form.value.items,
         });
     } catch {
@@ -283,7 +283,7 @@ async function handleSubmitDraft(andSubmit = true) {
             npwp_penerima: form.value.npwp_penerima,
             golongan_asn: categoryCode.value === 'B.3' ? form.value.golongan_asn : null,
             is_sewa_kendaraan: categoryCode.value === 'B.4' ? form.value.is_sewa_kendaraan : false,
-            is_pkp: categoryCode.value === 'B.5' ? form.value.is_pkp : true,
+            is_pkp: ['B.1', 'B.5', 'B.6'].includes(categoryCode.value) ? form.value.is_pkp : true,
             items: form.value.items,
         });
         validationResult.value = result;
@@ -667,26 +667,25 @@ async function handleSubmitDraft(andSubmit = true) {
                                 <p class="text-xs text-ink-muted mt-1 pl-5">SPPD ASN biasa bebas pajak (0%); sewa kendaraan dipotong PPh 23 (2% / 4%).</p>
                             </div>
 
-                            <div v-if="categoryCode === 'B.5'" class="p-3 rounded-lg border border-hairline bg-raised">
+                            <div v-if="['B.1', 'B.5', 'B.6'].includes(categoryCode)" class="p-3 rounded-lg border border-hairline bg-raised">
                                 <label class="flex items-center gap-2 font-semibold text-ink cursor-pointer">
                                     <input
                                         type="checkbox"
                                         v-model="form.is_pkp"
                                         class="rounded text-accent focus:ring-accent"
                                     />
-                                    <span>Rekanan Jasa PKP (Kena PPN &gt; Rp2 Juta)</span>
+                                    <span>{{ categoryCode === 'B.5' ? 'Rekanan Jasa PKP (Kena PPN > Rp2 Juta)' : 'Penyedia Pengusaha Kena Pajak (PKP)' }}</span>
                                 </label>
-                                <p class="text-xs text-ink-muted mt-1 pl-5">Jasa pemeliharaan dipotong PPh 23 (2% / 4%) serta PPN 11% jika &gt; Rp2.000.000 &amp; PKP.</p>
+                                <p class="text-xs text-ink-muted mt-1 pl-5">
+                                    {{ categoryCode === 'B.5'
+                                        ? 'Jasa pemeliharaan dipotong PPh 23 (2% / 4%) serta PPN 11% jika > Rp2.000.000 & PKP.'
+                                        : 'Transaksi > Rp2.000.000: PPN 11% (khusus PKP) & PPh 22; Non-PKP bebas PPN.' }}
+                                </p>
                             </div>
 
                             <div v-if="categoryCode === 'B.2'" class="p-3 rounded-lg border border-emerald-200 bg-emerald-50/70">
                                 <div class="font-semibold text-emerald-900">PBJT Makan/Minum 10% (UU HKPD)</div>
                                 <p class="text-xs text-emerald-800 mt-1">Belanja mamin otomatis dikenakan PBJT Pemda Garut 10% dan mutlak bebas PPN pusat.</p>
-                            </div>
-
-                            <div v-if="categoryCode === 'B.1' || categoryCode === 'B.6'" class="p-3 rounded-lg border border-hairline bg-raised">
-                                <div class="font-semibold text-ink">Ambang Batas PMK 59/2022</div>
-                                <p class="text-xs text-ink-secondary mt-1">Transaksi &le; Rp2.000.000 bebas pungut PPN &amp; PPh 22; di atas Rp2.000.000 dipungut PPN 11% &amp; PPh 22.</p>
                             </div>
 
                             <div

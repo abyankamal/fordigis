@@ -3,6 +3,7 @@
 namespace Tests\Unit\Services;
 
 use App\Contracts\TaxCalculationServiceInterface;
+use App\Models\MasterTarifPajak;
 use Tests\TestCase;
 
 class TaxCalculationTest extends TestCase
@@ -359,5 +360,43 @@ class TaxCalculationTest extends TestCase
 
         $resZero = $this->service->calculateTax('B2', 0.0);
         $this->assertSame([], $resZero['rincian_pajak']);
+    }
+
+    public function test_atk_dan_modal_non_pkp_bebas_ppn_dan_pph22_dari_bruto(): void
+    {
+        $bruto = 3000000.0;
+        $result = $this->service->calculateTax('B1_ATK', $bruto, [
+            'has_npwp' => true,
+            'is_pkp' => false,
+        ]);
+
+        $this->assertEquals($bruto, $result['dpp']);
+        $this->assertEquals(0.0, $result['ppn'], 'Vendor Non-PKP tidak boleh dipungut PPN');
+        $this->assertEquals(45000.0, $result['pph22'], 'PPh 22 1.5% dihitung dari bruto saat Non-PKP');
+        $this->assertEquals(45000.0, $result['total_pajak']);
+        $this->assertEquals(2955000.0, $result['nilai_neto']);
+    }
+
+    public function test_pph22_menggunakan_ambang_batas_dinamis_sendiri(): void
+    {
+        MasterTarifPajak::updateOrCreate(
+            ['tahun_anggaran' => (int) date('Y'), 'kode_pajak' => 'PPH22_NPWP'],
+            [
+                'nama_pajak' => 'PPh Pasal 22 (1.5%)',
+                'tarif' => 0.015,
+                'ambang_batas' => 1000000.0,
+                'nominal_tetap' => 0.0,
+                'is_active' => true,
+            ]
+        );
+
+        $result = $this->service->calculateTax('B6_MODAL', 1500000.0, [
+            'has_npwp' => true,
+            'is_pkp' => true,
+        ]);
+
+        $this->assertEquals(0.0, $result['ppn'], 'PPN masih <= ambang batas 2 juta');
+        $this->assertEquals(22500.0, $result['pph22'], 'PPh 22 harus aktif sesuai ambang batas dinamis Rp 1 juta');
+        $this->assertEquals(1477500.0, $result['nilai_neto']);
     }
 }

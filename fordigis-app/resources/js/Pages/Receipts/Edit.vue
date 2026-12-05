@@ -207,7 +207,7 @@ async function refreshTaxPreview() {
             npwp_penerima: form.value.npwp_penerima,
             golongan_asn: normalizedCategory.value === 'B.3' ? form.value.golongan_asn : null,
             is_sewa_kendaraan: normalizedCategory.value === 'B.4' ? form.value.is_sewa_kendaraan : false,
-            is_pkp: normalizedCategory.value === 'B.5' ? form.value.is_pkp : true,
+            is_pkp: ['B.1', 'B.5', 'B.6'].includes(normalizedCategory.value) ? form.value.is_pkp : true,
             items: form.value.items,
         });
     } catch {
@@ -293,7 +293,7 @@ function buildUpdateFormData() {
     if (normalizedCategory.value === 'B.4') {
         formData.append('is_sewa_kendaraan', form.value.is_sewa_kendaraan ? '1' : '0');
     }
-    if (normalizedCategory.value === 'B.5') {
+    if (['B.1', 'B.5', 'B.6'].includes(normalizedCategory.value)) {
         formData.append('is_pkp', form.value.is_pkp ? '1' : '0');
     }
     if (!isMinorRevision.value) {
@@ -537,7 +537,7 @@ async function openDeleteAttachmentModal(att) {
                             <span>Transaksi Sewa Kendaraan (PPh 23 2%)</span>
                         </label>
 
-                        <label v-if="normalizedCategory === 'B.5'" class="flex items-center gap-2 text-ink-secondary">
+                        <label v-if="['B.1', 'B.5', 'B.6'].includes(normalizedCategory)" class="flex items-center gap-2 text-ink-secondary">
                             <input v-model="form.is_pkp" type="checkbox" class="rounded border-hairline text-accent focus:ring-accent" />
                             <span>Penyedia Pengusaha Kena Pajak (PKP)</span>
                         </label>

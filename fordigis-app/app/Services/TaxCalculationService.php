@@ -78,7 +78,7 @@ class TaxCalculationService implements TaxCalculationServiceInterface
         switch ($normalizedCategory) {
             case 'B1_ATK':
             case 'B6_MODAL':
-                [$dpp, $ppn, $pph22, $goodsRincian] = $this->calculateGoodsPurchaseTax($nilaiBruto, $hasNpwp, $rates);
+                [$dpp, $ppn, $pph22, $goodsRincian] = $this->calculateGoodsPurchaseTax($nilaiBruto, $hasNpwp, $rates, $isPkp);
                 $rincianPajak = array_merge($rincianPajak, $goodsRincian);
                 break;
 
@@ -263,22 +263,24 @@ class TaxCalculationService implements TaxCalculationServiceInterface
      * @param  array<string, MasterTarifPajak>  $rates
      * @return array{0: float, 1: float, 2: float, 3: array<int, array<string, mixed>>}
      */
-    private function calculateGoodsPurchaseTax(float $nilaiBruto, bool $hasNpwp, array $rates = []): array
+    private function calculateGoodsPurchaseTax(float $nilaiBruto, bool $hasNpwp, array $rates = [], bool $isPkp = true): array
     {
         $ppnRate = $this->rateValue($rates, 'PPN_11', 0.11);
         $ppnThreshold = $this->thresholdValue($rates, 'PPN_11', 2000000.0);
+        $pph22Code = $hasNpwp ? 'PPH22_NPWP' : 'PPH22_NON_NPWP';
+        $pph22Threshold = $this->thresholdValue($rates, $pph22Code, 2000000.0);
+        $tarifPph22 = $hasNpwp
+            ? $this->rateValue($rates, 'PPH22_NPWP', 0.015)
+            : $this->rateValue($rates, 'PPH22_NON_NPWP', 0.030);
+
         $dpp = $nilaiBruto;
         $ppn = 0.0;
         $pph22 = 0.0;
         $rincian = [];
 
-        if ($nilaiBruto > $ppnThreshold) {
-            $dpp = $ppnRate > 0 ? round($nilaiBruto / (1 + $ppnRate)) : $nilaiBruto;
-            $ppn = $ppnRate > 0 ? round($nilaiBruto - $dpp, 2) : 0.0;
-            $tarifPph22 = $hasNpwp
-                ? $this->rateValue($rates, 'PPH22_NPWP', 0.015)
-                : $this->rateValue($rates, 'PPH22_NON_NPWP', 0.030);
-            $pph22 = round($tarifPph22 * $dpp);
+        if ($isPkp && $nilaiBruto > $ppnThreshold && $ppnRate > 0) {
+            $dpp = round($nilaiBruto / (1 + $ppnRate));
+            $ppn = round($nilaiBruto - $dpp, 2);
 
             if ($ppn > 0) {
                 $rincian[] = [
@@ -289,6 +291,10 @@ class TaxCalculationService implements TaxCalculationServiceInterface
                     'nominal' => $ppn,
                 ];
             }
+        }
+
+        if ($nilaiBruto > $pph22Threshold && $tarifPph22 > 0) {
+            $pph22 = round($tarifPph22 * $dpp);
 
             if ($pph22 > 0) {
                 $rincian[] = [
