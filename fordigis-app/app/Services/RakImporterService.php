@@ -66,6 +66,24 @@ class RakImporterService implements RakImporterServiceInterface
                         $kodeRekening = $acc['kode'];
                         $namaRekening = $acc['nama'];
                         $paguTahunan = (float) $acc['total'];
+                        $paguTahunanCents = (int) round($paguTahunan * 100);
+                        $monthlySumCents = 0;
+                        for ($m = 1; $m <= 12; $m++) {
+                            $monthlySumCents += (int) round((float) ($acc['months'][$m] ?? 0.0) * 100);
+                        }
+
+                        if ($monthlySumCents !== $paguTahunanCents) {
+                            throw new InvalidArgumentException(
+                                sprintf(
+                                    'Total alokasi 12 bulan (Rp %s) pada rekening %s (%s) tidak sama dengan pagu tahunan (Rp %s).',
+                                    number_format($monthlySumCents / 100, 2, ',', '.'),
+                                    $kodeRekening,
+                                    $kodeSubkeg,
+                                    number_format($paguTahunanCents / 100, 2, ',', '.')
+                                )
+                            );
+                        }
+
                         $kategori = $this->determineCategory($kodeRekening, $namaRekening);
 
                         $rekeningModel = AnggaranRekening::where('unit_kerja_id', $unitKerja->id)

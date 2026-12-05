@@ -8,6 +8,8 @@ use App\Models\AnggaranRekening;
 use App\Services\RakImporterService;
 use Database\Seeders\UnitKerjaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
 class RakImportTest extends TestCase
@@ -156,5 +158,35 @@ class RakImportTest extends TestCase
 
         $this->assertSame('B.6', $method->invoke($importer, '5.2.02.05.01.0005', 'Belanja Modal Dispenser Air Minum'));
         $this->assertSame('B.6', $method->invoke($importer, '5.2.02.10.01.0001', 'Belanja Modal Alat Pemeliharaan Taman'));
+    }
+
+    public function test_import_rejects_mismatched_monthly_sum_and_pagu_tahunan(): void
+    {
+        $this->seed(UnitKerjaSeeder::class);
+
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setCellValue('A4', '7.01.0.00.0.00.41.0000');
+        $sheet->setCellValue('B4', 'Kecamatan Tarogong Kidul');
+        $sheet->setCellValue('A5', '7.01.01.2.01.0001');
+        $sheet->setCellValue('B5', 'Sub Kegiatan Uji');
+        $sheet->setCellValue('A6', '5.1.02.01.01.0024');
+        $sheet->setCellValue('B6', 'Belanja Alat Tulis Kantor');
+        $sheet->setCellValue('C6', 10000000);
+        // Isi bulan 1..12 hanya berjumlah 9.000.000 (selisih Rp 1.000.000)
+        $sheet->setCellValue('E6', 9000000);
+
+        $tmpPath = sys_get_temp_dir().'/rak-mismatch-test-'.uniqid().'.xlsx';
+        $writer = new Xlsx($spreadsheet);
+        $writer->save($tmpPath);
+
+        try {
+            $importer = app(RakImporterServiceInterface::class);
+            $this->expectException(\InvalidArgumentException::class);
+            $this->expectExceptionMessage('Total alokasi 12 bulan');
+            $importer->importFromFile($tmpPath);
+        } finally {
+            @unlink($tmpPath);
+        }
     }
 }
