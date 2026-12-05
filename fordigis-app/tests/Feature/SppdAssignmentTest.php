@@ -5,6 +5,9 @@ namespace Tests\Feature;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\Pegawai;
+use App\Models\PptkSubkegiatanAssignment;
+use App\Models\SppdAssignment;
+use App\Models\SppdPeserta;
 use App\Models\UnitKerja;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -310,5 +313,110 @@ class SppdAssignmentTest extends TestCase
             'tanggal_kembali' => '2026-10-31',
             'peserta' => [['pegawai_id' => $pegawaiA->id]],
         ])->assertForbidden();
+    }
+
+    public function test_pptk_subkegiatan_scoping_blocks_cross_subkegiatan_sppd_read_edit_and_pdf(): void
+    {
+        $kecamatan = UnitKerja::create([
+            'kode_unit' => '7.01.0.00.0.00.41.0000',
+            'nama_unit' => 'Kecamatan Tarogong Kidul',
+            'tipe' => 'KECAMATAN',
+            'is_active' => true,
+        ]);
+        $kelurahan = UnitKerja::create([
+            'kode_unit' => '7.01.0.00.0.00.41.0001',
+            'nama_unit' => 'Kelurahan Sukagalih',
+            'tipe' => 'KELURAHAN',
+            'is_active' => true,
+        ]);
+
+        $operator = User::factory()->create([
+            'unit_kerja_id' => $kecamatan->id,
+            'role' => 'BP',
+        ]);
+
+        $rekA = AnggaranRekening::create([
+            'unit_kerja_id' => $kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0001',
+            'nama_sub_kegiatan' => 'Sub Kegiatan A',
+            'kode_rekening' => '5.1.02.04.01.0001',
+            'nama_rekening' => 'Belanja Perjadin Biasa',
+            'pagu_murni' => 20000000,
+            'pagu_perubahan' => 20000000,
+            'kategori_belanja' => 'B.4',
+            'is_leaf' => true,
+        ]);
+
+        $rekB = AnggaranRekening::create([
+            'unit_kerja_id' => $kecamatan->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0099',
+            'nama_sub_kegiatan' => 'Sub Kegiatan Lain',
+            'kode_rekening' => '5.1.02.04.01.0001',
+            'nama_rekening' => 'Belanja Perjadin Biasa',
+            'pagu_murni' => 20000000,
+            'pagu_perubahan' => 20000000,
+            'kategori_belanja' => 'B.4',
+            'is_leaf' => true,
+        ]);
+
+        $pptkKec = User::factory()->create([
+            'unit_kerja_id' => $kecamatan->id,
+            'role' => 'PPTK_KEC',
+        ]);
+        $pptkKec->assignRole('PPTK_KEC');
+        PptkSubkegiatanAssignment::create([
+            'user_id' => $pptkKec->id,
+            'unit_kerja_id' => $kecamatan->id,
+            'kode_sub_kegiatan' => $rekA->kode_sub_kegiatan,
+        ]);
+
+        $pptkKel = User::factory()->create([
+            'unit_kerja_id' => $kelurahan->id,
+            'role' => 'PPTK_KEL',
+        ]);
+        $pptkKel->assignRole('PPTK_KEL');
+
+        $pegawai = Pegawai::create([
+            'unit_kerja_id' => $kecamatan->id,
+            'nama' => 'Pegawai Sub B',
+            'nip' => '199101012020121001',
+            'jabatan' => 'Staf',
+            'golongan' => 'III/a',
+            'is_active' => true,
+        ]);
+
+        $assignmentB = SppdAssignment::create([
+            'unit_kerja_id' => $kecamatan->id,
+            'user_id' => $operator->id,
+            'anggaran_rekening_id' => $rekB->id,
+            'nomor_surat_tugas' => 'ST-SUB-B-001',
+            'maksud_perjalanan' => 'Perjalanan Sub B',
+            'tempat_berangkat' => 'Garut',
+            'tempat_tujuan' => 'Bandung',
+            'tanggal_berangkat' => '2026-11-01',
+            'tanggal_kembali' => '2026-11-02',
+            'pemberi_perintah_nama' => 'Camat Tarogong Kidul',
+            'pemberi_perintah_jabatan' => 'Camat',
+            'status' => 'DRAFT',
+        ]);
+        SppdPeserta::create([
+            'sppd_assignment_id' => $assignmentB->id,
+            'pegawai_id' => $pegawai->id,
+            'urutan' => 1,
+        ]);
+
+        // List API tidak menampilkan penugasan Sub B ke PPTK yang hanya ditugaskan di Sub A
+        $listRes = $this->actingAs($pptkKec)->getJson('/api/v1/sppd-assignments')->assertOk();
+        $ids = collect($listRes->json('data.data'))->pluck('id')->all();
+        $this->assertNotContains($assignmentB->id, $ids);
+
+        // API show, Web show, Web edit, dan PDF ditolak 403
+        $this->actingAs($pptkKec)->getJson("/api/v1/sppd-assignments/{$assignmentB->id}")->assertForbidden();
+        $this->actingAs($pptkKec)->get("/sppd-assignments/{$assignmentB->id}")->assertForbidden();
+        $this->actingAs($pptkKec)->get("/sppd-assignments/{$assignmentB->id}/edit")->assertForbidden();
+        $this->actingAs($pptkKec)->get("/sppd-assignments/{$assignmentB->id}/pdf")->assertForbidden();
+
+        // PPTK_KEL ditolak 403 di halaman create SPPD
+        $this->actingAs($pptkKel)->get('/sppd-assignments/create')->assertForbidden();
     }
 }

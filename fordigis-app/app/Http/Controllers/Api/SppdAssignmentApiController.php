@@ -231,61 +231,11 @@ class SppdAssignmentApiController extends Controller
 
     private function canAccess(?User $user, SppdAssignment $assignment): bool
     {
-        if (! $user) {
-            return false;
-        }
-
-        if ($user->isSkpdWide()) {
-            return true;
-        }
-
-        return $user->unit_kerja_id !== null
-            && (int) $assignment->unit_kerja_id === (int) $user->unit_kerja_id;
+        return $this->assignmentService->canAccess($user, $assignment);
     }
 
     private function canMutate(?User $user, ?SppdAssignment $assignment = null): bool
     {
-        if (! $user || $user->isReadOnlyRole() || $user->role === 'PPTK_KEL') {
-            return false;
-        }
-
-        if ($user->canInputCrossUnit()) {
-            return true;
-        }
-
-        if ($user->unit_kerja_id === null) {
-            return false;
-        }
-
-        if ($assignment === null) {
-            if ($user->role === 'PPTK_KEC') {
-                return ! empty($user->assignedSubkegiatanCodes());
-            }
-
-            return true;
-        }
-
-        if ((int) $assignment->unit_kerja_id !== (int) $user->unit_kerja_id) {
-            return false;
-        }
-
-        if ($user->role === 'PPTK_KEC') {
-            if (empty($user->assignedSubkegiatanCodes())) {
-                return false;
-            }
-
-            if ($assignment->anggaran_rekening_id !== null) {
-                $assignment->loadMissing('rekening');
-
-                return $user->canAccessPptkSubkegiatan(
-                    (int) $assignment->unit_kerja_id,
-                    (string) ($assignment->rekening?->kode_sub_kegiatan ?? '')
-                );
-            }
-
-            return (int) $assignment->user_id === (int) $user->id;
-        }
-
-        return true;
+        return $this->assignmentService->canMutate($user, $assignment);
     }
 }

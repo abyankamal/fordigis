@@ -18,6 +18,86 @@ class SppdAssignmentService
         protected SppdScheduleService $scheduleService
     ) {}
 
+    public function canAccess(?User $user, SppdAssignment $assignment): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->isSkpdWide()) {
+            return true;
+        }
+
+        if ($user->unit_kerja_id === null || (int) $assignment->unit_kerja_id !== (int) $user->unit_kerja_id) {
+            return false;
+        }
+
+        if ($user->isPptkRole()) {
+            if (empty($user->assignedSubkegiatanCodes())) {
+                return false;
+            }
+
+            if ($assignment->anggaran_rekening_id !== null) {
+                $assignment->loadMissing('rekening');
+
+                return $user->canAccessPptkSubkegiatan(
+                    (int) $assignment->unit_kerja_id,
+                    (string) ($assignment->rekening?->kode_sub_kegiatan ?? '')
+                );
+            }
+
+            return (int) $assignment->user_id === (int) $user->id;
+        }
+
+        return true;
+    }
+
+    public function canMutate(?User $user, ?SppdAssignment $assignment = null): bool
+    {
+        if (! $user || $user->isReadOnlyRole() || $user->role === 'PPTK_KEL') {
+            return false;
+        }
+
+        if ($user->canInputCrossUnit()) {
+            return true;
+        }
+
+        if ($user->unit_kerja_id === null) {
+            return false;
+        }
+
+        if ($assignment === null) {
+            if ($user->role === 'PPTK_KEC') {
+                return ! empty($user->assignedSubkegiatanCodes());
+            }
+
+            return true;
+        }
+
+        if ((int) $assignment->unit_kerja_id !== (int) $user->unit_kerja_id) {
+            return false;
+        }
+
+        if ($user->role === 'PPTK_KEC') {
+            if (empty($user->assignedSubkegiatanCodes())) {
+                return false;
+            }
+
+            if ($assignment->anggaran_rekening_id !== null) {
+                $assignment->loadMissing('rekening');
+
+                return $user->canAccessPptkSubkegiatan(
+                    (int) $assignment->unit_kerja_id,
+                    (string) ($assignment->rekening?->kode_sub_kegiatan ?? '')
+                );
+            }
+
+            return (int) $assignment->user_id === (int) $user->id;
+        }
+
+        return true;
+    }
+
     /**
      * Mengambil daftar penugasan SPPD terpaginasi sesuai scoping unit kerja pengguna.
      *
@@ -30,9 +110,28 @@ class SppdAssignmentService
             ->withCount('peserta');
 
         if (! $user->isSkpdWide()) {
-            $query->where('unit_kerja_id', $user->unit_kerja_id);
+            if ($user->unit_kerja_id === null) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where('unit_kerja_id', $user->unit_kerja_id);
+            }
         } elseif (! empty($filters['unit_kerja_id'])) {
             $query->where('unit_kerja_id', (int) $filters['unit_kerja_id']);
+        }
+
+        if ($user->isPptkRole()) {
+            $codes = $user->assignedSubkegiatanCodes();
+            if (empty($codes)) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where(function (Builder $q) use ($codes, $user) {
+                    $q->whereHas('rekening', fn (Builder $rq) => $rq->whereIn('kode_sub_kegiatan', $codes))
+                        ->orWhere(function (Builder $oq) use ($user) {
+                            $oq->whereNull('anggaran_rekening_id')
+                                ->where('user_id', $user->id);
+                        });
+                });
+            }
         }
 
         if (! empty($filters['status'])) {
