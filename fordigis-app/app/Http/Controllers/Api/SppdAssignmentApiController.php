@@ -222,8 +222,8 @@ class SppdAssignmentApiController extends Controller
         if (! $request->user()?->canMutateReceipt($kuitansi)) {
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menautkan kuitansi tersebut.', null, 403);
         }
-        if ($kuitansi->status !== 'DRAFT') {
-            return $this->errorResponse('SPPD_LINK_REJECTED', 'Hanya kuitansi berstatus DRAFT yang dapat ditautkan ke penugasan SPPD.', null, 422);
+        if (! in_array($kuitansi->status, ['DRAFT', 'REVISI_MAYOR'], true)) {
+            return $this->errorResponse('SPPD_LINK_REJECTED', 'Hanya kuitansi berstatus DRAFT atau REVISI_MAYOR yang dapat ditautkan ke penugasan SPPD.', null, 422);
         }
 
         try {

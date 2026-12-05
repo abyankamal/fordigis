@@ -232,6 +232,12 @@ class SppdAssignmentService
                 ]);
             }
 
+            if ($lockedKuitansi !== null && array_key_exists('anggaran_rekening_id', $data) && empty($data['anggaran_rekening_id'])) {
+                throw ValidationException::withMessages([
+                    'anggaran_rekening_id' => ['Penugasan SPPD yang sudah tertaut ke Kuitansi wajib memiliki rekening anggaran SPPD.'],
+                ]);
+            }
+
             if (array_key_exists('anggaran_rekening_id', $data)) {
                 $this->assertValidAssignmentRekening($lockedAssignment->unitKerja, $data['anggaran_rekening_id']);
             }
@@ -274,24 +280,22 @@ class SppdAssignmentService
                 $lockedAssignment->load(['peserta.pegawai', 'peserta.biayaItems']);
                 $syncData = $this->buildKuitansiSyncData($lockedAssignment);
 
-                $itemsToSync = $syncData['items'] !== []
-                    ? $syncData['items']
-                    : $lockedKuitansi->items->map(fn ($item) => [
-                        'nama_barang' => $item->nama_barang,
-                        'volume' => (float) $item->volume,
-                        'satuan' => $item->satuan,
-                        'harga_satuan' => (float) $item->harga_satuan,
-                    ])->values()->all();
+                if ($syncData['items'] === []) {
+                    throw ValidationException::withMessages([
+                        'peserta' => ['Penugasan SPPD yang sudah tertaut ke Kuitansi wajib memiliki minimal 1 rincian biaya (> Rp 0).'],
+                    ]);
+                }
 
                 app(ReceiptService::class)->updateReceipt($lockedKuitansi->id, [
                     'anggaran_rekening_id' => $lockedAssignment->anggaran_rekening_id ?? $lockedKuitansi->anggaran_rekening_id,
                     'uraian' => $lockedAssignment->maksud_perjalanan,
                     'nama_penerima' => $syncData['nama_penerima'],
                     'golongan_asn' => $syncData['golongan_asn'],
-                    'items' => $itemsToSync,
+                    'items' => $syncData['items'],
                     'sppd_peserta' => $syncData['sppd_peserta'],
                     'sppd_peserta_synced' => true,
                     'exclude_sppd_assignment_id' => $lockedAssignment->id,
+                    'from_sppd_assignment_sync' => true,
                 ]);
             }
 

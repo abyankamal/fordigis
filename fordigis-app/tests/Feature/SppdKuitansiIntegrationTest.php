@@ -269,5 +269,59 @@ class SppdKuitansiIntegrationTest extends TestCase
             ])
             ->assertUnprocessable()
             ->assertJsonStructure(['error' => ['details' => ['anggaran_rekening_id']]]);
+
+        // 1. Update penugasan SPPD tertaut dengan biaya_items kosong atau rekening null ditolak 422
+        $this->actingAs($operator)
+            ->putJson("/api/v1/sppd-assignments/{$assignmentId}", [
+                'anggaran_rekening_id' => null,
+                'maksud_perjalanan' => 'Koordinasi Revisi',
+                'tempat_berangkat' => 'Tarogong Kidul',
+                'tempat_tujuan' => 'Jakarta',
+                'tanggal_berangkat' => '2026-11-05',
+                'tanggal_kembali' => '2026-11-06',
+                'peserta' => [
+                    [
+                        'pegawai_id' => $pegawai->id,
+                        'biaya_items' => [
+                            ['jenis_biaya' => 'UANG_HARIAN', 'uraian_biaya' => 'Uang Harian', 'nominal' => 250000],
+                        ],
+                    ],
+                ],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonStructure(['error' => ['details' => ['anggaran_rekening_id']]]);
+
+        $this->actingAs($operator)
+            ->putJson("/api/v1/sppd-assignments/{$assignmentId}", [
+                'anggaran_rekening_id' => $rekeningSppd->id,
+                'maksud_perjalanan' => 'Koordinasi Revisi',
+                'tempat_berangkat' => 'Tarogong Kidul',
+                'tempat_tujuan' => 'Jakarta',
+                'tanggal_berangkat' => '2026-11-05',
+                'tanggal_kembali' => '2026-11-06',
+                'peserta' => [
+                    [
+                        'pegawai_id' => $pegawai->id,
+                        'biaya_items' => [],
+                    ],
+                ],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonStructure(['error' => ['details' => ['peserta']]]);
+
+        // 2. Edit nominal langsung via PUT /api/v1/receipts/{id} pada kuitansi tertaut ditolak 422
+        $this->actingAs($operator)
+            ->putJson("/api/v1/receipts/{$kuitansiId}", [
+                'anggaran_rekening_id' => $rekeningSppd->id,
+                'bulan_anggaran' => 11,
+                'tanggal_transaksi' => '2026-11-06',
+                'uraian' => 'Ubah nominal langsung',
+                'nama_penerima' => 'Teguh Rahayu',
+                'items' => [
+                    ['nama_barang' => 'Uang Harian', 'volume' => 1, 'satuan' => 'OH', 'harga_satuan' => 999000],
+                ],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonStructure(['error' => ['details' => ['items']]]);
     }
 }

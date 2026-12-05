@@ -271,10 +271,28 @@ class ReceiptService
             }
 
             $rekening = AnggaranRekening::findOrFail($targetRekeningId);
-            if (! $this->sppdService->isSppdRekening($rekening) && SppdAssignment::where('kuitansi_id', $kuitansi->id)->exists()) {
-                throw ValidationException::withMessages([
-                    'anggaran_rekening_id' => ['Kuitansi yang masih tertaut ke penugasan SPPD tidak dapat dipindahkan ke rekening non-SPPD.'],
-                ]);
+            $linkedAssignment = SppdAssignment::where('kuitansi_id', $kuitansi->id)->first();
+            if ($linkedAssignment !== null && empty($data['from_sppd_assignment_sync'])) {
+                if ((int) $rekening->id !== (int) $kuitansi->anggaran_rekening_id) {
+                    throw ValidationException::withMessages([
+                        'anggaran_rekening_id' => ["Kuitansi yang tertaut ke Penugasan SPPD #{$linkedAssignment->id} tidak dapat dipindahkan rekeningnya secara langsung; ubah melalui Penugasan SPPD."],
+                    ]);
+                }
+
+                if ($this->hasSppdPayload($data)) {
+                    throw ValidationException::withMessages([
+                        'sppd_peserta' => ["Peserta perjalanan dinas pada Kuitansi yang tertaut ke Penugasan SPPD #{$linkedAssignment->id} harus diubah melalui Penugasan SPPD."],
+                    ]);
+                }
+
+                if (isset($data['items']) && is_array($data['items'])) {
+                    $incomingTotal = collect($data['items'])->sum(fn ($item) => round((float) ($item['volume'] ?? 0) * (float) ($item['harga_satuan'] ?? 0), 2));
+                    if (round($incomingTotal, 2) !== round((float) $kuitansi->nominal_bruto, 2)) {
+                        throw ValidationException::withMessages([
+                            'items' => ["Nominal rincian biaya pada Kuitansi yang tertaut ke Penugasan SPPD #{$linkedAssignment->id} harus diubah melalui Penugasan SPPD."],
+                        ]);
+                    }
+                }
             }
             $taxOptions = $this->resolveTaxOptions($data, $kuitansi);
             $calcPayload = array_merge($data, $taxOptions, [
