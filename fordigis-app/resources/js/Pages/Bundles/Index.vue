@@ -1,11 +1,13 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
-import { X } from 'lucide-vue-next';
+import { Plus, Info, Trash2, CheckCircle2, FolderKanban } from 'lucide-vue-next';
 import axios from 'axios';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovBadge from '@/Components/UI/GovBadge.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
+import GovModal from '@/Components/UI/GovModal.vue';
+import GovSkeleton from '@/Components/UI/GovSkeleton.vue';
 import { settlementService } from '@/Services/settlementService';
 import { receiptService } from '@/Services/receiptService';
 import { formatRupiah } from '@/Utils/currency';
@@ -50,7 +52,6 @@ const showCreateModal = ref(false);
 const verifiedReceipts = ref([]);
 const loadingReceipts = ref(false);
 const isSubmitting = ref(false);
-const feedbackBanner = ref(null);
 
 // State Modal Pencatatan SP2D
 const showSp2dModal = ref(false);
@@ -79,8 +80,8 @@ function getTaxSettlementBadge(kw) {
     }
     const allSettled = taxable.every((p) => Boolean(p.ntpn && String(p.ntpn).trim() !== ''));
     return allSettled
-        ? { label: 'NTPN Terverifikasi', class: 'bg-emerald-100 text-emerald-800' }
-        : { label: 'Belum Setor NTPN', class: 'bg-amber-100 text-amber-800' };
+        ? { label: 'NTPN Terverifikasi', class: 'bg-semantic-success-soft text-semantic-success' }
+        : { label: 'Belum Setor NTPN', class: 'bg-semantic-warning-soft text-semantic-warning-strong' };
 }
 
 function openTaxModal(kw) {
@@ -476,43 +477,16 @@ async function handleDeleteBundleDoc(bundle, doc) {
                     </p>
                 </div>
                 <GovButton v-if="canCreateBundle" variant="primary" size="sm" @click="openCreateModal">
-                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                    </svg>
+                    <Plus class="w-4 h-4 mr-1.5" :stroke-width="1.5" />
                     {{ isKelurahanBpp ? 'Buat Bundel LPJ-BPP Baru' : 'Buat Bundel SPP Baru' }}
                 </GovButton>
             </div>
         </template>
 
         <div class="space-y-6">
-            <!-- Feedback Banner In-App -->
-            <div
-                v-if="feedbackBanner"
-                :class="[
-                    'p-4 rounded-xl border flex items-start justify-between gap-4',
-                    feedbackBanner.type === 'error'
-                        ? 'bg-rose-50 border-rose-200 text-rose-900'
-                        : 'bg-emerald-50 border-emerald-200 text-emerald-900',
-                ]"
-            >
-                <div class="text-xs">
-                    <p class="font-bold">{{ feedbackBanner.title }}</p>
-                    <p class="mt-0.5 leading-relaxed">{{ feedbackBanner.message }}</p>
-                </div>
-                <button
-                    type="button"
-                    class="text-xs font-semibold underline shrink-0"
-                    @click="feedbackBanner = null"
-                >
-                    Tutup
-                </button>
-            </div>
-
             <!-- Informasi Two-Tier Model / LPJ-BPP -->
-            <div class="p-4 bg-sky-50 border border-sky-200 rounded-xl text-sky-900 text-xs flex items-start gap-3">
-                <svg class="w-5 h-5 text-sky-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
+            <div class="p-4 bg-semantic-info-soft border border-semantic-info-border rounded-xl text-ink text-xs flex items-start gap-3">
+                <Info class="w-5 h-5 text-semantic-info shrink-0 mt-0.5" :stroke-width="1.5" />
                 <div v-if="isKelurahanScoped">
                     <strong>Prinsip Pertanggungjawaban LPJ-BPP:</strong> Kuitansi transaksi atomik (Tier 1) yang telah terbit Lembar Kendali Verifikasinya dihimpun menjadi berkas LPJ-BPP Kelurahan untuk disampaikan dan disahkan oleh Bendahara Pengeluaran SKPD Kecamatan Tarogong Kidul.
                 </div>
@@ -521,7 +495,25 @@ async function handleDeleteBundleDoc(bundle, doc) {
                 </div>
             </div>
 
+            <!-- Loading State -->
+            <div v-if="loading" aria-busy="true" class="space-y-4">
+                <GovSkeleton class="h-44 w-full rounded-xl" />
+                <GovSkeleton class="h-44 w-full rounded-xl" />
+            </div>
+
+            <!-- Empty State -->
+            <div v-else-if="bundles.length === 0" class="bg-surface rounded-xl border border-hairline p-10 text-center shadow-subtle">
+                <div class="w-11 h-11 rounded-xl bg-raised border border-hairline flex items-center justify-center mx-auto text-ink-muted">
+                    <FolderKanban class="w-5 h-5" :stroke-width="1.5" />
+                </div>
+                <h2 class="mt-3 text-sm font-semibold text-ink">Belum ada bundel {{ isKelurahanScoped ? 'LPJ-BPP' : 'SPP' }}</h2>
+                <p class="mt-1 text-xs text-ink-muted max-w-md mx-auto">
+                    Kuitansi yang telah Lolos Verifikasi dapat dihimpun menjadi bundel pengesahan di sini.
+                </p>
+            </div>
+
             <!-- List Bundel Cards -->
+            <template v-else>
             <div v-for="bundle in bundles" :key="bundle.id" class="bg-surface rounded-xl border border-hairline shadow-subtle overflow-hidden">
                 <div class="bg-raised p-5 border-b border-hairline flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                     <div>
@@ -529,7 +521,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
                             <span class="px-2 py-0.5 rounded text-xs font-bold bg-accent text-white font-mono">
                                 {{ bundle.jenis || bundle.jenis_bundel }}
                             </span>
-                            <h3 class="text-sm font-bold text-ink">{{ bundle.nomor_spp || bundle.nomor_bundel }}</h3>
+                            <h2 class="text-sm font-bold text-ink">{{ bundle.nomor_spp || bundle.nomor_bundel }}</h2>
                             <GovBadge :variant="BUNDLE_STATUS_VARIANTS[bundle.status || bundle.status_bundel]">
                                 {{ BUNDLE_STATUS_LABELS[bundle.status || bundle.status_bundel] }}
                             </GovBadge>
@@ -550,9 +542,9 @@ async function handleDeleteBundleDoc(bundle, doc) {
                 <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-6">
                     <!-- Sisi Kiri: Daftar Dokumen Kelengkapan Bundel (Bagian A) -->
                     <div>
-                        <h4 class="text-xs font-bold text-ink mb-2.5">
+                        <h3 class="text-xs font-bold text-ink mb-2.5">
                             Kelengkapan Dokumen Bundel SPJ (Bagian A)
-                        </h4>
+                        </h3>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                             <div
                                 v-for="(doc, idx) in (bundle.checklist_bagian_a || [])"
@@ -562,8 +554,8 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                 <div class="flex items-start justify-between gap-2">
                                     <span class="text-ink font-medium leading-snug">{{ doc.name }}</span>
                                     <span
-                                        class="px-1.5 py-0.5 rounded text-[11px] font-semibold shrink-0"
-                                        :class="doc.required ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'"
+                                        class="px-1.5 py-0.5 rounded text-xs font-semibold shrink-0"
+                                        :class="doc.required ? 'bg-semantic-danger-soft text-semantic-danger' : 'bg-surface text-ink-secondary border border-hairline'"
                                     >
                                         {{ doc.required ? 'Wajib' : 'Opsional' }}
                                     </span>
@@ -574,7 +566,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                         <div class="flex items-center gap-1.5 min-w-0">
                                             <span
                                                 v-if="doc.uploaded_file.source_type === 'LINK'"
-                                                class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-100 text-sky-800 shrink-0"
+                                                class="px-1.5 py-0.5 rounded text-xs font-semibold bg-semantic-info-soft text-semantic-info shrink-0"
                                             >
                                                 LINK EKSTERNAL
                                             </span>
@@ -582,7 +574,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                                 :href="doc.uploaded_file.source_type === 'LINK' ? doc.uploaded_file.external_url : doc.uploaded_file.preview_url"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                class="text-[11px] font-semibold text-accent hover:underline truncate max-w-[150px]"
+                                                class="text-xs font-semibold text-accent hover:underline truncate max-w-[150px]"
                                                 :title="doc.uploaded_file.source_type === 'LINK' ? doc.uploaded_file.external_url : doc.uploaded_file.file_name"
                                             >
                                                 {{ doc.uploaded_file.source_type === 'LINK' ? `Buka Dokumen (${doc.uploaded_file.file_name})` : `Lihat Berkas (${doc.uploaded_file.file_name})` }}
@@ -592,18 +584,18 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                             v-if="canCreateBundle && (bundle.status || bundle.status_bundel) === 'DRAFT'"
                                             type="button"
                                             @click="handleDeleteBundleDoc(bundle, doc)"
-                                            class="text-[11px] font-semibold text-rose-600 hover:underline shrink-0"
+                                            class="text-xs font-semibold text-semantic-danger hover:underline shrink-0 px-1 py-0.5"
                                         >
                                             Hapus
                                         </button>
                                     </template>
                                     <template v-else>
-                                        <span class="text-[11px] text-ink-muted italic">Belum diunggah</span>
+                                        <span class="text-xs text-ink-muted italic">Belum diunggah</span>
                                         <div
                                             v-if="canCreateBundle && (bundle.status || bundle.status_bundel) === 'DRAFT'"
                                             class="flex items-center gap-2 shrink-0"
                                         >
-                                            <label class="text-[11px] font-semibold text-accent hover:underline cursor-pointer">
+                                            <label class="text-xs font-semibold text-accent hover:underline cursor-pointer focus-within:ring-2 focus-within:ring-accent rounded">
                                                 <span>{{ uploadingDocKey === `${bundle.id}:${doc.id}` ? 'Mengunggah...' : 'Unggah' }}</span>
                                                 <input
                                                     type="file"
@@ -617,7 +609,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                             <button
                                                 type="button"
                                                 @click="openDocLinkModal(bundle, doc)"
-                                                class="text-[11px] font-semibold text-sky-700 hover:underline"
+                                                class="text-xs font-semibold text-semantic-info hover:underline"
                                             >
                                                 Sisipkan Link
                                             </button>
@@ -630,10 +622,10 @@ async function handleDeleteBundleDoc(bundle, doc) {
 
                     <!-- Sisi Kanan: Kuitansi-Kuitansi yang Tergabung -->
                     <div>
-                        <h4 class="text-xs font-bold text-ink  mb-2.5 flex items-center justify-between">
+                        <h3 class="text-xs font-bold text-ink mb-2.5 flex items-center justify-between">
                             <span>Daftar Kuitansi Tergabung (Tier 1)</span>
                             <span class="text-ink-muted text-xs">{{ (bundle.kuitansi_list || bundle.items || []).length }} Bukti Kuitansi</span>
-                        </h4>
+                        </h3>
                         <div class="space-y-2">
                             <div
                                 v-for="kw in (bundle.kuitansi_list || bundle.items || [])"
@@ -665,18 +657,17 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                     </button>
                                     <div class="text-right">
                                         <div class="font-bold text-ink tabular-nums">{{ formatRupiah(kw.nominal || kw.nominal_bruto) }}</div>
-                                        <span class="text-xs text-emerald-700 font-medium">Lolos Verifikasi</span>
+                                        <span class="text-xs text-semantic-success font-medium">Lolos Verifikasi</span>
                                     </div>
                                     <button
                                         v-if="canUnbundle && (bundle.status || bundle.status_bundel) === 'DRAFT'"
                                         type="button"
                                         @click="handleUnbundle(bundle, kw)"
                                         title="Keluarkan dari bundel ini"
-                                        class="p-1 rounded text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors"
+                                        aria-label="Keluarkan dari bundel ini"
+                                        class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 inline-flex items-center justify-center rounded text-semantic-danger hover:bg-semantic-danger-soft transition-colors"
                                     >
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                        </svg>
+                                        <Trash2 class="w-4 h-4" :stroke-width="1.5" />
                                     </button>
                                 </div>
                             </div>
@@ -688,7 +679,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
                     <div class="flex items-center gap-2">
                         <span class="text-ink-muted text-xs">
                             Status:
-                            <strong v-if="bundle.status === 'SYNCED_SIPD'" class="text-emerald-700">
+                            <strong v-if="bundle.status === 'SYNCED_SIPD'" class="text-semantic-success">
                                 Anggaran Telah Cair Definitif (SP2D: {{ bundle.nomor_sipd || bundle.nomor_sp2d_sipd }})
                             </strong>
                             <strong v-else class="text-ink-secondary">
@@ -724,7 +715,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                     Sahkan Bundel (PPK)
                                 </GovButton>
                             </div>
-                            <span v-else class="text-xs text-amber-700 font-medium italic">
+                            <span v-else class="text-xs text-semantic-warning-strong font-medium italic">
                                 Menunggu pengesahan PPK (Verifikator)
                             </span>
                         </template>
@@ -735,9 +726,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                 size="sm"
                                 @click="openSp2dModal(bundle)"
                             >
-                                <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
+                                <CheckCircle2 class="w-3.5 h-3.5 mr-1" :stroke-width="1.5" />
                                 Catat SP2D SIPD-RI
                             </GovButton>
                             <span v-else-if="isKelurahanScoped" class="text-xs text-ink-muted italic">
@@ -749,347 +738,334 @@ async function handleDeleteBundleDoc(bundle, doc) {
                         </template>
                         <span
                             v-else-if="(bundle.status || bundle.status_bundel) === 'SYNCED_SIPD'"
-                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200"
+                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-semantic-success-soft text-semantic-success border border-semantic-success-border"
                         >
                             Realisasi Definitif Selesai
                         </span>
                     </div>
                 </div>
             </div>
+            </template>
         </div>
 
         <!-- Modal Buat Bundel SPP / LPJ-BPP Baru -->
-        <div v-if="showCreateModal" class="fixed inset-0 z-50 overflow-y-auto">
-            <div class="fixed inset-0 bg-ink/40" @click="showCreateModal = false"></div>
-            <div class="flex min-h-full items-center justify-center p-4">
-                <div class="relative w-full max-w-2xl rounded-xl bg-surface shadow-floating border border-hairline overflow-hidden">
-                    <div class="bg-surface text-ink border-b border-hairline px-6 py-4 flex items-center justify-between">
-                        <h3 class="text-base font-bold text-ink flex items-center gap-2">
-                            {{ isKelurahanBpp ? 'Penyatuan Bundel LPJ-BPP Baru (Kelurahan)' : 'Penyatuan Bundel SPP Baru (Two-Tier Model)' }}
-                        </h3>
-                        <button type="button" @click="showCreateModal = false" class="text-ink-muted hover:text-ink p-1 rounded" aria-label="Tutup"><X class="w-4 h-4" :stroke-width="1.5" /></button>
+        <GovModal
+            :show="showCreateModal"
+            :title="isKelurahanBpp ? 'Penyatuan Bundel LPJ-BPP Baru (Kelurahan)' : 'Penyatuan Bundel SPP Baru (Two-Tier Model)'"
+            max-width="2xl"
+            @close="showCreateModal = false"
+        >
+            <div class="space-y-4 text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="bundle-jenis" class="block font-bold text-ink mb-1">
+                            {{ isKelurahanBpp ? 'Jenis Pertanggungjawaban *' : 'Jenis Pengajuan SPP *' }}
+                        </label>
+                        <select id="bundle-jenis" v-model="newBundleForm.jenis_bundel" class="w-full text-xs rounded-lg border-hairline py-2 px-3" :disabled="isKelurahanBpp">
+                            <option v-if="isKelurahanBpp" value="LPJ_BPP">LPJ-BPP (Laporan Pertanggungjawaban BPP Kelurahan)</option>
+                            <template v-else>
+                                <option value="SPP_GU">SPP-GU (Ganti Uang Persediaan)</option>
+                                <option value="SPP_TU">SPP-TU (Tambah Uang)</option>
+                                <option value="SPP_LS">SPP-LS (Langsung)</option>
+                            </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="bundle-nomor-spp" class="block font-bold text-ink mb-1">
+                            {{ isKelurahanBpp ? 'Nomor Referensi LPJ-BPP' : 'Nomor Referensi SPP SIPD-RI' }}
+                        </label>
+                        <input
+                            id="bundle-nomor-spp"
+                            v-model="newBundleForm.nomor_spp_sipd"
+                            type="text"
+                            :placeholder="isKelurahanBpp ? 'Contoh: 001/LPJ-BPP/PATARUMAN/2026' : 'Contoh: 0012/SPP-GU/TARKID/2026'"
+                            class="w-full text-xs rounded-lg border-hairline py-2 px-3"
+                        />
+                    </div>
+                </div>
+
+                <div>
+                    <div class="font-bold text-ink mb-1.5 flex items-center justify-between">
+                        <span>Pilih Kuitansi Lolos Verifikasi (Tier 1) *</span>
+                        <span class="text-ink-muted font-normal">Hanya kuitansi yang sah bertanda Lolos</span>
                     </div>
 
-                    <div class="p-6 space-y-4 text-xs">
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="block font-bold text-ink mb-1">
-                                    {{ isKelurahanBpp ? 'Jenis Pertanggungjawaban *' : 'Jenis Pengajuan SPP *' }}
-                                </label>
-                                <select v-model="newBundleForm.jenis_bundel" class="w-full text-xs rounded-lg border-hairline py-2 px-3" :disabled="isKelurahanBpp">
-                                    <option v-if="isKelurahanBpp" value="LPJ_BPP">LPJ-BPP (Laporan Pertanggungjawaban BPP Kelurahan)</option>
-                                    <template v-else>
-                                        <option value="SPP_GU">SPP-GU (Ganti Uang Persediaan)</option>
-                                        <option value="SPP_TU">SPP-TU (Tambah Uang)</option>
-                                        <option value="SPP_LS">SPP-LS (Langsung)</option>
-                                    </template>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block font-bold text-ink mb-1">
-                                    {{ isKelurahanBpp ? 'Nomor Referensi LPJ-BPP' : 'Nomor Referensi SPP SIPD-RI' }}
-                                </label>
+                    <div v-if="loadingReceipts" class="p-6 text-center text-ink-muted">
+                        Memuat kuitansi lolos verifikasi...
+                    </div>
+                    <div v-else-if="verifiedReceipts.length === 0" class="p-6 text-center text-ink-muted bg-raised rounded-lg border border-hairline">
+                        Belum ada kuitansi baru berstatus LOLOS_VERIFIKASI untuk dibundel.
+                    </div>
+                    <div v-else class="max-h-60 overflow-y-auto scrollbar-thin space-y-2 border border-hairline rounded-lg p-2">
+                        <label
+                            v-for="rec in verifiedReceipts"
+                            :key="rec.kuitansi_id || rec.id"
+                            class="flex items-center justify-between p-2.5 rounded bg-raised hover:bg-raised cursor-pointer border border-hairline"
+                        >
+                            <div class="flex items-center gap-3">
                                 <input
-                                    v-model="newBundleForm.nomor_spp_sipd"
-                                    type="text"
-                                    :placeholder="isKelurahanBpp ? 'Contoh: 001/LPJ-BPP/PATARUMAN/2026' : 'Contoh: 0012/SPP-GU/TARKID/2026'"
-                                    class="w-full text-xs rounded-lg border-hairline py-2 px-3"
+                                    type="checkbox"
+                                    :value="rec.kuitansi_id || rec.id"
+                                    v-model="newBundleForm.selected_kuitansi_ids"
+                                    class="rounded text-ink focus:ring-accent"
                                 />
+                                <div>
+                                    <div class="font-bold text-ink">{{ rec.nomor_kuitansi || rec.id }}</div>
+                                    <div class="text-xs text-ink-muted">{{ rec.uraian_belanja || rec.uraian }}</div>
+                                </div>
                             </div>
-                        </div>
-
-                        <div>
-                            <label class="font-bold text-ink mb-1.5 flex items-center justify-between">
-                                <span>Pilih Kuitansi Lolos Verifikasi (Tier 1) *</span>
-                                <span class="text-ink-muted font-normal">Hanya kuitansi yang sah bertanda Lolos</span>
-                            </label>
-                            
-                            <div v-if="loadingReceipts" class="p-6 text-center text-ink-muted">
-                                Memuat kuitansi lolos verifikasi...
+                            <div class="font-bold text-ink tabular-nums">
+                                {{ formatRupiah(rec.nominal_bruto || rec.nominal) }}
                             </div>
-                            <div v-else-if="verifiedReceipts.length === 0" class="p-6 text-center text-ink-muted bg-raised rounded-lg border border-hairline">
-                                Belum ada kuitansi baru berstatus LOLOS_VERIFIKASI untuk dibundel.
-                            </div>
-                            <div v-else class="max-h-60 overflow-y-auto scrollbar-thin space-y-2 border border-hairline rounded-lg p-2">
-                                <label
-                                    v-for="rec in verifiedReceipts"
-                                    :key="rec.kuitansi_id || rec.id"
-                                    class="flex items-center justify-between p-2.5 rounded bg-raised hover:bg-raised cursor-pointer border border-hairline"
-                                >
-                                    <div class="flex items-center gap-3">
-                                        <input
-                                            type="checkbox"
-                                            :value="rec.kuitansi_id || rec.id"
-                                            v-model="newBundleForm.selected_kuitansi_ids"
-                                            class="rounded text-ink focus:ring-accent"
-                                        />
-                                        <div>
-                                            <div class="font-bold text-ink">{{ rec.nomor_kuitansi || rec.id }}</div>
-                                            <div class="text-xs text-ink-muted">{{ rec.uraian_belanja || rec.uraian }}</div>
-                                        </div>
-                                    </div>
-                                    <div class="font-bold text-ink tabular-nums">
-                                        {{ formatRupiah(rec.nominal_bruto || rec.nominal) }}
-                                    </div>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="bg-raised px-6 py-4 border-t border-hairline flex justify-end gap-3">
-                        <GovButton variant="secondary" size="sm" @click="showCreateModal = false">Batal</GovButton>
-                        <GovButton variant="primary" size="sm" :loading="isSubmitting" @click="handleCreateBundle">
-                            Sahkan & Simpan Bundel
-                        </GovButton>
+                        </label>
                     </div>
                 </div>
             </div>
-        </div>
+
+            <template #footer>
+                <GovButton variant="secondary" size="sm" @click="showCreateModal = false">Batal</GovButton>
+                <GovButton variant="primary" size="sm" :loading="isSubmitting" @click="handleCreateBundle">
+                    Sahkan & Simpan Bundel
+                </GovButton>
+            </template>
+        </GovModal>
 
         <!-- Modal Pencatatan Nomor SP2D SIPD-RI (Camat / KPA) -->
-        <div v-if="showSp2dModal" class="fixed inset-0 z-50 overflow-y-auto">
-            <div class="fixed inset-0 bg-ink/40" @click="closeSp2dModal"></div>
-            <div class="flex min-h-full items-center justify-center p-4">
-                <div class="relative w-full max-w-lg rounded-xl bg-surface shadow-floating border border-hairline overflow-hidden">
-                    <div class="bg-surface text-ink border-b border-hairline px-6 py-4 flex items-center justify-between">
-                        <div>
-                            <h3 class="text-base font-bold text-ink flex items-center gap-2">
-                                <span>Pencatatan Realisasi SP2D SIPD-RI</span>
-                            </h3>
-                            <p class="text-xs text-ink-muted mt-0.5 font-mono">
-                                Bundel: {{ selectedBundleForSp2d?.nomor_bundel || selectedBundleForSp2d?.nomor_spp }}
-                            </p>
-                        </div>
-                        <button type="button" @click="closeSp2dModal" class="text-ink-muted hover:text-ink p-1 rounded" aria-label="Tutup"><X class="w-4 h-4" :stroke-width="1.5" /></button>
+        <GovModal
+            :show="showSp2dModal"
+            max-width="lg"
+            @close="closeSp2dModal"
+        >
+            <template #header>
+                <div>
+                    <h2 class="text-base font-bold text-ink">Pencatatan Realisasi SP2D SIPD-RI</h2>
+                    <p class="text-xs text-ink-muted mt-0.5 font-mono">
+                        Bundel: {{ selectedBundleForSp2d?.nomor_bundel || selectedBundleForSp2d?.nomor_spp }}
+                    </p>
+                </div>
+            </template>
+
+            <div class="space-y-4 text-xs">
+                <div class="p-3 bg-semantic-warning-soft border border-semantic-warning-border rounded-lg text-ink leading-relaxed text-xs">
+                    <strong>Perhatian (Statutory Rule):</strong> Pencatatan SP2D ini bersifat definitif. Sistem akan mengeksekusi <em>settleBudget()</em> dan memindahkan seluruh saldo kuncian pagu kuitansi pada bundel ini menjadi realisasi riil pembukuan kas daerah.
+                </div>
+
+                <div>
+                    <label for="sp2d-nomor" class="block font-bold text-ink mb-1">
+                        Nomor SP2D Resmi SIPD-RI <span class="text-semantic-danger">*</span>
+                    </label>
+                    <input
+                        id="sp2d-nomor"
+                        v-model="sp2dForm.nomor_sp2d"
+                        type="text"
+                        required
+                        placeholder="Contoh: 0042/SP2D-GU/TARKID/2026"
+                        class="w-full text-xs rounded-lg border-hairline py-2 px-3 font-mono focus:border-accent focus:ring-accent"
+                    />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="sp2d-nomor-spp" class="block font-bold text-ink mb-1">Nomor Pengantar SPP</label>
+                        <input
+                            id="sp2d-nomor-spp"
+                            v-model="sp2dForm.nomor_spp"
+                            type="text"
+                            placeholder="Nomor SPP"
+                            class="w-full text-xs rounded-lg border-hairline py-2 px-3 font-mono"
+                        />
                     </div>
-
-                    <div class="p-6 space-y-4 text-xs">
-                        <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 leading-relaxed text-xs">
-                            <strong>Perhatian (Statutory Rule):</strong> Pencatatan SP2D ini bersifat definitif. Sistem akan mengeksekusi <em>settleBudget()</em> dan memindahkan seluruh saldo kuncian pagu kuitansi pada bundel ini menjadi realisasi riil pembukuan kas daerah.
-                        </div>
-
-                        <div>
-                            <label class="block font-bold text-ink mb-1">
-                                Nomor SP2D Resmi SIPD-RI <span class="text-rose-500">*</span>
-                            </label>
-                            <input
-                                v-model="sp2dForm.nomor_sp2d"
-                                type="text"
-                                required
-                                placeholder="Contoh: 0042/SP2D-GU/TARKID/2026"
-                                class="w-full text-xs rounded-lg border-hairline py-2 px-3 font-mono focus:border-accent focus:ring-accent"
-                            />
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="block font-bold text-ink mb-1">Nomor Pengantar SPP</label>
-                                <input
-                                    v-model="sp2dForm.nomor_spp"
-                                    type="text"
-                                    placeholder="Nomor SPP"
-                                    class="w-full text-xs rounded-lg border-hairline py-2 px-3 font-mono"
-                                />
-                            </div>
-                            <div>
-                                <label class="block font-bold text-ink mb-1">Tanggal Terbit SP2D</label>
-                                <input
-                                    v-model="sp2dForm.tanggal_sp2d"
-                                    type="date"
-                                    class="w-full text-xs rounded-lg border-hairline py-2 px-3"
-                                />
-                            </div>
-                        </div>
-
-                        <div class="p-3 bg-raised border border-hairline rounded-lg space-y-1 text-xs">
-                            <div class="flex justify-between text-ink-muted">
-                                <span>Jumlah Kuitansi:</span>
-                                <span class="font-bold text-ink">{{ (selectedBundleForSp2d?.kuitansi_list || selectedBundleForSp2d?.items || []).length }} berkas</span>
-                            </div>
-                            <div class="flex justify-between text-ink-muted">
-                                <span>Total Belanja Definitif:</span>
-                                <span class="font-bold text-emerald-700 text-xs tabular-nums">
-                                    {{ formatRupiah(selectedBundleForSp2d?.total_nominal || selectedBundleForSp2d?.total_bruto) }}
-                                </span>
-                            </div>
-                        </div>
+                    <div>
+                        <label for="sp2d-tanggal" class="block font-bold text-ink mb-1">Tanggal Terbit SP2D</label>
+                        <input
+                            id="sp2d-tanggal"
+                            v-model="sp2dForm.tanggal_sp2d"
+                            type="date"
+                            class="w-full text-xs rounded-lg border-hairline py-2 px-3"
+                        />
                     </div>
+                </div>
 
-                    <div class="bg-raised px-6 py-4 border-t border-hairline flex justify-end gap-3">
-                        <GovButton variant="secondary" size="sm" @click="closeSp2dModal">Batal</GovButton>
-                        <GovButton
-                            variant="success"
-                            size="sm"
-                            :loading="isSubmittingSp2d"
-                            @click="handleRecordSp2d"
-                        >
-                            Konfirmasi Pembukuan SP2D
-                        </GovButton>
+                <div class="p-3 bg-raised border border-hairline rounded-lg space-y-1 text-xs">
+                    <div class="flex justify-between text-ink-muted">
+                        <span>Jumlah Kuitansi:</span>
+                        <span class="font-bold text-ink">{{ (selectedBundleForSp2d?.kuitansi_list || selectedBundleForSp2d?.items || []).length }} berkas</span>
+                    </div>
+                    <div class="flex justify-between text-ink-muted">
+                        <span>Total Belanja Definitif:</span>
+                        <span class="font-bold text-semantic-success text-xs tabular-nums">
+                            {{ formatRupiah(selectedBundleForSp2d?.total_nominal || selectedBundleForSp2d?.total_bruto) }}
+                        </span>
                     </div>
                 </div>
             </div>
-        </div>
+
+            <template #footer>
+                <GovButton variant="secondary" size="sm" @click="closeSp2dModal">Batal</GovButton>
+                <GovButton
+                    variant="success"
+                    size="sm"
+                    :loading="isSubmittingSp2d"
+                    @click="handleRecordSp2d"
+                >
+                    Konfirmasi Pembukuan SP2D
+                </GovButton>
+            </template>
+        </GovModal>
 
         <!-- Modal Input Kode Billing & NTPN per Baris Pajak -->
-        <div
-            v-if="showTaxModal"
-            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
+        <GovModal
+            :show="showTaxModal"
+            :title="`Setoran Pajak (Kode Billing & NTPN) — ${selectedReceiptForTax?.id || ''}`"
+            max-width="2xl"
+            @close="showTaxModal = false"
         >
-            <div class="bg-surface rounded-xl shadow-floating max-w-2xl w-full border border-hairline overflow-hidden">
-                <div class="px-6 py-4 bg-surface text-ink border-b border-hairline font-bold flex items-center justify-between">
-                    <span class="text-sm">Setoran Pajak (Kode Billing &amp; NTPN) — {{ selectedReceiptForTax?.id }}</span>
-                    <button type="button" @click="showTaxModal = false" class="text-ink-muted hover:text-ink p-1 rounded" aria-label="Tutup"><X class="w-4 h-4" :stroke-width="1.5" /></button>
-                </div>
-                <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto scrollbar-thin">
-                    <div
-                        v-for="row in taxFormRows"
-                        :key="row.kuitansi_pajak_id"
-                        class="p-3 rounded-lg border border-hairline bg-raised space-y-2.5 text-xs"
-                    >
-                        <div class="flex items-center justify-between font-bold text-ink">
-                            <span>{{ row.nama_pajak }} ({{ row.kode_pajak }})</span>
-                            <span class="tabular-nums">{{ formatRupiah(row.nominal) }}</span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                            <div>
-                                <label class="block text-ink-secondary mb-1">Kode Billing</label>
-                                <input
-                                    v-model="row.kode_billing"
-                                    type="text"
-                                    placeholder="15 digit Kode Billing"
-                                    class="w-full rounded border-hairline text-xs py-1.5 px-2"
-                                />
-                            </div>
-                            <div>
-                                <label class="block text-ink-secondary mb-1">NTPN *</label>
-                                <input
-                                    v-model="row.ntpn"
-                                    type="text"
-                                    placeholder="Nomor NTPN"
-                                    class="w-full rounded border-hairline text-xs py-1.5 px-2 font-mono"
-                                />
-                            </div>
-                            <div>
-                                <label class="block text-ink-secondary mb-1">Tanggal Setor</label>
-                                <input
-                                    v-model="row.tanggal_setor"
-                                    type="date"
-                                    class="w-full rounded border-hairline text-xs py-1.5 px-2"
-                                />
-                            </div>
-                        </div>
-                        <div class="flex items-center justify-between gap-2 pt-1">
+            <div class="space-y-4">
+                <div
+                    v-for="row in taxFormRows"
+                    :key="row.kuitansi_pajak_id"
+                    class="p-3 rounded-lg border border-hairline bg-raised space-y-2.5 text-xs"
+                >
+                    <div class="flex items-center justify-between font-bold text-ink">
+                        <span>{{ row.nama_pajak }} ({{ row.kode_pajak }})</span>
+                        <span class="tabular-nums">{{ formatRupiah(row.nominal) }}</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label :for="`tax-billing-${row.kuitansi_pajak_id}`" class="block text-ink-secondary mb-1">Kode Billing</label>
                             <input
-                                type="file"
-                                accept=".pdf,.jpg,.jpeg,.png"
-                                @change="(e) => { row.file = e.target.files?.[0] || null; }"
-                                class="text-xs text-ink-secondary"
+                                :id="`tax-billing-${row.kuitansi_pajak_id}`"
+                                v-model="row.kode_billing"
+                                type="text"
+                                placeholder="15 digit Kode Billing"
+                                class="w-full rounded border-hairline text-xs py-1.5 px-2"
                             />
-                            <a
-                                v-if="row.bukti_setor_path"
-                                :href="`/api/v1/receipts/${selectedReceiptForTax?.kuitansi_id}/tax-settlement/${row.kuitansi_pajak_id}/preview`"
-                                target="_blank"
-                                class="text-xs font-semibold text-accent underline shrink-0"
-                            >
-                                Lihat Bukti Tersimpan
-                            </a>
+                        </div>
+                        <div>
+                            <label :for="`tax-ntpn-${row.kuitansi_pajak_id}`" class="block text-ink-secondary mb-1">NTPN *</label>
+                            <input
+                                :id="`tax-ntpn-${row.kuitansi_pajak_id}`"
+                                v-model="row.ntpn"
+                                type="text"
+                                placeholder="Nomor NTPN"
+                                class="w-full rounded border-hairline text-xs py-1.5 px-2 font-mono"
+                            />
+                        </div>
+                        <div>
+                            <label :for="`tax-date-${row.kuitansi_pajak_id}`" class="block text-ink-secondary mb-1">Tanggal Setor</label>
+                            <input
+                                :id="`tax-date-${row.kuitansi_pajak_id}`"
+                                v-model="row.tanggal_setor"
+                                type="date"
+                                class="w-full rounded border-hairline text-xs py-1.5 px-2"
+                            />
                         </div>
                     </div>
-                </div>
-                <div class="px-6 py-3 bg-raised border-t border-hairline flex justify-end gap-2">
-                    <GovButton variant="secondary" size="sm" @click="showTaxModal = false">Batal</GovButton>
-                    <GovButton variant="primary" size="sm" :loading="isSavingTax" @click="submitTaxSettlement">
-                        Simpan NTPN
-                    </GovButton>
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                        <input
+                            :aria-label="`Unggah bukti setor ${row.nama_pajak}`"
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png"
+                            @change="(e) => { row.file = e.target.files?.[0] || null; }"
+                            class="text-xs text-ink-secondary"
+                        />
+                        <a
+                            v-if="row.bukti_setor_path"
+                            :href="`/api/v1/receipts/${selectedReceiptForTax?.kuitansi_id}/tax-settlement/${row.kuitansi_pajak_id}/preview`"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="text-xs font-semibold text-accent underline shrink-0"
+                        >
+                            Lihat Bukti Tersimpan
+                        </a>
+                    </div>
                 </div>
             </div>
-        </div>
+
+            <template #footer>
+                <GovButton variant="secondary" size="sm" @click="showTaxModal = false">Batal</GovButton>
+                <GovButton variant="primary" size="sm" :loading="isSavingTax" @click="submitTaxSettlement">
+                    Simpan NTPN
+                </GovButton>
+            </template>
+        </GovModal>
 
         <!-- Modal Soft Warning Dokumen Wajib Belum Diunggah -->
-        <div
-            v-if="showSoftWarningModal"
-            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
+        <GovModal
+            :show="showSoftWarningModal"
+            max-width="lg"
+            @close="showSoftWarningModal = false"
         >
-            <div class="bg-surface rounded-xl shadow-floating max-w-lg w-full border border-hairline overflow-hidden">
-                <div class="px-6 py-4 bg-amber-50 border-b border-amber-200 flex items-center justify-between">
-                    <div>
-                        <h3 class="text-sm font-bold text-amber-900">Peringatan Kelengkapan Dokumen Wajib</h3>
-                        <p class="text-xs text-amber-800 mt-0.5 font-mono">
-                            Bundel: {{ softWarningBundle?.nomor_spp || softWarningBundle?.nomor_bundel }}
-                        </p>
-                    </div>
-                    <button
-                        type="button"
-                        @click="showSoftWarningModal = false"
-                        class="text-amber-800 hover:text-amber-950 p-1 rounded"
-                        aria-label="Tutup"
-                    >
-                        <X class="w-4 h-4" :stroke-width="1.5" />
-                    </button>
-                </div>
-
-                <div class="p-6 space-y-3 text-xs text-ink">
-                    <p class="text-ink-secondary leading-relaxed">
-                        Dokumen berstatus <strong>Wajib</strong> berikut belum diunggah berkasnya. Anda tetap dapat mengajukan bundel ini ke PPK, atau batalkan untuk melengkapi berkas terlebih dahulu:
+            <template #header>
+                <div>
+                    <h2 class="text-sm font-bold text-semantic-warning-strong">Peringatan Kelengkapan Dokumen Wajib</h2>
+                    <p class="text-xs text-ink-muted mt-0.5 font-mono">
+                        Bundel: {{ softWarningBundle?.nomor_spp || softWarningBundle?.nomor_bundel }}
                     </p>
-                    <ul class="list-disc pl-5 space-y-1 text-rose-700 font-medium max-h-48 overflow-y-auto">
-                        <li v-for="doc in softWarningMissingDocs" :key="doc.id || doc.name">
-                            {{ doc.name }}
-                        </li>
-                    </ul>
                 </div>
+            </template>
 
-                <div class="px-6 py-3 bg-raised border-t border-hairline flex justify-end gap-2">
-                    <GovButton variant="secondary" size="sm" @click="showSoftWarningModal = false">
-                        Batal
-                    </GovButton>
-                    <GovButton
-                        variant="primary"
-                        size="sm"
-                        :loading="isSubmittingSoftWarning"
-                        @click="confirmSoftWarningSubmit"
-                    >
-                        Tetap Ajukan
-                    </GovButton>
-                </div>
+            <div class="space-y-3 text-xs text-ink">
+                <p class="text-ink-secondary leading-relaxed">
+                    Dokumen berstatus <strong>Wajib</strong> berikut belum diunggah berkasnya. Anda tetap dapat mengajukan bundel ini ke PPK, atau batalkan untuk melengkapi berkas terlebih dahulu:
+                </p>
+                <ul class="list-disc pl-5 space-y-1 text-semantic-danger font-medium max-h-48 overflow-y-auto">
+                    <li v-for="doc in softWarningMissingDocs" :key="doc.id || doc.name">
+                        {{ doc.name }}
+                    </li>
+                </ul>
             </div>
-        </div>
+
+            <template #footer>
+                <GovButton variant="secondary" size="sm" @click="showSoftWarningModal = false">
+                    Batal
+                </GovButton>
+                <GovButton
+                    variant="primary"
+                    size="sm"
+                    :loading="isSubmittingSoftWarning"
+                    @click="confirmSoftWarningSubmit"
+                >
+                    Tetap Ajukan
+                </GovButton>
+            </template>
+        </GovModal>
+
         <!-- Modal Sisipkan Link Eksternal Dokumen Bundel -->
-        <div v-if="showDocLinkModal" class="fixed inset-0 z-50 overflow-y-auto">
-            <div class="fixed inset-0 bg-ink/40" @click="closeDocLinkModal"></div>
-            <div class="flex min-h-full items-center justify-center p-4">
-                <div class="relative w-full max-w-md rounded-xl bg-surface shadow-floating border border-hairline overflow-hidden">
-                    <div class="bg-surface text-ink border-b border-hairline px-5 py-3.5 flex items-center justify-between">
-                        <div>
-                            <h3 class="text-sm font-bold text-ink">Sisipkan Link Dokumen SPJ</h3>
-                            <p class="text-xs text-ink-muted mt-0.5">{{ docLinkTarget?.doc?.name }}</p>
-                        </div>
-                        <button type="button" @click="closeDocLinkModal" class="text-ink-muted hover:text-ink p-1 rounded" aria-label="Tutup">
-                            <X class="w-4 h-4" :stroke-width="1.5" />
-                        </button>
-                    </div>
-                    <div class="p-5 space-y-3 text-xs">
-                        <div>
-                            <label class="block font-semibold text-ink mb-1">URL Dokumen (HTTPS) *</label>
-                            <input
-                                v-model="docLinkUrl"
-                                type="url"
-                                placeholder="https://drive.google.com/file/d/..."
-                                class="w-full text-xs rounded-lg border-hairline py-2 px-3"
-                            />
-                            <p class="text-[11px] text-ink-muted mt-1">
-                                Gunakan tautan Google Drive, OneDrive, atau cloud instansi berawalan <code class="font-mono">https://</code> yang dapat diakses Verifikator.
-                            </p>
-                        </div>
-                    </div>
-                    <div class="bg-raised px-5 py-3 border-t border-hairline flex justify-end gap-2">
-                        <GovButton variant="secondary" size="sm" @click="closeDocLinkModal">Batal</GovButton>
-                        <GovButton variant="primary" size="sm" :loading="isSavingDocLink" @click="submitDocLink">
-                            Simpan Link
-                        </GovButton>
-                    </div>
+        <GovModal
+            :show="showDocLinkModal"
+            max-width="md"
+            @close="closeDocLinkModal"
+        >
+            <template #header>
+                <div>
+                    <h2 class="text-sm font-bold text-ink">Sisipkan Link Dokumen SPJ</h2>
+                    <p class="text-xs text-ink-muted mt-0.5">{{ docLinkTarget?.doc?.name }}</p>
+                </div>
+            </template>
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label for="bundle-doc-link-url" class="block font-semibold text-ink mb-1">URL Dokumen (HTTPS) *</label>
+                    <input
+                        id="bundle-doc-link-url"
+                        v-model="docLinkUrl"
+                        type="url"
+                        placeholder="https://drive.google.com/file/d/..."
+                        class="w-full text-xs rounded-lg border-hairline py-2 px-3"
+                    />
+                    <p class="text-xs text-ink-muted mt-1">
+                        Gunakan tautan Google Drive, OneDrive, atau cloud instansi berawalan <code class="font-mono">https://</code> yang dapat diakses Verifikator.
+                    </p>
                 </div>
             </div>
-        </div>
+
+            <template #footer>
+                <GovButton variant="secondary" size="sm" @click="closeDocLinkModal">Batal</GovButton>
+                <GovButton variant="primary" size="sm" :loading="isSavingDocLink" @click="submitDocLink">
+                    Simpan Link
+                </GovButton>
+            </template>
+        </GovModal>
     </GovAppLayout>
 </template>
