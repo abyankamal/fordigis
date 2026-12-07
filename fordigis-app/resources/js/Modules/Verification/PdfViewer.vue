@@ -43,13 +43,13 @@ function resetView() {
 <template>
     <div class="h-full flex flex-col bg-surface text-ink rounded-xl overflow-hidden border border-hairline shadow-subtle">
         <!-- Viewer Control Bar -->
-        <div class="bg-surface px-4 py-2.5 border-b border-hairline flex items-center justify-between shrink-0">
-            <div class="flex items-center gap-2 overflow-hidden mr-2">
+        <div class="bg-surface px-4 py-2.5 border-b border-hairline flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2 overflow-hidden mr-2 min-w-0">
                 <span class="p-1 rounded bg-accent-soft text-accent">
                     <FileText class="w-4 h-4" :stroke-width="1.5" />
                 </span>
                 <span class="text-xs font-medium text-ink truncate">{{ fileName }}</span>
-                <span v-if="isImage" class="text-xs px-1.5 py-0.5 rounded bg-emerald-50 text-semantic-success border border-emerald-200 font-mono">
+                <span v-if="isImage" class="text-xs px-1.5 py-0.5 rounded bg-semantic-success-soft text-semantic-success border border-semantic-success-border font-mono">
                     IMAGE
                 </span>
                 <span v-else-if="fileUrl" class="text-xs px-1.5 py-0.5 rounded bg-accent-soft text-accent border border-accent-border font-mono">
@@ -63,6 +63,7 @@ function resetView() {
                     @click="zoomOut"
                     class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1.5 inline-flex items-center justify-center rounded hover:bg-raised text-ink-secondary hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
                     title="Zoom Out"
+                    aria-label="Perkecil dokumen"
                 >
                     <ZoomOut class="w-4 h-4" :stroke-width="1.5" />
                 </button>
@@ -72,6 +73,7 @@ function resetView() {
                     @click="zoomIn"
                     class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1.5 inline-flex items-center justify-center rounded hover:bg-raised text-ink-secondary hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
                     title="Zoom In"
+                    aria-label="Perbesar dokumen"
                 >
                     <ZoomIn class="w-4 h-4" :stroke-width="1.5" />
                 </button>
@@ -81,6 +83,7 @@ function resetView() {
                     @click="rotateDoc"
                     class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1.5 inline-flex items-center justify-center rounded hover:bg-raised text-ink-secondary hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
                     title="Putar Dokumen 90 Derajat"
+                    aria-label="Putar dokumen 90 derajat"
                 >
                     <RotateCw class="w-4 h-4" :stroke-width="1.5" />
                 </button>

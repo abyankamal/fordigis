@@ -28,6 +28,10 @@ const errorMessage = ref('');
 watch(
     () => props.show,
     async (open) => {
+        if (open) {
+            notes.value = '';
+            errorMessage.value = '';
+        }
         await nextTick();
         const el = dialogRef.value;
         if (!el) return;
@@ -82,7 +86,7 @@ function handleConfirm() {
             <!-- Header -->
             <div
                 class="px-5 py-4 border-b border-hairline text-white flex items-center justify-between"
-                :class="[actionType === 'REVISION_MAJOR' ? 'bg-semantic-danger' : 'bg-semantic-warning']"
+                :class="[actionType === 'REVISION_MAJOR' ? 'bg-semantic-danger' : 'bg-semantic-warning-strong']"
             >
                 <div class="flex items-center gap-2.5">
                     <AlertTriangle class="w-5 h-5 text-white" :stroke-width="1.5" />
@@ -122,7 +126,7 @@ function handleConfirm() {
                         placeholder="Tuliskan secara jelas dokumen yang perlu diperbaiki atau dasar penolakan..."
                         class="w-full text-xs rounded-lg border-hairline bg-surface text-ink placeholder:text-ink-muted p-3 focus:border-accent focus:ring-1 focus:ring-accent"
                     ></textarea>
-                    <p v-if="errorMessage" class="mt-1.5 text-xs font-semibold text-semantic-danger">
+                    <p v-if="errorMessage" role="alert" class="mt-1.5 text-xs font-semibold text-semantic-danger">
                         {{ errorMessage }}
                     </p>
                 </div>

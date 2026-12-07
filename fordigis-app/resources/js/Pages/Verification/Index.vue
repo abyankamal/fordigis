@@ -156,13 +156,13 @@ async function openAuthModal(item, role, action) {
             <div
                 v-if="errorMessage"
                 role="alert"
-                class="bg-red-50 border border-red-200 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                class="bg-semantic-danger-soft border border-semantic-danger-border rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
                 <div class="flex items-start gap-3">
                     <AlertCircle class="w-5 h-5 text-semantic-danger shrink-0 mt-0.5" :stroke-width="1.5" />
                     <div>
-                        <h2 class="text-sm font-semibold text-red-900">Antrean Verifikasi Gagal Dimuat</h2>
-                        <p class="text-xs text-red-800 mt-1">{{ errorMessage }}</p>
+                        <h2 class="text-sm font-semibold text-semantic-danger">Antrean Verifikasi Gagal Dimuat</h2>
+                        <p class="text-xs text-ink-secondary mt-1">{{ errorMessage }}</p>
                     </div>
                 </div>
                 <GovButton variant="secondary" size="sm" class="shrink-0 min-h-[44px] sm:min-h-0" @click="loadQueue">
@@ -209,17 +209,37 @@ async function openAuthModal(item, role, action) {
                                 <div class="font-medium text-ink">{{ item.unit }}</div>
                                 <div class="text-ink-secondary line-clamp-2">{{ item.uraian }}</div>
                             </div>
-                            <div class="flex items-center justify-between pt-2 border-t border-hairline">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-hairline">
                                 <span class="font-mono font-semibold text-sm text-ink tabular-nums">
                                     {{ formatRupiah(item.nominal) }}
                                 </span>
-                                <Link
-                                    :href="route('verification.workspace', { id: item.kuitansi_id ?? item.id })"
-                                    class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold bg-accent text-white hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
-                                >
-                                    <Eye class="w-4 h-4" :stroke-width="1.5" />
-                                    Buka Workspace
-                                </Link>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <template v-if="item.status === 'MENUNGGU_PPTK' && ['PPTK_KEC', 'PPTK_KEL'].includes(userRole)">
+                                        <button
+                                            type="button"
+                                            @click="openAuthModal(item, 'PPTK', 'APPROVE')"
+                                            class="min-h-[44px] inline-flex items-center gap-1 px-3 rounded-lg text-xs font-semibold bg-semantic-success text-white hover:bg-semantic-success-hover focus-visible:ring-2 focus-visible:ring-semantic-success"
+                                        >
+                                            <Check class="w-3.5 h-3.5" :stroke-width="1.5" />
+                                            Setujui
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="openAuthModal(item, 'PPTK', 'REJECT')"
+                                            class="min-h-[44px] inline-flex items-center gap-1 px-3 rounded-lg text-xs font-semibold bg-semantic-danger text-white hover:bg-semantic-danger-hover focus-visible:ring-2 focus-visible:ring-semantic-danger"
+                                        >
+                                            <X class="w-3.5 h-3.5" :stroke-width="1.5" />
+                                            Tolak
+                                        </button>
+                                    </template>
+                                    <Link
+                                        :href="route('verification.workspace', { id: item.kuitansi_id ?? item.id })"
+                                        class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold bg-accent text-white hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
+                                    >
+                                        <Eye class="w-4 h-4" :stroke-width="1.5" />
+                                        Buka Workspace
+                                    </Link>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -293,8 +313,9 @@ async function openAuthModal(item, role, action) {
                                         <div v-if="item.status === 'MENUNGGU_PPTK'" class="flex items-center justify-center gap-1.5">
                                             <button
                                                 v-if="['PPTK_KEC', 'PPTK_KEL'].includes(userRole)"
+                                                type="button"
                                                 @click="openAuthModal(item, 'PPTK', 'APPROVE')"
-                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-semantic-success text-white hover:bg-emerald-800 shadow-subtle focus-visible:ring-2 focus-visible:ring-emerald-700"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-semantic-success text-white hover:bg-semantic-success-hover shadow-subtle focus-visible:ring-2 focus-visible:ring-semantic-success"
                                                 title="Setujui dan teruskan ke tahapan berikutnya"
                                             >
                                                 <Check class="w-3.5 h-3.5" :stroke-width="1.5" />
@@ -302,8 +323,9 @@ async function openAuthModal(item, role, action) {
                                             </button>
                                             <button
                                                 v-if="['PPTK_KEC', 'PPTK_KEL'].includes(userRole)"
+                                                type="button"
                                                 @click="openAuthModal(item, 'PPTK', 'REJECT')"
-                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-semantic-danger text-white hover:bg-red-800 shadow-subtle focus-visible:ring-2 focus-visible:ring-red-700"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-semantic-danger text-white hover:bg-semantic-danger-hover shadow-subtle focus-visible:ring-2 focus-visible:ring-semantic-danger"
                                                 title="Tolak dan pulihkan pagu kas"
                                             >
                                                 <X class="w-3.5 h-3.5" :stroke-width="1.5" />

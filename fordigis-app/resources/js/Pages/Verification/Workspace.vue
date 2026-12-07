@@ -256,7 +256,7 @@ async function openQuickAuth(type) {
                 <div class="h-5 w-px bg-hairline shrink-0"></div>
 
                 <div v-if="detail" class="flex items-center gap-2.5 min-w-0 flex-wrap">
-                    <span class="font-semibold text-sm text-ink tracking-wide font-mono truncate">{{ detail.nomor_kuitansi || detail.id }}</span>
+                    <h1 class="font-semibold text-sm text-ink tracking-wide font-mono truncate">{{ detail.nomor_kuitansi || detail.id }}</h1>
                     <GovBadge :variant="getStatusMeta(detail.status).variant">
                         {{ getStatusMeta(detail.status).label }}
                     </GovBadge>
@@ -274,6 +274,7 @@ async function openQuickAuth(type) {
                     v-if="detail.status === 'LOLOS_VERIFIKASI' || detail.qr_token"
                     :href="route('control-sheet.download-pdf', { id: detail.id || props.id })"
                     target="_blank"
+                    rel="noopener noreferrer"
                     class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium bg-accent text-white hover:bg-accent-hover shadow-subtle transition-colors"
                 >
                     <Download class="w-3.5 h-3.5" :stroke-width="1.5" />
@@ -294,7 +295,7 @@ async function openQuickAuth(type) {
                 <!-- 4. Aksi Tim VERIFIKATOR Kecamatan jika status MENUNGGU_VERIFIKASI atau REVISI_MINOR -->
                 <template v-if="isVerifikator && ['MENUNGGU_VERIFIKASI', 'REVISI_MINOR'].includes(detail.status)">
                     <GovButton variant="secondary" size="sm" @click="openRevisionModal('REVISION_MINOR')">
-                        <RotateCcw class="w-3.5 h-3.5 text-semantic-warning" :stroke-width="1.5" />
+                        <RotateCcw class="w-3.5 h-3.5 text-semantic-warning-strong" :stroke-width="1.5" />
                         Revisi Minor
                     </GovButton>
 
@@ -328,12 +329,12 @@ async function openQuickAuth(type) {
 
         <!-- Error State -->
         <div v-else-if="errorMessage" class="flex-1 flex items-center justify-center p-6">
-            <div role="alert" class="max-w-lg w-full bg-red-50 border border-red-200 rounded-xl p-6 space-y-4">
+            <div role="alert" class="max-w-lg w-full bg-semantic-danger-soft border border-semantic-danger-border rounded-xl p-6 space-y-4">
                 <div class="flex items-start gap-3">
                     <AlertCircle class="w-5 h-5 text-semantic-danger shrink-0 mt-0.5" :stroke-width="1.5" />
                     <div>
-                        <h2 class="text-sm font-semibold text-red-900">Berkas Verifikasi Gagal Dimuat</h2>
-                        <p class="text-xs text-red-800 mt-1">{{ errorMessage }}</p>
+                        <h2 class="text-sm font-semibold text-semantic-danger">Berkas Verifikasi Gagal Dimuat</h2>
+                        <p class="text-xs text-ink-secondary mt-1">{{ errorMessage }}</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-2.5">
@@ -397,9 +398,11 @@ async function openQuickAuth(type) {
                     <p class="text-xs text-ink-secondary mt-1 line-clamp-2 leading-relaxed">{{ detail.uraian }}</p>
 
                     <!-- Tab Navigation: Checklist | Riwayat Audit -->
-                    <div class="flex items-center gap-1 mt-3 border-t border-hairline pt-3">
+                    <div role="tablist" aria-label="Panel pemeriksaan verifikasi" class="flex items-center gap-1 mt-3 border-t border-hairline pt-3">
                         <button
                             type="button"
+                            role="tab"
+                            :aria-selected="activeTab === 'checklist'"
                             @click="activeTab = 'checklist'"
                             class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
                             :class="activeTab === 'checklist'
@@ -413,6 +416,8 @@ async function openQuickAuth(type) {
                         </button>
                         <button
                             type="button"
+                            role="tab"
+                            :aria-selected="activeTab === 'timeline'"
                             @click="activeTab = 'timeline'"
                             class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
                             :class="activeTab === 'timeline'
@@ -431,7 +436,7 @@ async function openQuickAuth(type) {
                 </div>
 
                 <!-- Tab Content: Checklist Dokumen Fisik -->
-                <div v-show="activeTab === 'checklist'" class="flex-1 overflow-y-auto scrollbar-thin p-4 space-y-3">
+                <div v-show="activeTab === 'checklist'" role="tabpanel" class="flex-1 overflow-y-auto scrollbar-thin p-4 space-y-3">
                     <div class="flex items-center justify-between text-xs font-semibold text-ink border-b border-hairline pb-2">
                         <span>Checklist Hasil Pemeriksaan Fisik Dokumen</span>
                         <span class="text-xs font-normal text-ink-muted">
@@ -442,7 +447,7 @@ async function openQuickAuth(type) {
                     <div
                         v-if="(detail.sbm_warnings || []).length > 0"
                         role="status"
-                        class="p-3 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900 space-y-1"
+                        class="p-3 rounded-lg bg-semantic-warning-soft border border-semantic-warning-border text-xs text-ink space-y-1"
                     >
                         <div class="font-semibold">Peringatan Kewajaran Harga SBM/SSH</div>
                         <ul class="list-disc pl-4 space-y-0.5">
@@ -480,13 +485,13 @@ async function openQuickAuth(type) {
                                 </span>
                                 <span
                                     v-else-if="pj.ntpn"
-                                    class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-semibold shrink-0"
+                                    class="px-1.5 py-0.5 rounded bg-semantic-success-soft text-semantic-success text-xs font-semibold shrink-0"
                                 >
                                     NTPN Terverifikasi
                                 </span>
                                 <span
                                     v-else
-                                    class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-semibold shrink-0"
+                                    class="px-1.5 py-0.5 rounded bg-semantic-warning-soft text-semantic-warning-strong text-xs font-semibold shrink-0"
                                 >
                                     Belum Setor
                                 </span>
@@ -518,12 +523,13 @@ async function openQuickAuth(type) {
                                     v-if="peserta.effective_foto_url"
                                     :href="peserta.effective_foto_url"
                                     target="_blank"
+                                    rel="noopener noreferrer"
                                     class="shrink-0"
                                     title="Buka Foto Keberangkatan"
                                 >
                                     <img
                                         :src="peserta.effective_foto_url"
-                                        alt="Foto Keberangkatan"
+                                        :alt="`Foto Keberangkatan ${peserta.pegawai?.nama || ''}`"
                                         class="w-10 h-10 rounded object-cover border border-hairline"
                                     />
                                 </a>
@@ -533,14 +539,14 @@ async function openQuickAuth(type) {
 
                     <div
                         v-if="!detail.checklist || detail.checklist.length === 0"
-                        class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800"
+                        class="p-3 rounded-lg bg-semantic-warning-soft border border-semantic-warning-border text-xs text-semantic-warning-strong"
                     >
                         Daftar checklist kategori rekening ini belum tersedia. Tombol Lolos Verifikasi dikunci sampai checklist tersedia dan terverifikasi.
                     </div>
 
                     <div
                         v-if="lampiranList.length === 0"
-                        class="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900"
+                        class="p-3 rounded-lg bg-semantic-danger-soft border border-semantic-danger-border text-xs text-semantic-danger"
                     >
                         Belum ada berkas lampiran yang diunggah pada kuitansi ini.
                     </div>
@@ -559,8 +565,8 @@ async function openQuickAuth(type) {
                                 <span
                                     class="w-5 h-5 rounded-md flex items-center justify-center shrink-0 text-xs font-semibold"
                                     :class="[
-                                        item.ui_status === 'VALID' ? 'bg-emerald-100 text-emerald-800' :
-                                        item.ui_status === 'REVISION_NEEDED' ? 'bg-red-100 text-red-800' : 'bg-raised text-ink-secondary'
+                                        item.ui_status === 'VALID' ? 'bg-semantic-success-soft text-semantic-success' :
+                                        item.ui_status === 'REVISION_NEEDED' ? 'bg-semantic-danger-soft text-semantic-danger' : 'bg-raised text-ink-secondary'
                                     ]"
                                 >
                                     {{ idx + 1 }}
@@ -568,8 +574,8 @@ async function openQuickAuth(type) {
                                 <div>
                                     <div class="flex items-center gap-1.5 flex-wrap">
                                         <span class="font-mono text-xs text-ink-muted">{{ item.kode_item }}</span>
-                                        <h4 class="font-semibold text-ink">{{ item.nama_item }}</h4>
-                                        <span v-if="item.is_required" class="text-xs font-semibold text-semantic-danger bg-red-50 px-1 rounded">
+                                        <h2 class="font-semibold text-ink">{{ item.nama_item }}</h2>
+                                        <span v-if="item.is_required" class="text-xs font-semibold text-semantic-danger bg-semantic-danger-soft px-1 rounded">
                                             Wajib
                                         </span>
                                         <span v-else class="text-xs font-medium text-ink-muted bg-raised px-1 rounded">
@@ -584,16 +590,18 @@ async function openQuickAuth(type) {
                             <div v-if="isVerifikator" class="flex items-center gap-1 shrink-0">
                                 <button
                                     type="button"
+                                    :aria-pressed="item.ui_status === 'VALID'"
                                     @click.stop="setChecklistStatus(idx, 'VALID')"
-                                    class="px-2 py-1 rounded text-xs font-semibold transition-colors"
+                                    class="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded text-xs font-semibold transition-colors"
                                     :class="item.ui_status === 'VALID' ? 'bg-semantic-success text-white' : 'bg-raised text-ink-secondary hover:bg-hairline'"
                                 >
                                     Lolos
                                 </button>
                                 <button
                                     type="button"
+                                    :aria-pressed="item.ui_status === 'REVISION_NEEDED'"
                                     @click.stop="setChecklistStatus(idx, 'REVISION_NEEDED')"
-                                    class="px-2 py-1 rounded text-xs font-semibold transition-colors"
+                                    class="min-h-[44px] sm:min-h-0 px-2.5 py-1.5 rounded text-xs font-semibold transition-colors"
                                     :class="item.ui_status === 'REVISION_NEEDED' ? 'bg-semantic-danger text-white' : 'bg-raised text-ink-secondary hover:bg-hairline'"
                                 >
                                     Ada Catatan
@@ -602,7 +610,7 @@ async function openQuickAuth(type) {
                             <div v-else class="shrink-0">
                                 <span
                                     class="px-2 py-0.5 rounded text-xs font-semibold"
-                                    :class="item.ui_status === 'VALID' ? 'bg-emerald-100 text-emerald-800' : 'bg-raised text-ink-secondary'"
+                                    :class="item.ui_status === 'VALID' ? 'bg-semantic-success-soft text-semantic-success' : 'bg-raised text-ink-secondary'"
                                 >
                                     {{ item.ui_status === 'VALID' ? 'Lolos' : 'Pending' }}
                                 </span>
@@ -610,21 +618,21 @@ async function openQuickAuth(type) {
                         </div>
 
                         <!-- Catatan Temuan jika ada -->
-                        <div v-if="item.catatan" class="mt-2 p-2 bg-amber-50 rounded text-xs text-amber-800 border border-amber-200">
+                        <div v-if="item.catatan" class="mt-2 p-2 bg-semantic-warning-soft rounded text-xs text-semantic-warning-strong border border-semantic-warning-border">
                             <strong>Temuan:</strong> {{ item.catatan }}
                         </div>
                     </div>
 
                     <!-- Riwayat Revisi Terdahulu (Audit Trail) -->
                     <div v-if="detail.revision_history?.length > 0" class="mt-4 pt-3 border-t border-hairline">
-                        <h5 class="text-xs font-semibold text-ink-secondary mb-2">Riwayat Revisi Berkas</h5>
+                        <h2 class="text-xs font-semibold text-ink-secondary mb-2">Riwayat Revisi Berkas</h2>
                         <div class="space-y-2">
                             <div
                                 v-for="(rev, rIdx) in detail.revision_history"
                                 :key="rIdx"
-                                class="p-2.5 rounded bg-amber-50/70 border border-amber-200 text-xs"
+                                class="p-2.5 rounded bg-semantic-warning-soft border border-semantic-warning-border text-xs"
                             >
-                                <div class="flex items-center justify-between text-xs text-amber-900 font-semibold">
+                                <div class="flex items-center justify-between text-xs text-semantic-warning-strong font-semibold">
                                     <span>{{ rev.author }}</span>
                                     <span>{{ rev.timestamp }}</span>
                                 </div>
@@ -635,7 +643,7 @@ async function openQuickAuth(type) {
                 </div>
 
                 <!-- Tab Content: Riwayat Audit Timeline -->
-                <div v-show="activeTab === 'timeline'" class="flex-1 overflow-y-auto scrollbar-thin p-4">
+                <div v-show="activeTab === 'timeline'" role="tabpanel" class="flex-1 overflow-y-auto scrollbar-thin p-4">
                     <div v-if="loadingHistory" class="flex items-center justify-center py-10">
                         <div class="text-sm text-ink-muted">Memuat riwayat audit...</div>
                     </div>
@@ -646,7 +654,7 @@ async function openQuickAuth(type) {
                 <div class="p-3 bg-raised border-t border-hairline flex items-center justify-between text-xs shrink-0">
                     <span class="text-ink-muted">
                         Status Kelayakan:
-                        <strong :class="allMandatoryVerified ? 'text-semantic-success' : 'text-semantic-warning'">
+                        <strong :class="allMandatoryVerified ? 'text-semantic-success' : 'text-semantic-warning-strong'">
                             {{ allMandatoryVerified ? 'Siap Lolos Verifikasi' : 'Belum Semua Dokumen Lolos' }}
                         </strong>
                     </span>
