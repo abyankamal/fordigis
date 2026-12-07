@@ -146,7 +146,43 @@ onMounted(() => fetchAssignments(1));
           <GovButton size="sm" variant="secondary" @click="fetchAssignments(1)">Muat Ulang</GovButton>
         </div>
 
-        <div v-else class="overflow-x-auto scrollbar-thin">
+        <template v-else>
+          <!-- Mobile Card View (< md) -->
+          <div class="md:hidden divide-y divide-hairline">
+            <div v-if="loading" class="p-6 text-center text-xs text-ink-muted">Memuat penugasan SPPD...</div>
+            <div v-else-if="items.length === 0" class="p-6 text-center text-xs text-ink-muted">Belum ada penugasan SPPD.</div>
+            <div v-for="item in items" v-else :key="`mob-${item.id}`" class="p-4 space-y-2.5 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-mono font-semibold text-ink tabular-nums">{{ item.tanggal_berangkat }} s/d {{ item.tanggal_kembali }}</div>
+                  <div class="text-ink-muted">{{ item.nomor_surat_tugas || 'Belum bernomor' }}</div>
+                </div>
+                <GovBadge :variant="statusVariant(item.status)" size="sm">{{ item.status }}</GovBadge>
+              </div>
+              <p class="font-medium text-ink line-clamp-2">{{ item.maksud_perjalanan }}</p>
+              <div class="text-ink-muted">{{ item.tempat_tujuan }} • {{ item.peserta_count ?? item.peserta?.length ?? 0 }} peserta</div>
+              <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <a
+                  :href="route('sppd-assignments.pdf', { id: item.id, scope: 'pre' })"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="min-h-[44px] px-3 inline-flex items-center gap-1 rounded-md border border-hairline text-xs text-ink-secondary hover:text-accent"
+                >
+                  <FileText class="w-3.5 h-3.5" /> PDF
+                </a>
+                <Link
+                  :href="route('sppd-assignments.show', item.id)"
+                  aria-label="Detail penugasan SPPD"
+                  class="min-h-[44px] px-3 inline-flex items-center gap-1 rounded-md bg-accent text-white text-xs font-medium"
+                >
+                  <Eye class="w-3.5 h-3.5" /> Detail
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <!-- Desktop Table (>= md) -->
+          <div class="hidden md:block overflow-x-auto scrollbar-thin">
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="bg-canvas border-b border-hairline text-xs font-semibold text-ink-secondary">
@@ -187,7 +223,7 @@ onMounted(() => fetchAssignments(1));
                 </td>
                 <td class="px-4 py-2.5 whitespace-nowrap space-y-1">
                   <GovBadge :variant="statusVariant(item.status)" size="sm">{{ item.status }}</GovBadge>
-                  <div v-if="item.kuitansi" class="text-[11px] font-mono text-ink-secondary">
+                  <div v-if="item.kuitansi" class="text-xs font-mono text-ink-secondary">
                     {{ item.kuitansi.nomor_kuitansi }}
                   </div>
                 </td>
@@ -196,6 +232,7 @@ onMounted(() => fetchAssignments(1));
                     <a
                       :href="route('sppd-assignments.pdf', { id: item.id, scope: 'pre' })"
                       target="_blank"
+                      rel="noopener noreferrer"
                       class="px-2 py-1 rounded-md border border-hairline text-xs text-ink-secondary hover:text-accent hover:border-accent"
                       title="Cetak PDF Pra-Berangkat (ST + SPD)"
                     >
@@ -203,7 +240,8 @@ onMounted(() => fetchAssignments(1));
                     </a>
                     <Link
                       :href="route('sppd-assignments.show', item.id)"
-                      class="p-1.5 rounded-md text-ink-secondary hover:text-accent hover:bg-accent-soft"
+                      aria-label="Detail & SPJ"
+                      class="p-1.5 rounded-md text-ink-secondary hover:text-accent hover:bg-accent-soft inline-flex items-center justify-center"
                       title="Detail & SPJ"
                     >
                       <Eye class="w-3.5 h-3.5" />
@@ -211,7 +249,8 @@ onMounted(() => fetchAssignments(1));
                     <button
                       v-if="!isReadOnly && !item.kuitansi_id"
                       type="button"
-                      class="p-1.5 rounded-md text-ink-secondary hover:text-semantic-danger hover:bg-red-50"
+                      aria-label="Hapus penugasan SPPD"
+                      class="p-1.5 rounded-md text-ink-secondary hover:text-semantic-danger hover:bg-semantic-danger-soft inline-flex items-center justify-center"
                       title="Hapus"
                       @click="handleDelete(item)"
                     >
@@ -222,7 +261,8 @@ onMounted(() => fetchAssignments(1));
               </tr>
             </tbody>
           </table>
-        </div>
+          </div>
+        </template>
 
         <div
           v-if="pagination.last_page > 1"

@@ -4,8 +4,10 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
 import GovBadge from '@/Components/UI/GovBadge.vue';
+import GovSkeleton from '@/Components/UI/GovSkeleton.vue';
 import { sppdAssignmentService } from '@/Services/sppdAssignmentService';
 import { budgetService } from '@/Services/budgetService';
+import { formatRupiah } from '@/Utils/currency';
 import { useToast } from '@/Composables/useToast';
 import { ArrowLeft, Printer, Pencil, FileCheck2, X } from 'lucide-vue-next';
 
@@ -105,12 +107,19 @@ onMounted(fetchDetail);
   <Head title="Detail Penugasan SPPD" />
 
   <GovAppLayout>
-    <div v-if="loading" class="p-8 text-center text-xs text-ink-muted">Memuat detail penugasan SPPD...</div>
+    <div v-if="loading" aria-busy="true" class="max-w-4xl mx-auto space-y-4">
+      <GovSkeleton class="h-24 w-full rounded-xl" />
+      <GovSkeleton class="h-44 w-full rounded-xl" />
+    </div>
 
     <div v-else-if="assignment" class="max-w-4xl mx-auto space-y-5">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="flex items-center gap-3">
-          <Link :href="route('sppd-assignments.index')" class="p-2 rounded-lg border border-hairline bg-surface text-ink-secondary hover:text-ink">
+          <Link
+            :href="route('sppd-assignments.index')"
+            aria-label="Kembali ke daftar penugasan SPPD"
+            class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-2 inline-flex items-center justify-center rounded-lg border border-hairline bg-surface text-ink-secondary hover:text-ink"
+          >
             <ArrowLeft class="w-4 h-4" />
           </Link>
           <div>
@@ -139,15 +148,15 @@ onMounted(fetchDetail);
           <div class="text-ink-muted">Pilih cetak tahap pra-berangkat, pasca-berangkat, atau bundel 5 dokumen sekaligus.</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <a :href="route('sppd-assignments.pdf', { id: assignment.id, scope: 'pre' })" target="_blank">
-            <GovButton size="sm" variant="secondary"><Printer class="w-3.5 h-3.5 mr-1" /> Pra-Berangkat (ST + SPD)</GovButton>
-          </a>
-          <a :href="route('sppd-assignments.pdf', { id: assignment.id, scope: 'post' })" target="_blank">
-            <GovButton size="sm" variant="secondary"><Printer class="w-3.5 h-3.5 mr-1" /> Pasca-Berangkat (Kwitansi + Laporan)</GovButton>
-          </a>
-          <a :href="route('sppd-assignments.pdf', { id: assignment.id, scope: 'all' })" target="_blank">
-            <GovButton size="sm"><Printer class="w-3.5 h-3.5 mr-1" /> Bundel Komplit (5 Dokumen)</GovButton>
-          </a>
+          <GovButton as="a" :href="route('sppd-assignments.pdf', { id: assignment.id, scope: 'pre' })" target="_blank" rel="noopener noreferrer" size="sm" variant="secondary">
+            <Printer class="w-3.5 h-3.5 mr-1" /> Pra-Berangkat (ST + SPD)
+          </GovButton>
+          <GovButton as="a" :href="route('sppd-assignments.pdf', { id: assignment.id, scope: 'post' })" target="_blank" rel="noopener noreferrer" size="sm" variant="secondary">
+            <Printer class="w-3.5 h-3.5 mr-1" /> Pasca-Berangkat (Kwitansi + Laporan)
+          </GovButton>
+          <GovButton as="a" :href="route('sppd-assignments.pdf', { id: assignment.id, scope: 'all' })" target="_blank" rel="noopener noreferrer" size="sm">
+            <Printer class="w-3.5 h-3.5 mr-1" /> Bundel Komplit (5 Dokumen)
+          </GovButton>
         </div>
       </div>
 
@@ -178,39 +187,49 @@ onMounted(fetchDetail);
       <div class="bg-surface border border-hairline rounded-xl overflow-hidden">
         <div class="px-4 py-3 border-b border-hairline flex items-center justify-between text-xs font-semibold text-ink">
           <span>Peserta &amp; Rincian Biaya</span>
-          <span class="font-mono">Total: Rp {{ totalBiayaAll.toLocaleString('id-ID') }}</span>
+          <span class="font-mono tabular-nums">Total: {{ formatRupiah(totalBiayaAll) }}</span>
         </div>
-        <table class="w-full text-left border-collapse text-xs">
-          <thead>
-            <tr class="bg-canvas border-b border-hairline text-ink-secondary">
-              <th class="px-4 py-2">Nama / NIP</th>
-              <th class="px-4 py-2">Jabatan</th>
-              <th class="px-4 py-2">Nomor SPD</th>
-              <th class="px-4 py-2 text-right">Total Biaya</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-hairline">
-            <tr v-for="p in assignment.peserta" :key="p.id">
-              <td class="px-4 py-2.5">
-                <div class="font-medium text-ink">{{ p.pegawai?.nama }}</div>
-                <div class="text-ink-muted font-mono">{{ p.pegawai?.nip || 'Non-ASN' }}</div>
-              </td>
-              <td class="px-4 py-2.5 text-ink-secondary">{{ p.pegawai?.jabatan || '-' }}</td>
-              <td class="px-4 py-2.5 font-mono text-ink-secondary">{{ p.nomor_spd || '-' }}</td>
-              <td class="px-4 py-2.5 text-right font-mono font-medium text-ink">
-                Rp {{ (p.biaya_items || []).reduce((s, b) => s + Number(b.nominal || 0), 0).toLocaleString('id-ID') }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-canvas border-b border-hairline text-ink-secondary">
+                <th class="px-4 py-2">Nama / NIP</th>
+                <th class="px-4 py-2">Jabatan</th>
+                <th class="px-4 py-2">Nomor SPD</th>
+                <th class="px-4 py-2 text-right">Total Biaya</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-hairline">
+              <tr v-for="p in assignment.peserta" :key="p.id">
+                <td class="px-4 py-2.5">
+                  <div class="font-medium text-ink">{{ p.pegawai?.nama }}</div>
+                  <div class="text-ink-muted font-mono">{{ p.pegawai?.nip || 'Non-ASN' }}</div>
+                </td>
+                <td class="px-4 py-2.5 text-ink-secondary">{{ p.pegawai?.jabatan || '-' }}</td>
+                <td class="px-4 py-2.5 font-mono text-ink-secondary">{{ p.nomor_spd || '-' }}</td>
+                <td class="px-4 py-2.5 text-right font-mono tabular-nums font-medium text-ink">
+                  {{ formatRupiah((p.biaya_items || []).reduce((s, b) => s + Number(b.nominal || 0), 0)) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div v-else role="alert" class="max-w-lg mx-auto rounded-xl border border-semantic-danger-border bg-semantic-danger-soft p-6 text-center space-y-3">
+      <p class="text-sm font-semibold text-semantic-danger">Detail penugasan SPPD tidak dapat dimuat.</p>
+      <div class="flex items-center justify-center gap-2">
+        <GovButton type="button" variant="secondary" size="sm" @click="fetchDetail">Muat Ulang</GovButton>
+        <GovButton as="a" :href="route('sppd-assignments.index')" variant="ghost" size="sm">Kembali</GovButton>
       </div>
     </div>
 
     <!-- Modal Konversi ke Kuitansi SPJ -->
-    <dialog ref="convertDialogRef" class="w-full max-w-md rounded-xl bg-surface text-ink border border-hairline p-0 shadow-floating backdrop:bg-ink/40">
+    <dialog ref="convertDialogRef" aria-labelledby="convert-modal-title" class="w-[calc(100vw-2rem)] max-w-md rounded-xl bg-surface text-ink border border-hairline p-0 shadow-floating backdrop:bg-ink/40">
       <div class="px-5 py-3.5 border-b border-hairline flex items-center justify-between">
-        <h2 class="text-sm font-semibold text-ink">Konversi ke Kuitansi SPJ</h2>
-        <button type="button" class="p-1 text-ink-muted hover:text-ink" @click="convertDialogRef?.close()">
+        <h2 id="convert-modal-title" class="text-sm font-semibold text-ink">Konversi ke Kuitansi SPJ</h2>
+        <button type="button" aria-label="Tutup modal" class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1.5 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-raised" @click="convertDialogRef?.close()">
           <X class="w-4 h-4" />
         </button>
       </div>
@@ -222,7 +241,7 @@ onMounted(fetchDetail);
             <option v-for="r in sppdRekeningOptions" :key="r.id" :value="r.id">{{ r.label }}</option>
           </select>
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="conv-bulan" class="block text-xs font-medium text-ink-secondary mb-1">Bulan Anggaran</label>
             <input id="conv-bulan" v-model.number="convertForm.bulan_anggaran" type="number" min="1" max="12" required class="w-full h-9 px-3 text-xs bg-canvas border border-hairline rounded-lg text-ink" />

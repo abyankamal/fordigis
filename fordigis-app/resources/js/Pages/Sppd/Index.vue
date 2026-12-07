@@ -327,7 +327,39 @@ onMounted(async () => {
 
     <!-- Tabel Rekap SPPD -->
     <div class="bg-surface border border-hairline rounded-xl overflow-hidden">
-      <div tabindex="0" role="region" aria-labelledby="sppd-report-caption" class="overflow-x-auto scrollbar-thin">
+      <!-- Mobile Card View (< md) -->
+      <div class="md:hidden divide-y divide-hairline">
+        <div v-if="loading" class="p-6 text-center text-xs text-ink-muted">Memuat data laporan SPPD...</div>
+        <div v-else-if="rows.length === 0" class="p-6 text-center text-xs text-ink-muted">Tidak ada data perjalanan dinas (SPPD) sesuai filter aktif.</div>
+        <div v-for="row in rows" v-else :key="`mob-${row.id}`" class="p-4 space-y-2 text-xs">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-medium text-ink">{{ row.nama_pegawai }}</div>
+              <div class="font-mono text-ink-muted tabular-nums">{{ row.tanggal_berangkat }} s/d {{ row.tanggal_pulang }} ({{ row.durasi_hari }} hari)</div>
+            </div>
+            <GovBadge :variant="getStatusBadgeVariant(row.status_kuitansi)" size="sm">
+              {{ STATUS_LABELS[row.status_kuitansi] || row.status_kuitansi }}
+            </GovBadge>
+          </div>
+          <div class="text-ink-secondary">{{ row.tujuan || '-' }} • {{ row.unit_kerja }}</div>
+          <div class="flex items-center justify-between pt-1">
+            <Link :href="route('receipts.index', { search: row.nomor_kuitansi })" class="font-mono text-accent underline">
+              {{ row.nomor_kuitansi }}
+            </Link>
+            <button
+              v-if="row.effective_foto_url"
+              type="button"
+              :aria-label="`Lihat foto keberangkatan ${row.nama_pegawai}`"
+              class="min-h-[44px] px-3 rounded-md border border-hairline text-xs text-ink-secondary"
+              @click="openPhotoLightbox(row)"
+            >
+              Lihat Foto
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="sppd-report-caption" class="hidden md:block overflow-x-auto scrollbar-thin">
         <table class="w-full text-left border-collapse">
           <caption id="sppd-report-caption" class="sr-only">Tabel Rekapitulasi Laporan Perjalanan Dinas (SPPD)</caption>
           <thead>
@@ -385,11 +417,12 @@ onMounted(async () => {
                   type="button"
                   class="inline-flex flex-col items-center gap-1 group"
                   title="Klik untuk memperbesar foto keberangkatan"
+                  :aria-label="`Perbesar foto keberangkatan ${row.nama_pegawai}`"
                   @click="openPhotoLightbox(row)"
                 >
                   <img
                     :src="row.effective_foto_url"
-                    alt="Foto Keberangkatan"
+                    :alt="`Foto Keberangkatan ${row.nama_pegawai}`"
                     class="w-11 h-11 rounded-md object-cover border border-hairline group-hover:ring-2 group-hover:ring-accent"
                   />
                 </button>
@@ -461,7 +494,7 @@ onMounted(async () => {
         />
         <div class="w-full flex items-center justify-between text-xs text-ink-secondary">
           <span>Tujuan: {{ activePhoto.tujuan || '-' }}</span>
-          <a :href="activePhoto.url" target="_blank" class="text-accent font-medium underline">Buka di Tab Baru</a>
+          <a :href="activePhoto.url" target="_blank" rel="noopener noreferrer" class="text-accent font-medium underline">Buka di Tab Baru</a>
         </div>
       </div>
     </dialog>

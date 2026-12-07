@@ -3,7 +3,7 @@ import { ref, computed, watch, onMounted } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
-import GovBadge from '@/Components/UI/GovBadge.vue';
+import GovSkeleton from '@/Components/UI/GovSkeleton.vue';
 import { sppdAssignmentService } from '@/Services/sppdAssignmentService';
 import { sppdService } from '@/Services/sppdService';
 import { budgetService } from '@/Services/budgetService';
@@ -251,7 +251,11 @@ onMounted(loadInitialData);
     <div class="max-w-4xl mx-auto space-y-5">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-3">
-          <Link :href="route('sppd-assignments.index')" class="p-2 rounded-lg border border-hairline bg-surface text-ink-secondary hover:text-ink">
+          <Link
+            :href="route('sppd-assignments.index')"
+            aria-label="Kembali ke daftar penugasan SPPD"
+            class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-2 inline-flex items-center justify-center rounded-lg border border-hairline bg-surface text-ink-secondary hover:text-ink"
+          >
             <ArrowLeft class="w-4 h-4" />
           </Link>
           <div>
@@ -261,15 +265,15 @@ onMounted(loadInitialData);
         </div>
       </div>
 
-      <div v-if="isLockedByKuitansi" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2.5">
-        <Lock class="w-4 h-4 shrink-0" />
+      <div v-if="isLockedByKuitansi" class="p-3.5 rounded-xl bg-semantic-warning-soft border border-semantic-warning-border text-xs text-ink flex items-center gap-2.5">
+        <Lock class="w-4 h-4 text-semantic-warning-strong shrink-0" />
         <span>
           Penugasan ini terkunci karena Kuitansi <strong>{{ linkedKuitansi.nomor_kuitansi }}</strong> sudah berstatus
           <strong>{{ linkedKuitansi.status }}</strong>.
         </span>
       </div>
 
-      <div v-if="conflicts.length > 0" role="alert" class="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-semantic-danger space-y-1">
+      <div v-if="conflicts.length > 0" role="alert" class="p-3.5 rounded-xl bg-semantic-danger-soft border border-semantic-danger-border text-xs text-semantic-danger space-y-1">
         <div class="font-semibold flex items-center gap-1.5">
           <AlertTriangle class="w-4 h-4" /> Peringatan Bentrok Jadwal SPPD
         </div>
@@ -278,11 +282,16 @@ onMounted(loadInitialData);
         </ul>
       </div>
 
-      <div v-if="formErrorGeneral" role="alert" class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-semantic-danger">
+      <div v-if="formErrorGeneral" role="alert" class="p-3 rounded-xl bg-semantic-danger-soft border border-semantic-danger-border text-xs text-semantic-danger">
         {{ formErrorGeneral }}
       </div>
 
-      <form v-if="!loading" class="space-y-5" @submit.prevent="handleSubmit">
+      <div v-if="loading" aria-busy="true" class="space-y-4">
+        <GovSkeleton class="h-52 w-full rounded-xl" />
+        <GovSkeleton class="h-52 w-full rounded-xl" />
+      </div>
+
+      <form v-else class="space-y-5" @submit.prevent="handleSubmit">
         <div class="bg-surface border border-hairline rounded-xl p-5 space-y-4">
           <h2 class="text-sm font-semibold text-ink border-b border-hairline pb-2">Informasi Surat Tugas &amp; Perjalanan</h2>
 
@@ -290,6 +299,7 @@ onMounted(loadInitialData);
             <div>
               <label for="sppd-nomor-st" class="block text-xs font-medium text-ink-secondary mb-1">Nomor Surat Tugas (Opsional)</label>
               <input id="sppd-nomor-st" v-model="form.nomor_surat_tugas" type="text" :disabled="isLockedByKuitansi" placeholder="Contoh: 001/Tarkid/SPPD/X/2026" class="w-full h-9 px-3 text-xs bg-canvas border border-hairline rounded-lg text-ink" />
+              <p v-if="formErrors.nomor_surat_tugas" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.nomor_surat_tugas[0] || formErrors.nomor_surat_tugas }}</p>
             </div>
 
             <div>
@@ -313,16 +323,19 @@ onMounted(loadInitialData);
           <div>
             <label for="sppd-maksud" class="block text-xs font-medium text-ink-secondary mb-1">Maksud Perjalanan Dinas <span class="text-semantic-danger">*</span></label>
             <textarea id="sppd-maksud" v-model="form.maksud_perjalanan" required rows="2" :disabled="isLockedByKuitansi" class="w-full p-3 text-xs bg-canvas border border-hairline rounded-lg text-ink" />
+            <p v-if="formErrors.maksud_perjalanan" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.maksud_perjalanan[0] || formErrors.maksud_perjalanan }}</p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label for="sppd-berangkat" class="block text-xs font-medium text-ink-secondary mb-1">Tempat Berangkat <span class="text-semantic-danger">*</span></label>
               <input id="sppd-berangkat" v-model="form.tempat_berangkat" type="text" required :disabled="isLockedByKuitansi" class="w-full h-9 px-3 text-xs bg-canvas border border-hairline rounded-lg text-ink" />
+              <p v-if="formErrors.tempat_berangkat" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.tempat_berangkat[0] || formErrors.tempat_berangkat }}</p>
             </div>
             <div>
               <label for="sppd-tujuan" class="block text-xs font-medium text-ink-secondary mb-1">Tempat Tujuan <span class="text-semantic-danger">*</span></label>
               <input id="sppd-tujuan" v-model="form.tempat_tujuan" type="text" required :disabled="isLockedByKuitansi" class="w-full h-9 px-3 text-xs bg-canvas border border-hairline rounded-lg text-ink" />
+              <p v-if="formErrors.tempat_tujuan" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.tempat_tujuan[0] || formErrors.tempat_tujuan }}</p>
             </div>
             <div>
               <label for="sppd-angkut" class="block text-xs font-medium text-ink-secondary mb-1">Alat Angkut</label>
@@ -334,10 +347,12 @@ onMounted(loadInitialData);
             <div>
               <label for="sppd-tgl-berangkat" class="block text-xs font-medium text-ink-secondary mb-1">Tanggal Berangkat <span class="text-semantic-danger">*</span></label>
               <input id="sppd-tgl-berangkat" v-model="form.tanggal_berangkat" type="date" required :disabled="isLockedByKuitansi" class="w-full h-9 px-3 text-xs font-mono bg-canvas border border-hairline rounded-lg text-ink" />
+              <p v-if="formErrors.tanggal_berangkat" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.tanggal_berangkat[0] || formErrors.tanggal_berangkat }}</p>
             </div>
             <div>
               <label for="sppd-tgl-kembali" class="block text-xs font-medium text-ink-secondary mb-1">Tanggal Kembali <span class="text-semantic-danger">*</span></label>
               <input id="sppd-tgl-kembali" v-model="form.tanggal_kembali" type="date" required :disabled="isLockedByKuitansi" class="w-full h-9 px-3 text-xs font-mono bg-canvas border border-hairline rounded-lg text-ink" />
+              <p v-if="formErrors.tanggal_kembali" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.tanggal_kembali[0] || formErrors.tanggal_kembali }}</p>
             </div>
           </div>
         </div>
@@ -392,10 +407,10 @@ onMounted(loadInitialData);
                 </button>
               </div>
               <div v-for="(b, bIdx) in p.biaya_items" :key="bIdx" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                <input v-model="b.uraian_biaya" type="text" :disabled="isLockedByKuitansi" placeholder="Uraian biaya (misal Uang Transpor Lokal)" class="sm:col-span-5 h-8 px-2.5 text-xs bg-surface border border-hairline rounded-lg text-ink" />
-                <input v-model.number="b.nominal" type="number" min="0" :disabled="isLockedByKuitansi" placeholder="Nominal (Rp)" class="sm:col-span-3 h-8 px-2.5 text-xs font-mono bg-surface border border-hairline rounded-lg text-ink" />
-                <input v-model="b.keterangan" type="text" :disabled="isLockedByKuitansi" placeholder="Keterangan" class="sm:col-span-3 h-8 px-2.5 text-xs bg-surface border border-hairline rounded-lg text-ink" />
-                <button v-if="!isLockedByKuitansi" type="button" class="sm:col-span-1 text-semantic-danger flex justify-center" @click="removeBiayaItem(pIdx, bIdx)">
+                <input v-model="b.uraian_biaya" type="text" :disabled="isLockedByKuitansi" :aria-label="`Uraian biaya ${bIdx + 1} peserta ${pIdx + 1}`" placeholder="Uraian biaya (misal Uang Transpor Lokal)" class="sm:col-span-5 h-8 px-2.5 text-xs bg-surface border border-hairline rounded-lg text-ink" />
+                <input v-model.number="b.nominal" type="number" min="0" :disabled="isLockedByKuitansi" :aria-label="`Nominal biaya ${bIdx + 1} peserta ${pIdx + 1}`" placeholder="Nominal (Rp)" class="sm:col-span-3 h-8 px-2.5 text-xs font-mono bg-surface border border-hairline rounded-lg text-ink" />
+                <input v-model="b.keterangan" type="text" :disabled="isLockedByKuitansi" :aria-label="`Keterangan biaya ${bIdx + 1} peserta ${pIdx + 1}`" placeholder="Keterangan" class="sm:col-span-3 h-8 px-2.5 text-xs bg-surface border border-hairline rounded-lg text-ink" />
+                <button v-if="!isLockedByKuitansi" type="button" :aria-label="`Hapus item biaya ${bIdx + 1}`" title="Hapus item biaya" class="sm:col-span-1 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 inline-flex items-center justify-center rounded text-semantic-danger hover:bg-semantic-danger-soft" @click="removeBiayaItem(pIdx, bIdx)">
                   <Trash2 class="w-3.5 h-3.5" />
                 </button>
               </div>
