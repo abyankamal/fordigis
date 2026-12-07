@@ -8,18 +8,18 @@ const containerRef = ref(null);
 
 const TYPE_STYLES = {
     success: {
-        container: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+        container: 'bg-semantic-success-soft border-semantic-success-border text-ink',
         icon: 'text-semantic-success',
         Component: CheckCircle2,
     },
     error: {
-        container: 'bg-red-50 border-red-200 text-red-900',
+        container: 'bg-semantic-danger-soft border-semantic-danger-border text-ink',
         icon: 'text-semantic-danger',
         Component: AlertCircle,
     },
     warning: {
-        container: 'bg-amber-50 border-amber-200 text-amber-900',
-        icon: 'text-semantic-warning',
+        container: 'bg-semantic-warning-soft border-semantic-warning-border text-ink',
+        icon: 'text-semantic-warning-strong',
         Component: AlertTriangle,
     },
     info: {
@@ -101,7 +101,7 @@ onMounted(() => {
 
                 <button
                     type="button"
-                    class="p-1 rounded-md opacity-70 hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent shrink-0"
+                    class="min-w-[28px] min-h-[28px] p-1.5 inline-flex items-center justify-center rounded-md opacity-70 hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent shrink-0"
                     aria-label="Tutup notifikasi"
                     @click="dismiss(item.id)"
                 >
@@ -122,5 +122,17 @@ onMounted(() => {
 .gov-toast-leave-to {
     opacity: 0;
     transform: translateY(8px) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gov-toast-enter-active,
+    .gov-toast-leave-active {
+        transition: opacity 0.01ms linear;
+    }
+
+    .gov-toast-enter-from,
+    .gov-toast-leave-to {
+        transform: none;
+    }
 }
 </style>
