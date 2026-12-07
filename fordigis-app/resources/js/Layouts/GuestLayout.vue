@@ -5,9 +5,9 @@ import { Link } from '@inertiajs/vue3';
 <template>
     <div class="min-h-[100dvh] grid grid-cols-1 lg:grid-cols-2 bg-canvas text-ink font-sans antialiased">
         <!-- Left Institutional Panel (Desktop) -->
-        <aside class="hidden lg:flex flex-col justify-between bg-gradient-to-br from-[#132F5C] via-[#163A70] to-[#1D4ED8] text-white p-10 xl:p-14 border-r-2 border-[#F97316]">
+        <aside class="hidden lg:flex flex-col justify-between bg-gradient-to-br from-navy via-navy-hover to-accent text-white p-10 xl:p-14 border-r-2 border-highlight">
             <div class="flex items-center gap-3.5">
-                <div class="w-11 h-11 rounded-lg bg-surface/95 p-1.5 flex items-center justify-center shrink-0 shadow-subtle ring-2 ring-[#F97316]/60">
+                <div class="w-11 h-11 rounded-lg bg-surface/95 p-1.5 flex items-center justify-center shrink-0 shadow-subtle ring-2 ring-highlight/60">
                     <img
                         src="/Lambang_Kabupaten_Garut.svg.webp"
                         alt="Lambang Kabupaten Garut"
@@ -25,7 +25,7 @@ import { Link } from '@inertiajs/vue3';
                     <h1 class="text-3xl font-semibold tracking-tight text-white">
                         FORDIGIS
                     </h1>
-                    <div class="w-12 h-1 rounded-full bg-[#F97316]"></div>
+                    <div class="w-12 h-1 rounded-full bg-highlight"></div>
                     <p class="text-sm text-white/85 leading-relaxed">
                         Transformasi Digital Verifikasi SPJ Kecamatan Tarogong Kidul
                     </p>
@@ -74,7 +74,7 @@ import { Link } from '@inertiajs/vue3';
             </div>
 
             <div class="w-full max-w-md overflow-hidden rounded-xl border border-hairline bg-surface shadow-floating">
-                <div class="h-1 w-full bg-gradient-to-r from-[#1D4ED8] to-[#F97316]"></div>
+                <div class="h-1 w-full bg-gradient-to-r from-accent to-highlight"></div>
                 <div class="p-6 sm:p-8">
                     <slot />
                 </div>

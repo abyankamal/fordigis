@@ -185,13 +185,16 @@ function isNavActive(item) {
 <template>
     <div class="min-h-screen bg-canvas flex flex-col font-sans text-ink antialiased">
         <!-- Top App Bar -->
-        <header class="bg-[#132F5C] text-white border-b border-white/10 sticky top-0 z-40 print:hidden">
+        <header class="bg-navy text-white border-b border-white/10 sticky top-0 z-40 print:hidden">
             <div class="px-4 sm:px-6">
                 <div class="flex items-center justify-between gap-3 h-14">
                     <!-- Left: Logo & Identity -->
                     <div class="flex items-center gap-3 min-w-0">
                         <button
+                            type="button"
                             @click="isSidebarOpen = !isSidebarOpen"
+                            :aria-expanded="isSidebarOpen"
+                            aria-label="Buka/Tutup Sidebar"
                             class="min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:w-9 lg:h-9 inline-flex items-center justify-center rounded-lg text-white/80 hover:text-white hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 transition-colors duration-150 ease-unslop shrink-0"
                             title="Buka/Tutup Sidebar"
                         >
@@ -220,7 +223,7 @@ function isNavActive(item) {
                         <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/10 text-xs text-white/90 font-medium tabular-nums">
                             <span>TA {{ new Date().getFullYear() }}</span>
                             <span class="text-white/40">·</span>
-                            <span class="text-[#FDBA74]">RAK Perubahan</span>
+                            <span class="text-highlight-border">{{ page.props.rak_phase || 'RAK Perubahan' }}</span>
                         </div>
 
                         <div class="h-6 w-px bg-white/15 hidden md:block"></div>
