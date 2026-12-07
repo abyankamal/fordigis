@@ -1,9 +1,7 @@
 <script setup>
 import GuestLayout from '@/Layouts/GuestLayout.vue';
-import InputError from '@/Components/InputError.vue';
-import InputLabel from '@/Components/InputLabel.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
-import TextInput from '@/Components/TextInput.vue';
+import GovButton from '@/Components/UI/GovButton.vue';
+import GovInput from '@/Components/UI/GovInput.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 
 const form = useForm({
@@ -31,28 +29,25 @@ const submit = () => {
         </div>
 
         <form @submit.prevent="submit" class="space-y-4">
-            <div>
-                <InputLabel for="password" value="Kata Sandi" />
-                <TextInput
-                    id="password"
-                    type="password"
-                    class="mt-1.5 block w-full"
-                    v-model="form.password"
-                    required
-                    autocomplete="current-password"
-                    autofocus
-                />
-                <InputError class="mt-2" :message="form.errors.password" />
-            </div>
+            <GovInput
+                id="password"
+                v-model="form.password"
+                label="Kata Sandi"
+                type="password"
+                :error="form.errors.password"
+                required
+                autocomplete="current-password"
+                autofocus
+            />
 
             <div class="pt-2 flex justify-end">
-                <PrimaryButton
+                <GovButton
+                    type="submit"
                     class="ms-4"
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
+                    :loading="form.processing"
                 >
                     Konfirmasi
-                </PrimaryButton>
+                </GovButton>
             </div>
         </form>
     </GuestLayout>

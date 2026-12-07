@@ -1,8 +1,6 @@
 <script setup>
-import InputError from '@/Components/InputError.vue';
-import InputLabel from '@/Components/InputLabel.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
-import TextInput from '@/Components/TextInput.vue';
+import GovButton from '@/Components/UI/GovButton.vue';
+import GovInput from '@/Components/UI/GovInput.vue';
 import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
@@ -46,61 +44,37 @@ const updatePassword = () => {
         </header>
 
         <form @submit.prevent="updatePassword" class="mt-6 space-y-5">
-            <div>
-                <InputLabel for="current_password" value="Kata Sandi Saat Ini" />
+            <GovInput
+                id="current_password"
+                ref="currentPasswordInput"
+                v-model="form.current_password"
+                label="Kata Sandi Saat Ini"
+                type="password"
+                :error="form.errors.current_password"
+                autocomplete="current-password"
+            />
 
-                <TextInput
-                    id="current_password"
-                    ref="currentPasswordInput"
-                    v-model="form.current_password"
-                    type="password"
-                    class="mt-1.5 block w-full"
-                    autocomplete="current-password"
-                />
+            <GovInput
+                id="password"
+                ref="passwordInput"
+                v-model="form.password"
+                label="Kata Sandi Baru"
+                type="password"
+                :error="form.errors.password"
+                autocomplete="new-password"
+            />
 
-                <InputError
-                    :message="form.errors.current_password"
-                    class="mt-2"
-                />
-            </div>
-
-            <div>
-                <InputLabel for="password" value="Kata Sandi Baru" />
-
-                <TextInput
-                    id="password"
-                    ref="passwordInput"
-                    v-model="form.password"
-                    type="password"
-                    class="mt-1.5 block w-full"
-                    autocomplete="new-password"
-                />
-
-                <InputError :message="form.errors.password" class="mt-2" />
-            </div>
-
-            <div>
-                <InputLabel
-                    for="password_confirmation"
-                    value="Konfirmasi Kata Sandi"
-                />
-
-                <TextInput
-                    id="password_confirmation"
-                    v-model="form.password_confirmation"
-                    type="password"
-                    class="mt-1.5 block w-full"
-                    autocomplete="new-password"
-                />
-
-                <InputError
-                    :message="form.errors.password_confirmation"
-                    class="mt-2"
-                />
-            </div>
+            <GovInput
+                id="password_confirmation"
+                v-model="form.password_confirmation"
+                label="Konfirmasi Kata Sandi"
+                type="password"
+                :error="form.errors.password_confirmation"
+                autocomplete="new-password"
+            />
 
             <div class="flex items-center gap-4">
-                <PrimaryButton :disabled="form.processing">Simpan</PrimaryButton>
+                <GovButton type="submit" :loading="form.processing">Simpan</GovButton>
 
                 <Transition
                     enter-active-class="transition ease-unslop duration-150"

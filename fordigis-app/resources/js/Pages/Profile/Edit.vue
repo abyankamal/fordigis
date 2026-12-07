@@ -19,9 +19,9 @@ defineProps({
 
     <GovAppLayout>
         <template #header>
-            <h2 class="text-xl font-semibold leading-tight text-ink">
+            <h1 class="text-xl font-semibold leading-tight text-ink">
                 Profil Pengguna
-            </h2>
+            </h1>
         </template>
 
         <div class="space-y-6 max-w-3xl">

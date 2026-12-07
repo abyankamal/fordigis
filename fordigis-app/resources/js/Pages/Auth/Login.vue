@@ -1,10 +1,8 @@
 <script setup>
 import Checkbox from '@/Components/Checkbox.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
-import InputError from '@/Components/InputError.vue';
-import InputLabel from '@/Components/InputLabel.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
-import TextInput from '@/Components/TextInput.vue';
+import GovButton from '@/Components/UI/GovButton.vue';
+import GovInput from '@/Components/UI/GovInput.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 
 defineProps({
@@ -42,44 +40,35 @@ const submit = () => {
             </p>
         </div>
 
-        <div v-if="status" class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900">
+        <div v-if="status" role="status" class="mb-4 rounded-lg border border-semantic-success-border bg-semantic-success-soft px-3 py-2 text-xs font-medium text-semantic-success">
             {{ status }}
         </div>
 
         <form @submit.prevent="submit" class="space-y-4">
-            <div>
-                <InputLabel for="username" value="Username" />
+            <GovInput
+                id="username"
+                v-model="form.username"
+                label="Username"
+                type="text"
+                placeholder="bpp.pataruman"
+                :error="form.errors.username"
+                required
+                autofocus
+                autocomplete="username"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+            />
 
-                <TextInput
-                    id="username"
-                    type="text"
-                    class="mt-1.5 block w-full"
-                    :class="{ 'border-semantic-danger focus:border-semantic-danger focus:ring-semantic-danger': form.errors.username }"
-                    v-model="form.username"
-                    placeholder="bpp.pataruman"
-                    required
-                    autofocus
-                    autocomplete="username"
-                />
-
-                <InputError class="mt-1.5" :message="form.errors.username" />
-            </div>
-
-            <div>
-                <InputLabel for="password" value="Kata sandi" />
-
-                <TextInput
-                    id="password"
-                    type="password"
-                    class="mt-1.5 block w-full"
-                    :class="{ 'border-semantic-danger focus:border-semantic-danger focus:ring-semantic-danger': form.errors.password }"
-                    v-model="form.password"
-                    required
-                    autocomplete="current-password"
-                />
-
-                <InputError class="mt-1.5" :message="form.errors.password" />
-            </div>
+            <GovInput
+                id="password"
+                v-model="form.password"
+                label="Kata sandi"
+                type="password"
+                :error="form.errors.password"
+                required
+                autocomplete="current-password"
+            />
 
             <div class="block pt-0.5">
                 <label class="inline-flex items-center cursor-pointer">
@@ -93,13 +82,13 @@ const submit = () => {
                     Lupa kata sandi? Hubungi Admin SKPD
                 </span>
 
-                <PrimaryButton
+                <GovButton
+                    type="submit"
                     class="shrink-0"
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
+                    :loading="form.processing"
                 >
                     Masuk
-                </PrimaryButton>
+                </GovButton>
             </div>
         </form>
     </GuestLayout>

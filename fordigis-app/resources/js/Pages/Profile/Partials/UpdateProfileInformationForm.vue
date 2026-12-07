@@ -1,8 +1,6 @@
 <script setup>
-import InputError from '@/Components/InputError.vue';
-import InputLabel from '@/Components/InputLabel.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
-import TextInput from '@/Components/TextInput.vue';
+import GovButton from '@/Components/UI/GovButton.vue';
+import GovInput from '@/Components/UI/GovInput.vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 
 defineProps({
@@ -38,38 +36,28 @@ const form = useForm({
             @submit.prevent="form.patch(route('profile.update'))"
             class="mt-6 space-y-5"
         >
-            <div>
-                <InputLabel for="name" value="Nama Lengkap" />
+            <GovInput
+                id="name"
+                v-model="form.name"
+                label="Nama Lengkap"
+                type="text"
+                :error="form.errors.name"
+                required
+                autofocus
+                autocomplete="name"
+            />
 
-                <TextInput
-                    id="name"
-                    type="text"
-                    class="mt-1.5 block w-full"
-                    v-model="form.name"
-                    required
-                    autofocus
-                    autocomplete="name"
-                />
-
-                <InputError class="mt-2" :message="form.errors.name" />
-            </div>
-
-            <div>
-                <InputLabel for="email" value="Alamat Email" />
-
-                <TextInput
-                    id="email"
-                    type="email"
-                    class="mt-1.5 block w-full"
-                    v-model="form.email"
-                    autocomplete="username"
-                />
-
-                <InputError class="mt-2" :message="form.errors.email" />
-            </div>
+            <GovInput
+                id="email"
+                v-model="form.email"
+                label="Alamat Email"
+                type="email"
+                :error="form.errors.email"
+                autocomplete="username"
+            />
 
             <div class="flex items-center gap-4">
-                <PrimaryButton :disabled="form.processing">Simpan</PrimaryButton>
+                <GovButton type="submit" :loading="form.processing">Simpan</GovButton>
 
                 <Transition
                     enter-active-class="transition ease-unslop duration-150"
