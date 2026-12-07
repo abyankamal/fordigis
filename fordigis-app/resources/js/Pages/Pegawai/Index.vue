@@ -278,7 +278,63 @@ onMounted(async () => {
 
     <!-- Tabel Master Pegawai -->
     <div class="bg-surface border border-hairline rounded-xl overflow-hidden">
-      <div tabindex="0" role="region" aria-labelledby="pegawai-table-caption" class="overflow-x-auto scrollbar-thin">
+      <!-- Mobile Card View -->
+      <div class="md:hidden divide-y divide-hairline">
+        <div v-if="loading" class="px-4 py-8 text-center text-xs text-ink-muted">Memuat data pegawai...</div>
+        <div v-else-if="pegawaiList.length === 0" class="px-4 py-8 text-center text-xs text-ink-muted">
+          Belum ada data pegawai yang cocok dengan filter.
+        </div>
+        <div v-for="item in pegawaiList" v-else :key="`mobile-${item.id}`" class="p-4 space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-ink">{{ item.nama }}</div>
+              <div class="text-xs font-mono tabular-nums text-ink-muted mt-0.5">
+                {{ item.nip || 'Non-ASN' }}
+              </div>
+            </div>
+            <GovBadge :variant="item.is_active ? 'success' : 'neutral'" size="sm">
+              {{ item.is_active ? 'Aktif' : 'Nonaktif' }}
+            </GovBadge>
+          </div>
+          <div class="text-xs text-ink-secondary space-y-0.5">
+            <div>Jabatan: <span class="text-ink">{{ item.jabatan || '-' }}</span> · Gol: <span class="text-ink">{{ item.golongan || '-' }}</span></div>
+            <div>Unit: <span class="text-ink">{{ item.unit_kerja?.nama_unit || 'Umum / Lintas Unit' }}</span></div>
+          </div>
+          <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-hairline">
+            <button
+              type="button"
+              class="p-2 rounded-md text-ink-secondary hover:text-accent hover:bg-accent-soft transition-colors"
+              title="Edit Pegawai"
+              :aria-label="`Edit pegawai ${item.nama}`"
+              @click="openEditModal(item)"
+            >
+              <Pencil class="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              class="p-2 rounded-md text-ink-secondary hover:text-semantic-warning-strong hover:bg-semantic-warning-soft transition-colors"
+              :title="item.is_active ? 'Nonaktifkan Pegawai' : 'Aktifkan Pegawai'"
+              :aria-label="item.is_active ? `Nonaktifkan pegawai ${item.nama}` : `Aktifkan pegawai ${item.nama}`"
+              @click="toggleActiveStatus(item)"
+            >
+              <Power class="w-4 h-4" />
+            </button>
+            <button
+              v-if="(item.sppd_peserta_count ?? 0) === 0"
+              type="button"
+              class="p-2 rounded-md text-ink-secondary hover:text-semantic-danger hover:bg-semantic-danger-soft transition-colors"
+              title="Hapus Pegawai"
+              :aria-label="`Hapus pegawai ${item.nama}`"
+              @click="openDeleteModal(item)"
+            >
+              <Trash2 class="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop Table -->
+      <div tabindex="0" role="region" aria-labelledby="pegawai-table-caption" class="hidden md:block overflow-x-auto scrollbar-thin">
         <table class="w-full text-left border-collapse">
           <caption id="pegawai-table-caption" class="sr-only">Daftar Master Pegawai Pelaksana SPPD</caption>
           <thead>
@@ -321,14 +377,16 @@ onMounted(async () => {
                     type="button"
                     class="p-1.5 rounded-md text-ink-secondary hover:text-accent hover:bg-accent-soft transition-colors"
                     title="Edit Pegawai"
+                    :aria-label="`Edit pegawai ${item.nama}`"
                     @click="openEditModal(item)"
                   >
                     <Pencil class="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
-                    class="p-1.5 rounded-md text-ink-secondary hover:text-semantic-warning hover:bg-amber-50 transition-colors"
+                    class="p-1.5 rounded-md text-ink-secondary hover:text-semantic-warning-strong hover:bg-semantic-warning-soft transition-colors"
                     :title="item.is_active ? 'Nonaktifkan Pegawai' : 'Aktifkan Pegawai'"
+                    :aria-label="item.is_active ? `Nonaktifkan pegawai ${item.nama}` : `Aktifkan pegawai ${item.nama}`"
                     @click="toggleActiveStatus(item)"
                   >
                     <Power class="w-3.5 h-3.5" />
@@ -336,8 +394,9 @@ onMounted(async () => {
                   <button
                     v-if="(item.sppd_peserta_count ?? 0) === 0"
                     type="button"
-                    class="p-1.5 rounded-md text-ink-secondary hover:text-semantic-danger hover:bg-red-50 transition-colors"
+                    class="p-1.5 rounded-md text-ink-secondary hover:text-semantic-danger hover:bg-semantic-danger-soft transition-colors"
                     title="Hapus Pegawai"
+                    :aria-label="`Hapus pegawai ${item.nama}`"
                     @click="openDeleteModal(item)"
                   >
                     <Trash2 class="w-3.5 h-3.5" />
@@ -385,7 +444,7 @@ onMounted(async () => {
         </h2>
         <button
           type="button"
-          class="p-1 rounded-md text-ink-muted hover:text-ink hover:bg-raised"
+          class="p-2 rounded-md text-ink-muted hover:text-ink hover:bg-raised"
           aria-label="Tutup modal"
           @click="closeFormModal"
         >
@@ -394,13 +453,13 @@ onMounted(async () => {
       </div>
 
       <form class="p-5 space-y-3.5" @submit.prevent="submitForm">
-        <div v-if="formErrorGeneral" class="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-semantic-danger">
+        <div v-if="formErrorGeneral" role="alert" class="p-2.5 rounded-lg bg-semantic-danger-soft border border-semantic-danger-border text-xs text-semantic-danger">
           {{ formErrorGeneral }}
         </div>
 
         <fieldset class="space-y-1.5">
           <legend class="block text-xs font-medium text-ink-secondary">Status Kepegawaian <span class="text-semantic-danger">*</span></legend>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <label
               v-for="opt in [
                 { value: 'ASN', label: 'ASN (PNS)' },

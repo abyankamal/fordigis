@@ -4,6 +4,7 @@ import { Head, usePage } from '@inertiajs/vue3';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
 import { rekapBelanjaOperasiService } from '@/Services/rekapBelanjaOperasiService';
+import { formatRupiah } from '@/Utils/currency';
 import { useToast } from '@/Composables/useToast';
 import { BarChart3, Download, FileText, Search, X, Eye } from 'lucide-vue-next';
 
@@ -43,9 +44,6 @@ const drilldownLoading = ref(false);
 const selectedPos = ref(null);
 const drilldownTab = ref('rekening');
 const drilldownData = ref({ rekenings: [], kuitansi: [] });
-
-const formatCurrency = (val) =>
-  new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val || 0);
 
 function applyPeriodPreset(dariBulan, sampaiBulan) {
   const lastDay = new Date(activeYear, sampaiBulan, 0).getDate();
@@ -177,19 +175,19 @@ onMounted(() => {
         <div class="bg-surface border border-hairline rounded-xl p-4">
           <div class="text-xs font-semibold text-ink-muted ">Pagu Tahunan</div>
           <div class="text-lg font-bold text-ink font-mono tabular-nums mt-1">
-            {{ formatCurrency(summary.total_pagu_tahunan) }}
+            {{ formatRupiah(summary.total_pagu_tahunan) }}
           </div>
         </div>
         <div class="bg-surface border border-hairline rounded-xl p-4">
           <div class="text-xs font-semibold text-ink-muted ">Target RAK Periode</div>
           <div class="text-lg font-bold text-accent font-mono tabular-nums mt-1">
-            {{ formatCurrency(summary.total_target_rak_periode) }}
+            {{ formatRupiah(summary.total_target_rak_periode) }}
           </div>
         </div>
         <div class="bg-surface border border-hairline rounded-xl p-4">
           <div class="text-xs font-semibold text-ink-muted ">Realisasi SP2D Cair</div>
-          <div class="text-lg font-bold text-emerald-700 font-mono tabular-nums mt-1">
-            {{ formatCurrency(summary.total_realisasi_sp2d) }}
+          <div class="text-lg font-bold text-semantic-success font-mono tabular-nums mt-1">
+            {{ formatRupiah(summary.total_realisasi_sp2d) }}
           </div>
           <div class="text-xs text-ink-muted font-mono tabular-nums mt-0.5">
             Serapan: {{ summary.persentase_realisasi ?? 0 }}%
@@ -198,7 +196,7 @@ onMounted(() => {
         <div class="bg-surface border border-hairline rounded-xl p-4">
           <div class="text-xs font-semibold text-ink-muted ">Sisa Anggaran</div>
           <div class="text-lg font-bold text-ink font-mono tabular-nums mt-1">
-            {{ formatCurrency(summary.total_sisa_anggaran) }}
+            {{ formatRupiah(summary.total_sisa_anggaran) }}
           </div>
         </div>
       </div>
@@ -282,6 +280,7 @@ onMounted(() => {
               <input
                 v-model="filters.search"
                 type="text"
+                aria-label="Cari pos atau kode rekening"
                 placeholder="Cari pos / kode rekening..."
                 class="h-10 w-full pl-9 pr-3 text-sm border border-hairline rounded-lg bg-surface"
                 @keyup.enter="fetchReport"
@@ -302,19 +301,72 @@ onMounted(() => {
 
       <!-- Tabel Rekap -->
       <div class="bg-surface border border-hairline rounded-xl overflow-hidden">
-        <div class="overflow-x-auto scrollbar-thin">
+        <!-- Mobile Card View -->
+        <div class="md:hidden divide-y divide-hairline">
+          <div v-if="loading" class="px-4 py-8 text-center text-sm text-ink-muted">
+            Memuat rekap belanja operasi...
+          </div>
+          <div v-else-if="rows.length === 0" class="px-4 py-8 text-center text-sm text-ink-muted">
+            Tidak ada data Belanja Operasi (5.1.*) untuk filter ini.
+          </div>
+          <div
+            v-for="row in rows"
+            v-else
+            :key="`mobile-${row.pos_key}`"
+            class="p-4 space-y-3"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-mono font-semibold text-accent">{{ row.kode }}</div>
+                <div class="text-sm font-semibold text-ink mt-0.5">{{ row.nama }}</div>
+                <div class="text-xs text-ink-muted mt-0.5">{{ row.jumlah_rekening }} kode rekening · Serapan {{ row.persentase_realisasi }}%</div>
+              </div>
+              <button
+                type="button"
+                class="inline-flex items-center px-3 py-2 text-xs font-medium text-accent bg-accent-soft/60 hover:bg-accent-soft rounded-lg shrink-0"
+                :aria-label="`Lihat rincian ${row.kode} ${row.nama}`"
+                @click="openDrilldown(row)"
+              >
+                <Eye class="w-3.5 h-3.5 mr-1" />
+                Detail
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs bg-canvas rounded-lg p-2.5 border border-hairline">
+              <div>
+                <div class="text-ink-muted">Pagu Tahunan</div>
+                <div class="font-mono tabular-nums font-medium text-ink">{{ formatRupiah(row.pagu_tahunan) }}</div>
+              </div>
+              <div>
+                <div class="text-ink-muted">Target RAK</div>
+                <div class="font-mono tabular-nums font-medium text-accent">{{ formatRupiah(row.target_rak_periode) }}</div>
+              </div>
+              <div>
+                <div class="text-ink-muted">Realisasi SP2D</div>
+                <div class="font-mono tabular-nums font-semibold text-semantic-success">{{ formatRupiah(row.realisasi_sp2d) }}</div>
+              </div>
+              <div>
+                <div class="text-ink-muted">Sisa Anggaran</div>
+                <div class="font-mono tabular-nums font-medium text-ink">{{ formatRupiah(row.sisa_anggaran) }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desktop Table -->
+        <div tabindex="0" role="region" aria-labelledby="rekap-table-caption" class="hidden md:block overflow-x-auto scrollbar-thin">
           <table class="min-w-full divide-y divide-hairline text-sm">
+            <caption id="rekap-table-caption" class="sr-only">Rekap dan Filterisasi Belanja Operasi</caption>
             <thead class="bg-canvas text-ink-muted text-xs ">
               <tr>
-                <th class="px-4 py-3 text-left font-semibold">Kode Pos</th>
-                <th class="px-4 py-3 text-left font-semibold">Nama Pos Rekap</th>
-                <th class="px-4 py-3 text-center font-semibold">Rekening</th>
-                <th class="px-4 py-3 text-right font-semibold">Pagu Tahunan</th>
-                <th class="px-4 py-3 text-right font-semibold">Target RAK</th>
-                <th class="px-4 py-3 text-right font-semibold">Realisasi SP2D</th>
-                <th class="px-4 py-3 text-right font-semibold">Sisa Anggaran</th>
-                <th class="px-4 py-3 text-right font-semibold">Serapan</th>
-                <th class="px-4 py-3 text-right font-semibold">Rincian</th>
+                <th scope="col" class="px-4 py-3 text-left font-semibold">Kode Pos</th>
+                <th scope="col" class="px-4 py-3 text-left font-semibold">Nama Pos Rekap</th>
+                <th scope="col" class="px-4 py-3 text-center font-semibold">Rekening</th>
+                <th scope="col" class="px-4 py-3 text-right font-semibold">Pagu Tahunan</th>
+                <th scope="col" class="px-4 py-3 text-right font-semibold">Target RAK</th>
+                <th scope="col" class="px-4 py-3 text-right font-semibold">Realisasi SP2D</th>
+                <th scope="col" class="px-4 py-3 text-right font-semibold">Sisa Anggaran</th>
+                <th scope="col" class="px-4 py-3 text-right font-semibold">Serapan</th>
+                <th scope="col" class="px-4 py-3 text-right font-semibold">Rincian</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-hairline">
@@ -334,15 +386,16 @@ onMounted(() => {
                 <td class="px-4 py-3 font-mono font-semibold text-accent">{{ row.kode }}</td>
                 <td class="px-4 py-3 font-medium text-ink">{{ row.nama }}</td>
                 <td class="px-4 py-3 text-center font-mono tabular-nums text-ink-muted">{{ row.jumlah_rekening }}</td>
-                <td class="px-4 py-3 text-right font-mono tabular-nums">{{ formatCurrency(row.pagu_tahunan) }}</td>
-                <td class="px-4 py-3 text-right font-mono tabular-nums text-accent">{{ formatCurrency(row.target_rak_periode) }}</td>
-                <td class="px-4 py-3 text-right font-mono tabular-nums text-emerald-700 font-semibold">{{ formatCurrency(row.realisasi_sp2d) }}</td>
-                <td class="px-4 py-3 text-right font-mono tabular-nums">{{ formatCurrency(row.sisa_anggaran) }}</td>
+                <td class="px-4 py-3 text-right font-mono tabular-nums">{{ formatRupiah(row.pagu_tahunan) }}</td>
+                <td class="px-4 py-3 text-right font-mono tabular-nums text-accent">{{ formatRupiah(row.target_rak_periode) }}</td>
+                <td class="px-4 py-3 text-right font-mono tabular-nums text-semantic-success font-semibold">{{ formatRupiah(row.realisasi_sp2d) }}</td>
+                <td class="px-4 py-3 text-right font-mono tabular-nums">{{ formatRupiah(row.sisa_anggaran) }}</td>
                 <td class="px-4 py-3 text-right font-mono tabular-nums">{{ row.persentase_realisasi }}%</td>
                 <td class="px-4 py-3 text-right">
                   <button
                     type="button"
-                    class="inline-flex items-center px-2.5 py-1 text-xs font-medium text-accent hover:bg-accent-soft rounded-lg"
+                    class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium text-accent hover:bg-accent-soft rounded-lg"
+                    :aria-label="`Lihat rincian ${row.kode} ${row.nama}`"
                     @click.stop="openDrilldown(row)"
                   >
                     <Eye class="w-3.5 h-3.5 mr-1" />
@@ -359,26 +412,34 @@ onMounted(() => {
     <!-- Modal Drill-Down -->
     <dialog
       ref="drilldownDialogRef"
-      class="rounded-xl border border-hairline p-0 w-full max-w-4xl backdrop:bg-ink/40 shadow-floating"
+      aria-labelledby="drilldown-dialog-title"
+      class="rekap-dialog rounded-xl border border-hairline p-0 w-full max-w-4xl backdrop:bg-ink/40 shadow-floating"
     >
       <div class="flex flex-col max-h-[90vh] bg-surface">
         <div class="px-5 py-4 border-b border-hairline flex items-center justify-between">
           <div>
-            <h2 class="text-base font-bold text-ink">
+            <h2 id="drilldown-dialog-title" class="text-base font-bold text-ink">
               Rincian Pos: {{ selectedPos?.kode }} · {{ selectedPos?.nama }}
             </h2>
             <p class="text-xs text-ink-muted mt-0.5 font-mono tabular-nums">
-              Pagu: {{ formatCurrency(selectedPos?.pagu_tahunan) }} | Realisasi SP2D: {{ formatCurrency(selectedPos?.realisasi_sp2d) }}
+              Pagu: {{ formatRupiah(selectedPos?.pagu_tahunan) }} | Realisasi SP2D: {{ formatRupiah(selectedPos?.realisasi_sp2d) }}
             </p>
           </div>
-          <button type="button" class="text-ink-muted hover:text-ink" @click="closeDrilldown">
+          <button
+            type="button"
+            aria-label="Tutup rincian"
+            class="w-9 h-9 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-canvas"
+            @click="closeDrilldown"
+          >
             <X class="w-5 h-5" />
           </button>
         </div>
 
-        <div class="px-5 pt-3 border-b border-hairline flex gap-4 text-sm">
+        <div role="tablist" aria-label="Tab rincian pos" class="px-5 pt-3 border-b border-hairline flex gap-4 text-sm">
           <button
             type="button"
+            role="tab"
+            :aria-selected="drilldownTab === 'rekening'"
             :class="['pb-2 font-semibold border-b-2', drilldownTab === 'rekening' ? 'border-accent text-accent' : 'border-transparent text-ink-muted']"
             @click="drilldownTab = 'rekening'"
           >
@@ -386,6 +447,8 @@ onMounted(() => {
           </button>
           <button
             type="button"
+            role="tab"
+            :aria-selected="drilldownTab === 'kuitansi'"
             :class="['pb-2 font-semibold border-b-2', drilldownTab === 'kuitansi' ? 'border-accent text-accent' : 'border-transparent text-ink-muted']"
             @click="drilldownTab = 'kuitansi'"
           >
@@ -400,25 +463,28 @@ onMounted(() => {
             <table class="min-w-full divide-y divide-hairline text-xs">
               <thead class="bg-canvas text-ink-muted uppercase">
                 <tr>
-                  <th class="px-3 py-2 text-left">Kode Rekening</th>
-                  <th class="px-3 py-2 text-left">Nama Rekening / Sub Kegiatan</th>
-                  <th class="px-3 py-2 text-left">Unit</th>
-                  <th class="px-3 py-2 text-right">Pagu</th>
-                  <th class="px-3 py-2 text-right">Realisasi SP2D</th>
-                  <th class="px-3 py-2 text-right">Sisa</th>
+                  <th scope="col" class="px-3 py-2 text-left">Kode Rekening</th>
+                  <th scope="col" class="px-3 py-2 text-left">Nama Rekening / Sub Kegiatan</th>
+                  <th scope="col" class="px-3 py-2 text-left">Unit</th>
+                  <th scope="col" class="px-3 py-2 text-right">Pagu</th>
+                  <th scope="col" class="px-3 py-2 text-right">Realisasi SP2D</th>
+                  <th scope="col" class="px-3 py-2 text-right">Sisa</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-hairline">
-                <tr v-for="r in drilldownData.rekenings" :key="r.id">
+                <tr v-if="drilldownData.rekenings.length === 0">
+                  <td colspan="6" class="px-3 py-6 text-center text-ink-muted">Belum ada rincian kode rekening untuk pos ini.</td>
+                </tr>
+                <tr v-for="r in drilldownData.rekenings" v-else :key="r.id">
                   <td class="px-3 py-2 font-mono font-semibold">{{ r.kode_rekening }}</td>
                   <td class="px-3 py-2">
                     <div class="font-medium text-ink">{{ r.nama_rekening }}</div>
                     <div class="text-xs text-ink-muted">{{ r.kode_sub_kegiatan }} · {{ r.nama_sub_kegiatan }}</div>
                   </td>
                   <td class="px-3 py-2 text-ink-muted">{{ r.unit_kerja }}</td>
-                  <td class="px-3 py-2 text-right font-mono tabular-nums">{{ formatCurrency(r.pagu_tahunan) }}</td>
-                  <td class="px-3 py-2 text-right font-mono tabular-nums text-emerald-700">{{ formatCurrency(r.realisasi_sp2d) }}</td>
-                  <td class="px-3 py-2 text-right font-mono tabular-nums">{{ formatCurrency(r.sisa_anggaran) }}</td>
+                  <td class="px-3 py-2 text-right font-mono tabular-nums">{{ formatRupiah(r.pagu_tahunan) }}</td>
+                  <td class="px-3 py-2 text-right font-mono tabular-nums text-semantic-success">{{ formatRupiah(r.realisasi_sp2d) }}</td>
+                  <td class="px-3 py-2 text-right font-mono tabular-nums">{{ formatRupiah(r.sisa_anggaran) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -428,11 +494,11 @@ onMounted(() => {
             <table class="min-w-full divide-y divide-hairline text-xs">
               <thead class="bg-canvas text-ink-muted uppercase">
                 <tr>
-                  <th class="px-3 py-2 text-left">No. Kuitansi</th>
-                  <th class="px-3 py-2 text-left">Tanggal</th>
-                  <th class="px-3 py-2 text-left">Rekening</th>
-                  <th class="px-3 py-2 text-left">Uraian</th>
-                  <th class="px-3 py-2 text-right">Nominal Bruto</th>
+                  <th scope="col" class="px-3 py-2 text-left">No. Kuitansi</th>
+                  <th scope="col" class="px-3 py-2 text-left">Tanggal</th>
+                  <th scope="col" class="px-3 py-2 text-left">Rekening</th>
+                  <th scope="col" class="px-3 py-2 text-left">Uraian</th>
+                  <th scope="col" class="px-3 py-2 text-right">Nominal Bruto</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-hairline">
@@ -444,7 +510,7 @@ onMounted(() => {
                   <td class="px-3 py-2 font-mono tabular-nums">{{ k.tanggal_transaksi }}</td>
                   <td class="px-3 py-2 font-mono">{{ k.kode_rekening }}</td>
                   <td class="px-3 py-2">{{ k.uraian }}</td>
-                  <td class="px-3 py-2 text-right font-mono tabular-nums text-emerald-700 font-semibold">{{ formatCurrency(k.nominal_bruto) }}</td>
+                  <td class="px-3 py-2 text-right font-mono tabular-nums text-semantic-success font-semibold">{{ formatRupiah(k.nominal_bruto) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -454,3 +520,14 @@ onMounted(() => {
     </dialog>
   </GovAppLayout>
 </template>
+
+<style scoped>
+.rekap-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.rekap-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+</style>
