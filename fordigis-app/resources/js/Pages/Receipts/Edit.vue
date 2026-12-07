@@ -434,20 +434,20 @@ async function openDeleteAttachmentModal(att) {
             <!-- Revision Note Banner -->
             <div
                 v-if="receipt && (receipt.status === 'REVISI_MINOR' || receipt.status === 'REVISI_MAYOR')"
-                class="p-4 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 space-y-1.5"
+                class="p-4 rounded-xl border border-semantic-warning-border bg-semantic-warning-soft text-ink space-y-1.5"
             >
-                <p class="text-xs font-bold  text-amber-800">
+                <p class="text-xs font-bold text-semantic-warning-strong">
                     Catatan Revisi Verifikator ({{ receipt.status === 'REVISI_MINOR' ? 'Revisi Minor' : 'Revisi Mayor' }})
                 </p>
                 <p class="text-sm font-medium">
                     {{ revisionNote || 'Silakan perbaiki berkas atau rincian sesuai arahan Verifikator.' }}
                 </p>
-                <p v-if="isMinorRevision" class="text-xs text-amber-800 pt-1">
+                <p v-if="isMinorRevision" class="text-xs text-semantic-warning-strong pt-1">
                     Mode <strong>REVISI_MINOR</strong>: Rekening anggaran, bulan anggaran, dan nominal bruto dikunci otomatis karena pagu telah dicadangkan. Anda dapat memperbaiki rincian deskriptif, pajak kontekstual, serta menghapus/mengunggah ulang berkas lampiran.
                 </p>
             </div>
 
-            <div v-if="isLoading" class="py-16 text-center text-sm text-ink-muted">
+            <div v-if="isLoading" aria-busy="true" role="status" class="py-16 text-center text-sm text-ink-muted">
                 Memuat detail kuitansi...
             </div>
 
@@ -465,11 +465,12 @@ async function openDeleteAttachmentModal(att) {
                             <p class="text-xs text-ink-secondary font-medium">{{ receipt.rekening?.nama_rekening }}</p>
                         </div>
                         <div>
-                            <label class="text-xs font-semibold text-ink-muted block mb-1">
+                            <label for="edit-bulan-anggaran" class="text-xs font-semibold text-ink-muted block mb-1">
                                 Bulan Anggaran
-                                <span v-if="isMinorRevision" class="text-amber-700">(Terkunci)</span>
+                                <span v-if="isMinorRevision" class="text-semantic-warning-strong">(Terkunci)</span>
                             </label>
                             <select
+                                id="edit-bulan-anggaran"
                                 v-model.number="form.bulan_anggaran"
                                 :disabled="isMinorRevision"
                                 class="w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm disabled:bg-raised disabled:text-ink-muted"
@@ -523,8 +524,8 @@ async function openDeleteAttachmentModal(att) {
                         </label>
 
                         <div v-if="normalizedCategory === 'B.3'">
-                            <label class="block text-xs font-semibold text-ink-secondary mb-1">Golongan ASN / Penerima Honor</label>
-                            <select v-model="form.golongan_asn" class="w-full rounded-lg border border-hairline bg-surface px-3 py-1.5 text-sm">
+                            <label for="edit-golongan-asn" class="block text-xs font-semibold text-ink-secondary mb-1">Golongan ASN / Penerima Honor</label>
+                            <select id="edit-golongan-asn" v-model="form.golongan_asn" class="w-full rounded-lg border border-hairline bg-surface px-3 py-1.5 text-sm">
                                 <option value="GOLONGAN_I_II">PNS Golongan I / II (0%)</option>
                                 <option value="GOLONGAN_III">Golongan III (5%)</option>
                                 <option value="GOLONGAN_IV">Golongan IV (15%)</option>
@@ -590,7 +591,7 @@ async function openDeleteAttachmentModal(att) {
                                 <button
                                     v-if="!isMinorRevision && form.items.length > 1"
                                     type="button"
-                                    class="text-xs font-semibold text-semantic-danger hover:text-red-800 px-2 py-2"
+                                    class="text-xs font-semibold text-semantic-danger hover:underline px-2 py-2"
                                     @click="removeItemRow(idx)"
                                 >
                                     Hapus
@@ -601,7 +602,7 @@ async function openDeleteAttachmentModal(att) {
                         <div
                             v-if="(validationResult?.sbm_warnings || []).length > 0"
                             role="status"
-                            class="p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs space-y-1"
+                            class="p-3 rounded-lg border border-semantic-warning-border bg-semantic-warning-soft text-ink text-xs space-y-1"
                         >
                             <div class="font-semibold">Peringatan SBM/SSH (Non-Blocking)</div>
                             <ul class="list-disc pl-4 space-y-0.5">
@@ -611,11 +612,11 @@ async function openDeleteAttachmentModal(att) {
                             </ul>
                         </div>
 
-                        <div class="flex items-center justify-between pt-2">
+                        <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
                             <GovButton v-if="!isMinorRevision" type="button" variant="secondary" size="sm" @click="addItemRow">
                                 + Tambah Baris Item
                             </GovButton>
-                            <span v-else class="text-xs text-amber-700 font-medium">
+                            <span v-else class="text-xs text-semantic-warning-strong font-medium">
                                 Nominal Bruto terkunci: <span class="font-mono tabular-nums">{{ formatRupiah(receipt.nominal_bruto) }}</span>
                             </span>
 
@@ -679,7 +680,7 @@ async function openDeleteAttachmentModal(att) {
                 <GovCard title="Unggah Berkas Pengganti / Tambahan (Checklist)">
                     <div
                         v-if="isCukupKuitansiEligible(normalizedCategory)"
-                        class="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 flex items-start gap-3"
+                        class="mb-4 rounded-xl border border-semantic-warning-border bg-semantic-warning-soft px-4 py-3 flex items-start gap-3"
                     >
                         <input
                             id="edit-cukup-kuitansi"
@@ -691,7 +692,7 @@ async function openDeleteAttachmentModal(att) {
                         <label for="edit-cukup-kuitansi" class="text-xs text-ink cursor-pointer">
                             <span class="font-semibold block">
                                 Belanja Rutin / Utilitas (Cukup Kuitansi)
-                                <span v-if="isMinorRevision" class="text-amber-700 font-normal">(Terkunci saat Revisi Minor)</span>
+                                <span v-if="isMinorRevision" class="text-semantic-warning-strong font-normal">(Terkunci saat Revisi Minor)</span>
                             </span>
                             <span class="text-ink-secondary">
                                 Aktifkan untuk tagihan listrik, air minum, atau BBM/pelumas. Hanya bukti kuitansi/struk pembayaran yang diwajibkan.
@@ -724,6 +725,14 @@ async function openDeleteAttachmentModal(att) {
                     </GovButton>
                 </div>
             </template>
+
+            <!-- Error Fallback saat data gagal dimuat -->
+            <div v-else role="alert" class="rounded-xl border border-semantic-danger-border bg-semantic-danger-soft p-6 text-center space-y-3">
+                <p class="text-sm font-semibold text-semantic-danger">Data kuitansi tidak dapat dimuat.</p>
+                <GovButton type="button" variant="secondary" size="sm" @click="loadReceiptData">
+                    Muat Ulang
+                </GovButton>
+            </div>
         </div>
     </GovAppLayout>
 </template>

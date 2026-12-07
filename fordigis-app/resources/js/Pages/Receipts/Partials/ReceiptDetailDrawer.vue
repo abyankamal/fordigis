@@ -1,8 +1,7 @@
 <script setup>
 import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
 import { usePage, Link, router } from '@inertiajs/vue3';
-import { X, Loader2, AlertCircle } from 'lucide-vue-next';
-import axios from 'axios';
+import { X, Loader2, AlertCircle, AlertTriangle, CheckCircle2, FileText } from 'lucide-vue-next';
 import GovBadge from '@/Components/UI/GovBadge.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
 import AuditTimeline from '@/Components/UI/AuditTimeline.vue';
@@ -76,11 +75,11 @@ async function fetchReceiptDetail(id) {
     isLoading.value = true;
     errorMessage.value = '';
     try {
-        const response = await axios.get(`/api/v1/receipts/${id}`);
-        if (response.data?.success) {
-            receipt.value = response.data.data;
+        const res = await receiptService.getReceipt(id);
+        if (res?.success) {
+            receipt.value = res.data;
         } else {
-            errorMessage.value = response.data?.message || 'Gagal mengambil detail kuitansi.';
+            errorMessage.value = res?.message || 'Gagal mengambil detail kuitansi.';
         }
     } catch (err) {
         console.error('Fetch receipt detail error:', err);
@@ -167,8 +166,15 @@ async function openActionModal(mode) {
                 return;
             }
 
-            const response = await axios.post(cfg.endpoint, cfg.payload);
-            if (response.data?.success) {
+            let response;
+            if (mode === 'SUBMIT_PPTK') {
+                response = await receiptService.submitReceipt(receipt.value.id);
+            } else if (mode === 'RECALL_DRAFT') {
+                response = await receiptService.recallReceipt(receipt.value.id, cfg.payload.alasan);
+            } else if (mode === 'PPTK_APPROVE') {
+                response = await receiptService.approveByPptk(receipt.value.id, cfg.payload.catatan);
+            }
+            if (response?.success) {
                 toast.success(cfg.successMsg);
                 emit('refresh');
                 await fetchReceiptDetail(receipt.value.id);
@@ -180,7 +186,6 @@ async function openActionModal(mode) {
 // Aksi Penolakan (PPTK)
 async function openRejectModal() {
     if (!receipt.value) return;
-    const endpoint = `/api/v1/receipts/${receipt.value.id}/pptk-reject`;
 
     await confirm({
         title: 'Tolak Kuitansi (PPTK)?',
@@ -192,42 +197,14 @@ async function openRejectModal() {
         reasonPlaceholder: 'Tuliskan alasan penolakan minimal 5 karakter...',
         minReasonLength: 5,
         onConfirm: async (reason) => {
-            const response = await axios.post(endpoint, { alasan: reason });
-            if (response.data?.success) {
+            const response = await receiptService.rejectByPptk(receipt.value.id, reason);
+            if (response?.success) {
                 toast.success('Kuitansi berhasil dikembalikan ke DRAFT Operator & pagu anggaran kas telah dipulihkan.');
                 emit('refresh');
                 await fetchReceiptDetail(receipt.value.id);
             }
         },
     });
-}
-
-// Format status badge
-function getStatusBadge(status) {
-    switch (status) {
-        case 'DRAFT':
-            return { variant: 'neutral', label: 'Draft' };
-        case 'MENUNGGU_PPTK':
-            return { variant: 'info', label: 'Menunggu PPTK' };
-        case 'MENUNGGU_LURAH':
-            return { variant: 'warning', label: 'Menunggu Lurah' };
-        case 'MENUNGGU_VERIFIKASI':
-            return { variant: 'primary', label: 'Menunggu Verifikasi' };
-        case 'REVISI_MINOR':
-            return { variant: 'warning', label: 'Revisi Minor (SLA)' };
-        case 'REVISI_MAYOR':
-            return { variant: 'danger', label: 'Revisi Mayor' };
-        case 'TERVERIFIKASI':
-        case 'LOLOS_VERIFIKASI':
-            return { variant: 'success', label: 'Lolos Verifikasi' };
-        case 'DIBUNDEL':
-            return { variant: 'info', label: 'Dibundel (SPP)' };
-        case 'SELESAI_SP2D':
-        case 'SYNCED_SIPD':
-            return { variant: 'success', label: 'Cair (SIPD-RI)' };
-        default:
-            return { variant: 'neutral', label: status || '-' };
-    }
 }
 </script>
 
@@ -260,14 +237,16 @@ function getStatusBadge(status) {
         >
             <aside
                 v-if="show"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="drawer-receipt-title"
                 class="fixed inset-y-0 right-0 z-50 w-full max-w-2xl bg-surface shadow-floating flex flex-col border-l border-hairline"
-                aria-label="Panel Rincian Kuitansi"
             >
                 <!-- Drawer Header -->
                 <div class="px-6 py-4 bg-surface text-ink flex items-center justify-between border-b border-hairline">
                     <div>
                         <div class="flex items-center gap-2.5">
-                            <h2 class="font-mono font-semibold text-base tracking-tight text-ink">
+                            <h2 id="drawer-receipt-title" class="font-mono font-semibold text-base tracking-tight text-ink">
                                 {{ receipt?.nomor_kuitansi || 'Memuat Data...' }}
                             </h2>
                             <GovBadge v-if="receipt" :variant="getStatusMeta(receipt.status).variant" size="sm">
@@ -280,9 +259,11 @@ function getStatusBadge(status) {
                     </div>
 
                     <button
+                        type="button"
                         @click="closeDrawer"
                         class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors duration-150 ease-unslop"
                         title="Tutup Panel (ESC)"
+                        aria-label="Tutup Panel"
                     >
                         <X class="w-4 h-4" :stroke-width="1.5" />
                     </button>
@@ -291,13 +272,13 @@ function getStatusBadge(status) {
                 <!-- Drawer Body (Scrollable) -->
                 <div class="flex-1 overflow-y-auto scrollbar-thin p-6 space-y-6">
                     <!-- Loading State -->
-                    <div v-if="isLoading" class="py-16 flex flex-col items-center justify-center space-y-3 text-ink-muted">
-                        <Loader2 class="w-6 h-6 animate-spin text-accent" :stroke-width="1.5" />
+                    <div v-if="isLoading" aria-busy="true" role="status" class="py-16 flex flex-col items-center justify-center space-y-3 text-ink-muted">
+                        <Loader2 class="w-6 h-6 motion-safe:animate-spin text-accent" :stroke-width="1.5" />
                         <p class="text-sm font-medium">Memuat detail kuitansi...</p>
                     </div>
 
                     <!-- Error State -->
-                    <div v-else-if="errorMessage" class="p-4 rounded-xl bg-red-50/70 border border-red-200 text-semantic-danger text-sm">
+                    <div v-else-if="errorMessage" role="alert" class="p-4 rounded-xl bg-semantic-danger-soft border border-semantic-danger-border text-semantic-danger text-sm">
                         <div class="font-medium flex items-center gap-2">
                             <AlertCircle class="w-4 h-4 shrink-0" :stroke-width="1.5" />
                             Gagal Memuat Kuitansi
@@ -308,17 +289,15 @@ function getStatusBadge(status) {
                     <!-- Content State -->
                     <div v-else-if="receipt" class="space-y-6">
                         <!-- Alert SLA jika REVISI_MINOR -->
-                        <div v-if="receipt.status === 'REVISI_MINOR'" class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+                        <div v-if="receipt.status === 'REVISI_MINOR'" class="p-4 rounded-xl bg-semantic-warning-soft border border-semantic-warning-border text-ink">
                             <div class="flex items-start gap-3">
-                                <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                                </svg>
+                                <AlertTriangle class="w-5 h-5 text-semantic-warning-strong shrink-0 mt-0.5" :stroke-width="1.5" />
                                 <div class="text-xs space-y-1">
-                                    <div class="font-bold text-sm text-amber-800">
+                                    <div class="font-bold text-sm text-semantic-warning-strong">
                                         Perlu Tindak Lanjut Revisi Minor (SLA 2 Hari Kerja)
                                     </div>
                                     <p>Batas Waktu SLA: <span class="font-semibold">{{ formatTanggalIndo(receipt.tenggat_sla, true) }}</span></p>
-                                    <p v-if="receipt.catatan_verifikasi" class="text-ink-secondary italic bg-surface/80 p-2 rounded border border-amber-200">
+                                    <p v-if="receipt.catatan_verifikasi" class="text-ink-secondary italic bg-surface/80 p-2 rounded border border-semantic-warning-border">
                                         "{{ receipt.catatan_verifikasi }}"
                                     </p>
                                 </div>
@@ -330,14 +309,14 @@ function getStatusBadge(status) {
                             <h3 class="text-xs font-bold text-ink-muted ">
                                 Pos Anggaran & Dokumen Belanja
                             </h3>
-                            <div class="grid grid-cols-2 gap-3 text-xs">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                                 <div>
                                     <span class="text-ink-muted block">Unit Kerja:</span>
                                     <span class="font-semibold text-ink">{{ receipt.unit_kerja?.nama_unit || receipt.rekening?.unit_kerja?.nama_unit || '-' }}</span>
                                 </div>
                                 <div>
                                     <span class="text-ink-muted block">Bulan Kas RAK:</span>
-                                    <span class="font-semibold text-ink">Bulan {{ receipt.bulan_anggaran }} (2026)</span>
+                                    <span class="font-semibold text-ink">Bulan {{ receipt.bulan_anggaran }} ({{ receipt.tahun_anggaran || new Date().getFullYear() }})</span>
                                 </div>
                                 <div class="col-span-2">
                                     <span class="text-ink-muted block">Kode & Nama Rekening:</span>
@@ -364,7 +343,7 @@ function getStatusBadge(status) {
                             <h3 class="text-xs font-bold text-ink-muted ">
                                 Rincian Barang / Jasa
                             </h3>
-                            <div class="border border-hairline rounded-xl overflow-hidden">
+                            <div class="border border-hairline rounded-xl overflow-x-auto">
                                 <table class="min-w-full divide-y divide-hairline text-xs text-left">
                                     <thead class="bg-raised font-semibold text-ink-secondary">
                                         <tr>
@@ -405,7 +384,7 @@ function getStatusBadge(status) {
                                 <!-- Rincian Komponen Pajak Rekanan -->
                                 <div v-for="pjk in taxDeductions" :key="pjk.id" class="flex justify-between text-ink-secondary pl-3">
                                     <span>• {{ pjk.nama_pajak }} (DPP: {{ formatRupiah(pjk.dpp) }}):</span>
-                                    <span class="font-medium text-rose-600 tabular-nums">- {{ formatRupiah(pjk.nominal) }}</span>
+                                    <span class="font-medium text-semantic-danger tabular-nums">- {{ formatRupiah(pjk.nominal) }}</span>
                                 </div>
 
                                 <div v-if="taxDeductions.length === 0" class="text-ink-muted italic text-xs pl-3">
@@ -414,18 +393,16 @@ function getStatusBadge(status) {
 
                                 <div class="flex justify-between py-1 border-b border-hairline">
                                     <span class="text-ink-secondary font-medium">Total Potongan Pajak Rekanan:</span>
-                                    <span class="font-bold text-rose-600 tabular-nums">- {{ formatRupiah(receipt.total_pajak) }}</span>
+                                    <span class="font-bold text-semantic-danger tabular-nums">- {{ formatRupiah(receipt.total_pajak) }}</span>
                                 </div>
 
                                 <!-- Badge Informasi Bea Meterai (Dokumen Fiskal) -->
-                                <div v-if="meteraiTax || (Number(receipt.nominal_bruto) > 5000000)" class="mt-2 p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 flex items-center justify-between text-xs">
+                                <div v-if="meteraiTax || (Number(receipt.nominal_bruto) > 5000000)" class="mt-2 p-2.5 rounded-lg bg-semantic-info-soft border border-semantic-info-border text-ink flex flex-wrap items-center justify-between gap-2 text-xs">
                                     <div class="flex items-center gap-1.5 font-medium">
-                                        <svg class="w-4 h-4 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                        </svg>
+                                        <CheckCircle2 class="w-4 h-4 text-semantic-info shrink-0" :stroke-width="1.5" />
                                         <span>Bea Meterai Lunas (Dokumen Fisik)</span>
                                     </div>
-                                    <span class="font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded text-xs">
+                                    <span class="font-bold text-semantic-info bg-surface px-2 py-0.5 rounded border border-semantic-info-border text-xs">
                                         Rp 10.000 (Tidak Memotong Hak Rekanan)
                                     </span>
                                 </div>
@@ -449,16 +426,14 @@ function getStatusBadge(status) {
                                     class="p-3 bg-surface rounded-lg border border-hairline text-xs flex items-center justify-between"
                                 >
                                     <div class="flex items-center gap-2 max-w-sm truncate">
-                                        <svg class="w-4 h-4 text-accent shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                                        </svg>
+                                        <FileText class="w-4 h-4 text-accent shrink-0" :stroke-width="1.5" />
                                         <div class="truncate">
                                             <div class="font-medium text-ink truncate">{{ lampiran.nama_dokumen || lampiran.file_name }}</div>
                                             <div class="text-xs text-ink-muted font-mono truncate">SHA: {{ lampiran.file_hash }}</div>
                                         </div>
                                     </div>
 
-                                    <span class="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                    <span class="text-xs font-semibold text-semantic-success bg-semantic-success-soft px-2 py-0.5 rounded border border-semantic-success-border">
                                         Tervalidasi
                                     </span>
                                 </div>
@@ -496,19 +471,20 @@ function getStatusBadge(status) {
                                         v-if="peserta.foto_url || receipt.sppd_foto_url"
                                         :href="peserta.foto_url || receipt.sppd_foto_url"
                                         target="_blank"
+                                        rel="noopener noreferrer"
                                         class="shrink-0 group"
                                         title="Buka Foto Keberangkatan"
                                     >
                                         <img
                                             :src="peserta.foto_url || receipt.sppd_foto_url"
-                                            alt="Foto Keberangkatan"
+                                            :alt="`Foto Keberangkatan ${peserta.pegawai?.nama || ''}`"
                                             class="w-11 h-11 rounded-md object-cover border border-hairline group-hover:ring-2 group-hover:ring-accent"
                                         />
                                     </a>
                                 </div>
                                 <div v-if="receipt.sppd_foto_url && (!receipt.sppd_peserta || receipt.sppd_peserta.length === 0)" class="p-3 flex items-center justify-between">
                                     <span class="text-ink-secondary">Foto Keberangkatan Rombongan</span>
-                                    <a :href="receipt.sppd_foto_url" target="_blank" class="text-accent font-medium underline">Lihat Foto</a>
+                                    <a :href="receipt.sppd_foto_url" target="_blank" rel="noopener noreferrer" class="text-accent font-medium underline">Lihat Foto</a>
                                 </div>
                             </div>
                         </div>
@@ -595,10 +571,9 @@ function getStatusBadge(status) {
 
                                 <GovButton
                                     @click="openActionModal('PPTK_APPROVE')"
-                                    variant="primary"
+                                    variant="success"
                                     size="sm"
                                     :disabled="isActionLoading"
-                                    class="bg-emerald-600 hover:bg-emerald-700 text-white"
                                 >
                                     {{ isActionLoading ? 'Memproses...' : 'Setujui PPTK' }}
                                 </GovButton>
@@ -615,15 +590,17 @@ function getStatusBadge(status) {
                         </Link>
 
                         <!-- Unduh PDF Lembar Kendali jika Lolos Verifikasi, Dibundel, atau Selesai SP2D -->
-                        <a
+                        <GovButton
                             v-if="['LOLOS_VERIFIKASI', 'TERVERIFIKASI', 'DIBUNDEL', 'SELESAI_SP2D', 'SYNCED_SIPD'].includes(receipt.status)"
+                            as="a"
                             :href="route('control-sheet.download-pdf', receipt.id)"
                             target="_blank"
+                            rel="noopener noreferrer"
+                            variant="secondary"
+                            size="sm"
                         >
-                            <GovButton variant="secondary" size="sm" class="border-emerald-600/30 text-emerald-800 hover:bg-emerald-50">
-                                Unduh Lembar Kendali (PDF)
-                            </GovButton>
-                        </a>
+                            Unduh Lembar Kendali (PDF)
+                        </GovButton>
                         </div>
                     </div>
                 </div>

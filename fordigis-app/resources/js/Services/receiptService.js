@@ -49,6 +49,14 @@ export const receiptService = {
     },
 
     /**
+     * Ambil detail lengkap satu kuitansi beserta lampiran, pajak, dan riwayat audit.
+     */
+    async getReceipt(receiptId) {
+        const response = await axios.get(`${API_BASE}/${receiptId}`);
+        return response.data;
+    },
+
+    /**
      * Hapus virgin draft kuitansi (ADR-007).
      */
     async deleteReceipt(receiptId) {

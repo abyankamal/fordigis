@@ -178,7 +178,7 @@ async function refreshTaxPreview() {
             items: form.value.items,
         });
     } catch {
-        // Biarkan preview tetap aman jika endpoint gagal sementara
+        toast.warning('Simulasi Pajak Tertunda', 'Gagal memperbarui simulasi pajak dari server. Coba ubah nilai atau simpan sebagai draft.');
     } finally {
         isValidatingTax.value = false;
     }
@@ -415,7 +415,7 @@ async function handleSubmitDraft(andSubmit = true) {
                         </span>
                     </h1>
                 </div>
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-3">
                     <GovButton variant="secondary" size="sm" @click="handleCancel">
                         Batal
                     </GovButton>
@@ -447,9 +447,9 @@ async function handleSubmitDraft(andSubmit = true) {
                 <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                     <div class="space-y-1">
                         <div class="flex items-center gap-2 flex-wrap">
-                            <h3 class="text-sm font-semibold text-ink">
+                            <h2 class="text-sm font-semibold text-ink">
                                 {{ budgetContext.unit?.name }}
-                            </h3>
+                            </h2>
                             <span class="text-xs bg-accent-soft text-accent px-2 py-0.5 rounded border border-accent-border font-mono">
                                 Alokasi Bln {{ budgetContext.month }} - {{ budgetContext.monthName }} 2026
                             </span>
@@ -482,7 +482,7 @@ async function handleSubmitDraft(andSubmit = true) {
             </div>
 
             <!-- Error Banner jika transaksi melebihi pagu -->
-            <div v-if="isExceedingBudget" class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-900 text-xs flex items-center gap-3">
+            <div v-if="isExceedingBudget" role="alert" class="p-4 bg-semantic-danger-soft border border-semantic-danger-border rounded-xl text-semantic-danger text-xs flex items-center gap-3">
                 <AlertTriangle class="w-5 h-5 text-semantic-danger shrink-0" :stroke-width="1.5" />
                 <div>
                     <strong>Pagu Rekening Tidak Mencukupi:</strong> Total belanja ({{ formatRupiah(totalNilaiBelanja) }}) melampaui sisa pagu rekening yang tersedia ({{ formatRupiah(budgetContext.rakContext?.sisa_dapat_digunakan) }}). Silakan kurangi volume barang atau sesuaikan alokasi.
@@ -521,10 +521,11 @@ async function handleSubmitDraft(andSubmit = true) {
                     />
 
                     <div class="md:col-span-2 lg:col-span-4">
-                        <label class="block text-xs font-semibold text-ink mb-1.5">
+                        <label for="create-uraian" class="block text-xs font-semibold text-ink mb-1.5">
                             Uraian Belanja Kuitansi <span class="text-semantic-danger">*</span>
                         </label>
                         <textarea
+                            id="create-uraian"
                             v-model="form.uraian_belanja"
                             rows="2"
                             placeholder="Jelaskan peruntukan pengeluaran belanja secara lengkap dan akuntabel..."
@@ -562,6 +563,7 @@ async function handleSubmitDraft(andSubmit = true) {
                                     <input
                                         v-model="item.nama_barang"
                                         type="text"
+                                        :aria-label="`Nama barang baris ${idx + 1}`"
                                         placeholder="Contoh: Kertas HVS A4 80gr"
                                         class="w-full text-xs rounded border-hairline py-1.5 px-2.5 focus:border-accent focus:ring-1 focus:ring-accent"
                                     />
@@ -571,6 +573,7 @@ async function handleSubmitDraft(andSubmit = true) {
                                         v-model.number="item.volume"
                                         type="number"
                                         min="1"
+                                        :aria-label="`Volume baris ${idx + 1}`"
                                         class="w-full text-xs text-right rounded border-hairline py-1.5 px-2.5 font-mono tabular-nums focus:border-accent focus:ring-1 focus:ring-accent"
                                     />
                                 </td>
@@ -578,6 +581,7 @@ async function handleSubmitDraft(andSubmit = true) {
                                     <input
                                         v-model="item.satuan"
                                         type="text"
+                                        :aria-label="`Satuan baris ${idx + 1}`"
                                         placeholder="Rim/Kotak"
                                         class="w-full text-xs rounded border-hairline py-1.5 px-2.5 focus:border-accent focus:ring-1 focus:ring-accent"
                                     />
@@ -585,6 +589,7 @@ async function handleSubmitDraft(andSubmit = true) {
                                 <td class="py-2 px-4 text-right">
                                     <GovCurrencyInput
                                         v-model="item.harga_satuan"
+                                        :aria-label="`Harga satuan baris ${idx + 1}`"
                                         placeholder="0"
                                     />
                                 </td>
@@ -596,7 +601,9 @@ async function handleSubmitDraft(andSubmit = true) {
                                         type="button"
                                         @click="removeItemRow(idx)"
                                         :disabled="form.items.length === 1"
-                                        class="text-ink-muted hover:text-semantic-danger disabled:opacity-30 disabled:hover:text-ink-muted"
+                                        :aria-label="`Hapus baris barang ${idx + 1}`"
+                                        title="Hapus baris"
+                                        class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 inline-flex items-center justify-center rounded text-ink-muted hover:text-semantic-danger disabled:opacity-30 disabled:hover:text-ink-muted"
                                     >
                                         <Trash2 class="w-4 h-4" :stroke-width="1.5" />
                                     </button>
@@ -641,10 +648,11 @@ async function handleSubmitDraft(andSubmit = true) {
                             </div>
 
                             <div v-if="categoryCode === 'B.3'" class="p-3 rounded-lg border border-hairline bg-raised">
-                                <label class="block font-semibold text-ink mb-1">
+                                <label for="create-golongan-asn" class="block font-semibold text-ink mb-1">
                                     Status / Golongan Penerima Honor (PPh 21)
                                 </label>
                                 <select
+                                    id="create-golongan-asn"
                                     v-model="form.golongan_asn"
                                     class="w-full text-xs rounded border-hairline py-1.5 px-2 focus:border-accent"
                                 >
@@ -683,15 +691,15 @@ async function handleSubmitDraft(andSubmit = true) {
                                 </p>
                             </div>
 
-                            <div v-if="categoryCode === 'B.2'" class="p-3 rounded-lg border border-emerald-200 bg-emerald-50/70">
-                                <div class="font-semibold text-emerald-900">PBJT Makan/Minum 10% (UU HKPD)</div>
-                                <p class="text-xs text-emerald-800 mt-1">Belanja mamin otomatis dikenakan PBJT Pemda Garut 10% dan mutlak bebas PPN pusat.</p>
+                            <div v-if="categoryCode === 'B.2'" class="p-3 rounded-lg border border-semantic-success-border bg-semantic-success-soft">
+                                <div class="font-semibold text-semantic-success">PBJT Makan/Minum 10% (UU HKPD)</div>
+                                <p class="text-xs text-ink-secondary mt-1">Belanja mamin otomatis dikenakan PBJT Pemda Garut 10% dan mutlak bebas PPN pusat.</p>
                             </div>
 
                             <div
                                 v-if="(validationResult?.sbm_warnings || []).length > 0"
                                 role="status"
-                                class="p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 space-y-1"
+                                class="p-3 rounded-lg border border-semantic-warning-border bg-semantic-warning-soft text-ink space-y-1"
                             >
                                 <div class="font-semibold text-xs flex items-center gap-1.5">
                                     <span>Peringatan SBM/SSH (Non-Blocking)</span>

@@ -148,6 +148,7 @@ const kategoriOptions = [
 
 // Eksekusi Partial Reload via Inertia
 let searchDebounceTimeout = null;
+const isFiltering = ref(false);
 
 function applyFilter() {
     if (dateRangeError.value) return;
@@ -166,6 +167,8 @@ function applyFilter() {
         preserveState: true,
         preserveScroll: true,
         only: ['receipts', 'tabCounts'],
+        onStart: () => { isFiltering.value = true; },
+        onFinish: () => { isFiltering.value = false; },
     });
 }
 
@@ -297,7 +300,7 @@ function openReceiptDetail(receipt) {
                             class="px-1.5 py-0.5 rounded-md text-xs font-mono tabular-nums"
                             :class="[
                                 tab.isAlert
-                                    ? 'bg-red-50 text-semantic-danger border border-red-200'
+                                    ? 'bg-semantic-danger-soft text-semantic-danger border border-semantic-danger-border'
                                     : (activeTab === tab.key ? 'bg-accent-soft text-accent' : 'bg-raised text-ink-secondary')
                             ]"
                         >
@@ -311,7 +314,7 @@ function openReceiptDetail(receipt) {
             <div class="bg-surface p-4 rounded-xl border border-hairline shadow-subtle space-y-3">
                 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
                     <!-- Search Input -->
-                    <div class="lg:col-span-2 relative">
+                    <div class="md:col-span-2 xl:col-span-2 relative">
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                             <Search class="w-4 h-4" :stroke-width="1.5" />
                         </div>
@@ -319,6 +322,7 @@ function openReceiptDetail(receipt) {
                             v-model="searchQuery"
                             @input="handleSearchInput"
                             type="text"
+                            aria-label="Cari nomor bukti, uraian, atau rekanan"
                             placeholder="Cari nomor bukti, uraian, rekanan"
                             class="w-full h-9 pl-9 pr-3 text-sm border border-hairline rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent"
                         />
@@ -330,6 +334,7 @@ function openReceiptDetail(receipt) {
                             v-model="selectedUnit"
                             @change="applyFilter"
                             :disabled="isUnitScoped"
+                            aria-label="Filter Unit Kerja"
                             class="w-full h-9 px-3 text-sm border border-hairline rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent bg-surface text-ink disabled:bg-raised disabled:text-ink-muted"
                         >
                             <option v-if="!isUnitScoped" value="">Semua Unit Kerja</option>
@@ -344,6 +349,7 @@ function openReceiptDetail(receipt) {
                         <select
                             v-model="selectedKategori"
                             @change="applyFilter"
+                            aria-label="Filter Kategori Belanja"
                             class="w-full h-9 px-3 text-sm border border-hairline rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent bg-surface text-ink"
                         >
                             <option v-for="opt in kategoriOptions" :key="opt.value" :value="opt.value">
@@ -357,6 +363,7 @@ function openReceiptDetail(receipt) {
                         <select
                             v-model="selectedBulan"
                             @change="applyFilter"
+                            aria-label="Filter Bulan Kas RAK"
                             class="w-full h-9 px-3 text-sm border border-hairline rounded-lg focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent bg-surface text-ink"
                         >
                             <option value="">Semua Bulan RAK</option>
@@ -452,8 +459,45 @@ function openReceiptDetail(receipt) {
             </div>
 
             <!-- Tabel Data Kuitansi -->
-            <div class="bg-surface rounded-xl border border-hairline shadow-subtle overflow-hidden">
-                <div class="overflow-x-auto">
+            <div :aria-busy="isFiltering" class="bg-surface rounded-xl border border-hairline shadow-subtle overflow-hidden transition-opacity" :class="{ 'opacity-60': isFiltering }">
+                <!-- Mobile Card View -->
+                <div class="md:hidden divide-y divide-hairline">
+                    <div
+                        v-for="receipt in receipts.data"
+                        :key="`mob-${receipt.id}`"
+                        class="p-4 space-y-2.5"
+                    >
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="font-mono font-semibold text-sm text-ink truncate">{{ receipt.nomor_kuitansi }}</div>
+                                <div class="text-xs text-ink-muted tabular-nums">{{ formatTanggalIndo(receipt.tanggal_transaksi) }}</div>
+                            </div>
+                            <GovBadge :variant="getStatusMeta(receipt.status).variant" size="sm">
+                                {{ getStatusMeta(receipt.status).label }}
+                            </GovBadge>
+                        </div>
+                        <p class="text-xs text-ink-secondary line-clamp-2">{{ receipt.uraian_belanja || receipt.uraian || '-' }}</p>
+                        <div class="flex items-center justify-between pt-1">
+                            <div class="text-xs">
+                                <span class="text-ink-muted">Neto: </span>
+                                <span class="font-mono font-semibold text-ink tabular-nums">{{ formatRupiah(receipt.nominal_neto) }}</span>
+                            </div>
+                            <button
+                                type="button"
+                                @click="openReceiptDetail(receipt)"
+                                class="min-h-[44px] px-3.5 text-xs font-medium text-accent bg-surface hover:bg-accent-soft rounded-lg border border-hairline"
+                            >
+                                Rincian
+                            </button>
+                        </div>
+                    </div>
+                    <div v-if="!receipts.data || receipts.data.length === 0" class="text-center py-10 px-4 text-ink-muted">
+                        <p class="font-medium text-ink-secondary text-sm">Tidak ada data kuitansi yang sesuai kriteria</p>
+                    </div>
+                </div>
+
+                <!-- Desktop Table View -->
+                <div class="hidden md:block overflow-x-auto">
                     <table class="min-w-full divide-y divide-hairline text-left text-sm">
                         <thead class="bg-canvas text-ink-secondary font-medium text-xs">
                             <tr>
@@ -471,8 +515,10 @@ function openReceiptDetail(receipt) {
                             <tr
                                 v-for="receipt in receipts.data"
                                 :key="receipt.id"
+                                tabindex="0"
                                 @click="openReceiptDetail(receipt)"
-                                class="hover:bg-raised/60 transition-colors duration-150 ease-unslop cursor-pointer"
+                                @keydown.enter.prevent="openReceiptDetail(receipt)"
+                                class="hover:bg-raised/60 focus-visible:outline-none focus-visible:bg-raised/80 transition-colors duration-150 ease-unslop cursor-pointer"
                             >
                                 <!-- No. Bukti & Tanggal -->
                                 <td class="whitespace-nowrap py-3 pl-4 pr-3 sm:pl-6">
@@ -566,12 +612,12 @@ function openReceiptDetail(receipt) {
                 </div>
 
                 <!-- Pagination Footer -->
-                <div v-if="receipts.links && receipts.links.length > 3" class="px-4 py-3 bg-canvas border-t border-hairline flex items-center justify-between">
+                <div v-if="receipts.links && receipts.links.length > 3" class="px-4 py-3 bg-canvas border-t border-hairline flex flex-wrap items-center justify-between gap-2">
                     <div class="text-xs text-ink-muted tabular-nums">
                         Menampilkan <span class="font-medium text-ink">{{ receipts.from || 0 }}</span> s.d. <span class="font-medium text-ink">{{ receipts.to || 0 }}</span> dari total <span class="font-medium text-ink">{{ receipts.total || 0 }}</span> kuitansi
                     </div>
 
-                    <div class="flex items-center space-x-1">
+                    <div class="flex flex-wrap items-center gap-1">
                         <!-- Aman: link.label berasal murni dari paginator bawaan Laravel (&laquo; / &raquo;), bukan input pengguna -->
                         <template v-for="(link, i) in receipts.links" :key="i">
                             <Link
@@ -580,7 +626,9 @@ function openReceiptDetail(receipt) {
                                 preserve-scroll
                                 preserve-state
                                 :only="['receipts']"
-                                class="px-3 py-1 text-xs rounded-md font-medium transition-colors duration-150 ease-unslop"
+                                :aria-current="link.active ? 'page' : undefined"
+                                :aria-label="i === 0 ? 'Halaman sebelumnya' : (i === receipts.links.length - 1 ? 'Halaman berikutnya' : `Halaman ${link.label}`)"
+                                class="px-3 py-1.5 text-xs rounded-md font-medium transition-colors duration-150 ease-unslop"
                                 :class="link.active ? 'bg-accent text-white' : 'bg-surface text-ink-secondary border border-hairline hover:bg-raised'"
                                 v-html="link.label"
                             />
