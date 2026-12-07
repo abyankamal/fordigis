@@ -163,12 +163,12 @@ function buildChecklistResults() {
 }
 
 async function handleActionSubmit(payload) {
-    showRevisionModal.value = false;
     try {
         const res = await verificationService.submitAction(detail.value.id, {
             ...payload,
             checklist_results: payload.checklist_results ?? buildChecklistResults(),
         });
+        showRevisionModal.value = false;
         toast.success(res.message || 'Aksi verifikasi berhasil diproses.');
         router.visit(route('verification.index'));
     } catch (err) {

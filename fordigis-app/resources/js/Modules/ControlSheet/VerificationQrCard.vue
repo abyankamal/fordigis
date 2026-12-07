@@ -21,7 +21,11 @@ const qrDataUrl = ref('');
 const qrError = ref(false);
 
 async function generateQr() {
-    if (!props.value) return;
+    if (!props.value) {
+        qrDataUrl.value = '';
+        qrError.value = true;
+        return;
+    }
     qrError.value = false;
     try {
         qrDataUrl.value = await QRCode.toDataURL(props.value, {
