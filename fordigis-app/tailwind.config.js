@@ -42,12 +42,36 @@ export default {
                     soft: '#FFF7ED',
                     border: '#FED7AA',
                 },
+                // Institutional Navy Header & Auth Panel
+                navy: {
+                    DEFAULT: '#132F5C',
+                    hover: '#163A70',
+                },
                 // Calibrated Semantic Colors
                 semantic: {
-                    success: '#047857',
-                    warning: '#EA580C',
-                    danger: '#B91C1C',
-                    info: '#1D4ED8',
+                    success: {
+                        DEFAULT: '#047857',
+                        soft: '#ECFDF5',
+                        border: '#A7F3D0',
+                        hover: '#065F46',
+                    },
+                    warning: {
+                        DEFAULT: '#EA580C',
+                        strong: '#C2410C',
+                        soft: '#FFF7ED',
+                        border: '#FED7AA',
+                    },
+                    danger: {
+                        DEFAULT: '#B91C1C',
+                        soft: '#FEF2F2',
+                        border: '#FECACA',
+                        hover: '#991B1B',
+                    },
+                    info: {
+                        DEFAULT: '#1D4ED8',
+                        soft: '#EFF6FF',
+                        border: '#BFDBFE',
+                    },
                 },
             },
             boxShadow: {
