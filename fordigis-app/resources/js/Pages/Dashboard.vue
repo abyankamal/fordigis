@@ -82,13 +82,17 @@ const absorptionBar = computed(() => {
 function handleGatekeeperSelected(context) {
     showGatekeeperModal.value = false;
     // Simpan konteks anggaran terpilih di sessionStorage untuk pengisian form kuitansi
-    sessionStorage.setItem(
-        'sitaliti_budget_context',
-        JSON.stringify({
-            ...context,
-            user_id: currentUser.value?.id ?? null,
-        })
-    );
+    try {
+        sessionStorage.setItem(
+            'sitaliti_budget_context',
+            JSON.stringify({
+                ...context,
+                user_id: currentUser.value?.id ?? null,
+            })
+        );
+    } catch {
+        // Abaikan jika storage diblokir oleh kebijakan privasi browser
+    }
     // Navigasi ke halaman form input kuitansi
     router.visit(route('receipts.create'));
 }
@@ -136,13 +140,13 @@ function handleGatekeeperSelected(context) {
         <div
             v-else-if="errorMessage"
             role="alert"
-            class="bg-red-50 border border-red-200 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            class="bg-semantic-danger-soft border border-semantic-danger-border rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
             <div class="flex items-start gap-3">
                 <AlertCircle class="w-5 h-5 text-semantic-danger shrink-0 mt-0.5" :stroke-width="1.5" />
                 <div>
-                    <h2 class="text-sm font-semibold text-red-900">Ringkasan Anggaran Gagal Dimuat</h2>
-                    <p class="text-xs text-red-800 mt-1">{{ errorMessage }}</p>
+                    <h2 class="text-sm font-semibold text-semantic-danger">Ringkasan Anggaran Gagal Dimuat</h2>
+                    <p class="text-xs text-ink-secondary mt-1">{{ errorMessage }}</p>
                 </div>
             </div>
             <GovButton variant="secondary" size="sm" class="shrink-0 min-h-[44px] sm:min-h-0" @click="loadDashboard">
@@ -279,7 +283,7 @@ function handleGatekeeperSelected(context) {
                 <div class="bg-surface rounded-xl border border-hairline p-5 shadow-subtle">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-xs font-medium text-ink-muted">Pagu Terkunci / Komitmen</span>
-                        <span class="text-xs font-medium text-semantic-warning">Dalam proses</span>
+                        <span class="text-xs font-medium text-semantic-warning-strong">Dalam proses</span>
                     </div>
                     <div class="mt-2 text-xl font-medium font-mono text-ink tabular-nums">
                         {{ formatRupiah(dashboardData.summary.total_terkunci) }}
@@ -307,7 +311,7 @@ function handleGatekeeperSelected(context) {
                             <span v-if="dashboardData.queue_counts?.menunggu_pptk && (dashboardData.queue_counts?.menunggu_lurah || dashboardData.summary.active_revisions_count)"> · </span>
                             <span v-if="dashboardData.queue_counts?.menunggu_lurah">{{ dashboardData.queue_counts.menunggu_lurah }} Lurah</span>
                             <span v-if="dashboardData.queue_counts?.menunggu_lurah && dashboardData.summary.active_revisions_count"> · </span>
-                            <span v-if="dashboardData.summary.active_revisions_count" class="text-semantic-warning">{{ dashboardData.summary.active_revisions_count }} revisi</span>
+                            <span v-if="dashboardData.summary.active_revisions_count" class="text-semantic-warning-strong">{{ dashboardData.summary.active_revisions_count }} revisi</span>
                         </template>
                         <template v-else>
                             Tidak ada antrean tertunda
@@ -392,9 +396,9 @@ function handleGatekeeperSelected(context) {
                                         <span class="text-xs font-mono text-ink-secondary bg-surface px-1.5 py-0.5 rounded border border-hairline inline-block mb-1.5">
                                             {{ sub.code }}
                                         </span>
-                                        <h5 class="text-xs font-medium text-ink leading-snug">
+                                        <h4 class="text-xs font-medium text-ink leading-snug">
                                             {{ sub.name }}
-                                        </h5>
+                                        </h4>
                                     </div>
                                     <span class="text-xs text-ink-secondary font-mono shrink-0 font-medium tabular-nums">
                                         {{ sub.pagu > 0 ? Math.round((sub.terserap / sub.pagu) * 100) : 0 }}%
@@ -430,9 +434,9 @@ function handleGatekeeperSelected(context) {
                                 class="p-3.5 rounded-lg border border-hairline bg-canvas hover:bg-raised/60 transition-colors duration-150 ease-unslop"
                             >
                                 <div class="flex items-start justify-between gap-2">
-                                    <h5 class="text-xs font-medium text-ink leading-snug">
+                                    <h4 class="text-xs font-medium text-ink leading-snug">
                                         {{ unit.name }}
-                                    </h5>
+                                    </h4>
                                     <span class="text-xs text-ink-secondary font-mono shrink-0 tabular-nums">
                                         {{ unit.pagu > 0 ? Math.round((unit.terserap / unit.pagu) * 100) : 0 }}%
                                     </span>

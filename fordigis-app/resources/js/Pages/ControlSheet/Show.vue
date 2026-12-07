@@ -1,10 +1,10 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
-import axios from 'axios';
 import { ArrowLeft, Download, Printer } from 'lucide-vue-next';
 import GovButton from '@/Components/UI/GovButton.vue';
 import VerificationQrCard from '@/Modules/ControlSheet/VerificationQrCard.vue';
+import { controlSheetService } from '@/Services/controlSheetService';
 import { formatRupiah } from '@/Utils/currency';
 import { formatTanggalIndo } from '@/Utils/date';
 
@@ -21,8 +21,7 @@ const errorMessage = ref('');
 
 onMounted(async () => {
     try {
-        const response = await axios.get(`/api/v1/control-sheet/${props.id}`);
-        detail.value = response.data?.data || null;
+        detail.value = await controlSheetService.getControlSheet(props.id);
     } catch (error) {
         errorMessage.value =
             error.response?.data?.message || 'Gagal memuat data Lembar Kendali dari server.';
@@ -48,29 +47,33 @@ function handlePrint() {
 
     <div class="min-h-screen bg-canvas py-6 px-4 font-sans text-ink print:bg-white print:p-0">
         <!-- Floating Action Header (Disembunyikan saat dicetak) -->
-        <div class="max-w-4xl mx-auto mb-6 bg-surface text-ink p-4 rounded-xl shadow-subtle border border-hairline flex items-center justify-between print:hidden">
+        <div class="max-w-4xl mx-auto mb-6 bg-surface text-ink p-4 rounded-xl shadow-subtle border border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
             <div class="flex items-center gap-3">
                 <Link
                     :href="route('receipts.index')"
-                    class="p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-raised"
+                    aria-label="Kembali ke daftar kuitansi"
+                    class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-2 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-raised"
                 >
                     <ArrowLeft class="w-5 h-5" />
                 </Link>
                 <div>
-                    <h2 class="text-sm font-bold text-ink">Lembar Kendali Hasil Verifikasi Akuntabilitas SPJ</h2>
+                    <p class="text-sm font-bold text-ink">Lembar Kendali Hasil Verifikasi Akuntabilitas SPJ</p>
                     <p class="text-xs text-ink-secondary">Dokumen tanda sah kelayakan administrasi sebelum diajukan ke SIPD-RI</p>
                 </div>
             </div>
 
-            <div v-if="detail" class="flex items-center gap-3">
-                <a
+            <div v-if="detail" class="flex flex-wrap items-center gap-3">
+                <GovButton
+                    as="a"
                     :href="route('control-sheet.download-pdf', { id: detail.id || props.id })"
                     target="_blank"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent text-white hover:bg-accent-hover shadow-subtle transition"
+                    rel="noopener noreferrer"
+                    variant="primary"
+                    size="sm"
                 >
                     <Download class="w-4 h-4" />
                     Unduh PDF Resmi
-                </a>
+                </GovButton>
                 <GovButton variant="secondary" size="sm" @click="handlePrint">
                     <Printer class="w-4 h-4" />
                     Cetak Halaman
@@ -78,11 +81,11 @@ function handlePrint() {
             </div>
         </div>
 
-        <div v-if="loading" class="max-w-4xl mx-auto bg-surface p-12 text-center text-sm text-ink-muted rounded-sm shadow-subtle border border-hairline">
+        <div v-if="loading" aria-busy="true" role="status" class="max-w-4xl mx-auto bg-surface p-12 text-center text-sm text-ink-muted rounded-sm shadow-subtle border border-hairline">
             Memuat data Lembar Kendali...
         </div>
 
-        <div v-else-if="errorMessage" class="max-w-4xl mx-auto bg-red-50 border border-red-200 text-red-900 p-6 rounded-xl text-sm">
+        <div v-else-if="errorMessage" role="alert" class="max-w-4xl mx-auto bg-semantic-danger-soft border border-semantic-danger-border text-semantic-danger p-6 rounded-xl text-sm">
             <p class="font-bold">Lembar Kendali Tidak Tersedia</p>
             <p class="mt-1">{{ errorMessage }}</p>
         </div>
@@ -101,12 +104,12 @@ function handlePrint() {
                 />
 
                 <div class="flex-1 text-center">
-                    <h3 class="text-sm font-bold text-ink">
+                    <p class="text-sm font-bold text-ink">
                         Pemerintah Daerah Kabupaten Garut
-                    </h3>
-                    <h2 class="text-base font-semibold uppercase text-ink">
+                    </p>
+                    <p class="text-base font-semibold uppercase text-ink">
                         Kecamatan Tarogong Kidul
-                    </h2>
+                    </p>
                     <p class="text-xs text-ink-secondary">
                         Jalan Simpang No. 1, Tarogong Kidul, Kabupaten Garut, Jawa Barat 44151
                     </p>
@@ -115,7 +118,7 @@ function handlePrint() {
                     </p>
                 </div>
 
-                <div class="w-16 shrink-0"></div>
+                <div class="hidden sm:block w-16 shrink-0"></div>
             </div>
 
             <!-- Document Title & Badge -->
@@ -130,10 +133,11 @@ function handlePrint() {
 
             <!-- Bagian 1: Data Identitas Kuitansi Transaksi -->
             <div class="mb-6">
-                <h4 class="text-xs font-bold text-ink bg-raised px-3 py-1.5 border border-hairline rounded-md mb-3">
+                <h2 class="text-xs font-bold text-ink bg-raised px-3 py-1.5 border border-hairline rounded-md mb-3">
                     I. Informasi Dokumen Kuitansi & Anggaran
-                </h4>
-                <table class="w-full text-xs">
+                </h2>
+                <div class="overflow-x-auto">
+                <table class="min-w-full text-xs">
                     <tbody>
                         <tr class="border-b border-hairline">
                             <td class="py-1.5 font-semibold text-ink-secondary w-44">Nomor Bukti Transaksi</td>
@@ -171,18 +175,20 @@ function handlePrint() {
                             <td class="py-2 font-bold text-ink">Total Nilai Bruto</td>
                             <td class="py-2 text-base font-bold text-ink tabular-nums">: {{ formatRupiah(detail.nominal_bruto) }}</td>
                             <td class="py-2 font-bold text-ink">Jumlah Netto Kas</td>
-                            <td class="py-2 text-base font-bold text-emerald-800 tabular-nums">: {{ formatRupiah(detail.nominal_neto) }}</td>
+                            <td class="py-2 text-base font-bold text-semantic-success tabular-nums">: {{ formatRupiah(detail.nominal_neto) }}</td>
                         </tr>
                     </tbody>
                 </table>
+                </div>
             </div>
 
             <!-- Bagian 2: Hasil Pemeriksaan Checklist Dokumen Fisik -->
             <div class="mb-6">
-                <h4 class="text-xs font-bold text-ink bg-raised px-3 py-1.5 border border-hairline rounded-md mb-3">
+                <h2 class="text-xs font-bold text-ink bg-raised px-3 py-1.5 border border-hairline rounded-md mb-3">
                     II. Checklist Hasil Uji Fisik Dokumen Pendukung
-                </h4>
-                <table class="w-full text-xs border border-hairline print:border-black">
+                </h2>
+                <div class="overflow-x-auto">
+                <table class="min-w-full text-xs border border-hairline print:border-black">
                     <thead class="bg-raised print:bg-white text-xs font-bold text-ink-secondary print:text-black">
                         <tr>
                             <th class="py-2 px-3 border-b border-hairline print:border-black text-center w-10">No</th>
@@ -200,8 +206,8 @@ function handlePrint() {
                             <td class="py-2 px-3 text-center font-bold">
                                 <span
                                     :class="['SESUAI', 'VALID'].includes(item.status_kesesuaian)
-                                        ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                                        : 'text-amber-700 bg-amber-50 border-amber-200'"
+                                        ? 'text-semantic-success bg-semantic-success-soft border-semantic-success-border'
+                                        : 'text-semantic-warning-strong bg-semantic-warning-soft border-semantic-warning-border'"
                                     class="px-2 py-0.5 rounded text-xs border [print-color-adjust:exact]"
                                 >
                                     {{ ['SESUAI', 'VALID'].includes(item.status_kesesuaian) ? 'MEMENUHI' : (item.status_kesesuaian || 'DIPERIKSA') }}
@@ -218,6 +224,7 @@ function handlePrint() {
                         </tr>
                     </tbody>
                 </table>
+                </div>
             </div>
 
             <!-- Bagian 3: Kesimpulan & QR Code Otentikasi -->
@@ -225,18 +232,18 @@ function handlePrint() {
                 <div class="space-y-1.5 flex-1">
                     <div class="flex items-center gap-2">
                         <span class="w-3 h-3 rounded-md bg-semantic-success [print-color-adjust:exact]"></span>
-                        <h4 class="text-xs font-bold text-ink print:text-black">
+                        <h2 class="text-xs font-bold text-ink print:text-black">
                             Kesimpulan Verifikasi Pre-Audit FORDIGIS:
-                        </h4>
+                        </h2>
                     </div>
-                    <p class="text-xs font-bold text-emerald-800 print:text-black">
+                    <p class="text-xs font-bold text-semantic-success print:text-black">
                         DINYATAKAN LOLOS & MEMENUHI SYARAT KELENGKAPAN AKUNTABILITAS SPJ
                     </p>
                     <p class="text-xs text-ink-secondary print:text-black leading-relaxed">
                         {{ detail.catatan_verifikasi || 'Dokumen ini telah diperiksa kesesuaian SSH/SBM, ketersediaan alokasi RAK, dan kelengkapan bukti fisik pengeluaran kas. Berkas ini siap dibundel dalam pengesahan SPP sebelum diproses resmi melalui SIPD-RI.' }}
                     </p>
                     <p class="text-xs font-medium text-ink print:text-black pt-1">
-                        Dokumen ini telah diverifikasi akuntabilitasnya melalui sistem SI-TALITI v2.0.
+                        Dokumen ini telah diverifikasi akuntabilitasnya melalui sistem FORDIGIS.
                     </p>
                 </div>
 

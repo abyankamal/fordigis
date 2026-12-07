@@ -28,7 +28,7 @@ async function generateQr() {
             width: props.size,
             margin: 1,
             color: {
-                dark: '#1C1917',
+                dark: '#0F1E36',
                 light: '#ffffff',
             },
         });
@@ -62,7 +62,7 @@ watch(() => props.value, () => {
             <div
                 v-else-if="qrError"
                 :style="{ width: `${size}px`, height: `${size}px` }"
-                class="bg-red-50 border border-red-200 flex flex-col items-center justify-center p-2 text-center text-xs text-red-900"
+                class="bg-semantic-danger-soft border border-semantic-danger-border flex flex-col items-center justify-center p-2 text-center text-xs text-semantic-danger"
             >
                 <span>QR gagal dimuat</span>
                 <button type="button" class="underline font-semibold mt-1" @click="generateQr">

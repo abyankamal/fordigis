@@ -1,9 +1,7 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import { CheckCircle2, AlertTriangle, Lock, XCircle } from 'lucide-vue-next';
-import GovBadge from '@/Components/UI/GovBadge.vue';
 import { formatRupiah } from '@/Utils/currency';
-import { formatTanggalIndo } from '@/Utils/date';
 
 const props = defineProps({
     verification: {
@@ -31,7 +29,7 @@ const props = defineProps({
                         class="w-9 h-9 object-contain"
                     />
                     <div>
-                        <h1 class="text-xs font-medium text-ink-muted">Pemerintah Kabupaten Garut</h1>
+                        <p class="text-xs font-medium text-ink-muted">Pemerintah Kabupaten Garut</p>
                         <p class="text-sm font-semibold text-ink">Kecamatan Tarogong Kidul</p>
                     </div>
                 </div>
@@ -48,19 +46,19 @@ const props = defineProps({
                 <!-- Status Banner -->
                 <div
                     class="p-5 text-center border-b"
-                    :class="verification.is_valid ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'"
+                    :class="verification.is_valid ? 'bg-semantic-success-soft border-semantic-success-border' : 'bg-semantic-warning-soft border-semantic-warning-border'"
                 >
                     <div
                         class="w-14 h-14 mx-auto mb-3 rounded-lg flex items-center justify-center shadow-subtle border"
-                        :class="verification.is_valid ? 'bg-emerald-700 text-white border-emerald-800' : 'bg-amber-100 text-amber-900 border-amber-300'"
+                        :class="verification.is_valid ? 'bg-semantic-success text-white border-semantic-success' : 'bg-semantic-warning-soft text-semantic-warning-strong border-semantic-warning-border'"
                     >
                         <CheckCircle2 v-if="verification.is_valid" class="w-7 h-7" :stroke-width="1.5" />
                         <AlertTriangle v-else class="w-7 h-7" :stroke-width="1.5" />
                     </div>
 
-                    <h2 class="text-lg font-semibold text-ink">
+                    <h1 class="text-lg font-semibold text-ink">
                         {{ verification.status_label }}
-                    </h2>
+                    </h1>
                     <p class="text-xs text-ink-secondary mt-1 font-mono">
                         {{ verification.nomor_register }}
                     </p>
@@ -114,7 +112,7 @@ const props = defineProps({
                             <Lock class="w-3.5 h-3.5" :stroke-width="1.5" />
                             <span>Data Rekanan Disamarkan (UU Perlindungan Data Pribadi)</span>
                         </div>
-                        <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
                             <div>
                                 <span class="text-ink-muted text-xs block">Penerima Pembayaran:</span>
                                 <span class="font-bold font-mono text-ink">{{ verification.nama_penerima_redacted }}</span>
@@ -129,7 +127,7 @@ const props = defineProps({
                     <!-- Tanda Tangan & Pemeriksa -->
                     <div
                         v-if="verification.verifikator"
-                        class="p-3 rounded-xl bg-raised border border-hairline text-xs flex items-center justify-between"
+                        class="p-3 rounded-xl bg-raised border border-hairline text-xs flex flex-wrap items-center justify-between gap-2"
                     >
                         <div>
                             <span class="text-ink-muted block">Diverifikasi Oleh:</span>
@@ -145,11 +143,11 @@ const props = defineProps({
             </div>
 
             <!-- Error State / Token Tidak Ditemukan -->
-            <div v-else class="bg-surface rounded-xl shadow-subtle border border-red-200 p-8 text-center">
-                <div class="w-16 h-16 mx-auto mb-4 bg-red-50 text-semantic-danger border border-red-200 rounded-lg flex items-center justify-center">
+            <div v-else class="bg-surface rounded-xl shadow-subtle border border-semantic-danger-border p-8 text-center">
+                <div class="w-16 h-16 mx-auto mb-4 bg-semantic-danger-soft text-semantic-danger border border-semantic-danger-border rounded-lg flex items-center justify-center">
                     <XCircle class="w-8 h-8" :stroke-width="1.5" />
                 </div>
-                <h2 class="text-lg font-bold text-ink mb-2">QR Code Tidak Valid</h2>
+                <h1 class="text-lg font-bold text-ink mb-2">QR Code Tidak Valid</h1>
                 <p class="text-xs text-ink-secondary max-w-sm mx-auto mb-4 leading-relaxed">
                     {{ error || 'Dokumen Lembar Kendali tidak ditemukan dalam database resmi FORDIGIS Kecamatan Tarogong Kidul. Mohon pastikan dokumen fisik asli dan diterbitkan secara resmi.' }}
                 </p>
