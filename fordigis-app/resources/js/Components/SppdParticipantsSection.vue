@@ -49,6 +49,23 @@ let conflictTimer = null;
 
 const groupPhotoPreviewUrl = ref(null);
 const participantPreviewUrls = ref({});
+let nextRowUid = 0;
+const rowUidMap = new WeakMap();
+
+function getRowUid(row) {
+    if (!rowUidMap.has(row)) {
+        nextRowUid += 1;
+        rowUidMap.set(row, `sppd-row-${nextRowUid}`);
+    }
+    return rowUidMap.get(row);
+}
+
+const formattedPegawaiOptions = computed(() =>
+    filteredPegawaiOptions.value.map((p) => ({
+        id: p.id,
+        label: `${p.nama} (${p.nip || (p.status_kepegawaian === 'NON_ASN' ? 'Non-ASN' : '-')})`,
+    }))
+);
 
 const filteredPegawaiOptions = computed(() => {
     const q = pegawaiSearch.value.trim().toLowerCase();
@@ -101,9 +118,11 @@ function addParticipant() {
 }
 
 function removeParticipant(index) {
-    if (participantPreviewUrls.value[index]) {
-        URL.revokeObjectURL(participantPreviewUrls.value[index]);
-        delete participantPreviewUrls.value[index];
+    const row = props.modelValue[index];
+    const uid = row ? getRowUid(row) : null;
+    if (uid && participantPreviewUrls.value[uid]) {
+        URL.revokeObjectURL(participantPreviewUrls.value[uid]);
+        delete participantPreviewUrls.value[uid];
     }
     const next = props.modelValue.filter((_, idx) => idx !== index);
     emit('update:modelValue', next);
@@ -150,14 +169,16 @@ function clearGroupPhoto() {
 
 function handleParticipantPhotoChange(index, event) {
     const file = event.target.files?.[0] || null;
-    if (participantPreviewUrls.value[index]) {
-        URL.revokeObjectURL(participantPreviewUrls.value[index]);
-        delete participantPreviewUrls.value[index];
+    const row = props.modelValue[index];
+    const uid = row ? getRowUid(row) : null;
+    if (uid && participantPreviewUrls.value[uid]) {
+        URL.revokeObjectURL(participantPreviewUrls.value[uid]);
+        delete participantPreviewUrls.value[uid];
     }
-    if (file) {
-        participantPreviewUrls.value[index] = URL.createObjectURL(file);
-        const next = props.modelValue.map((row, idx) =>
-            idx === index ? { ...row, foto: file, remove_foto: false } : row
+    if (file && uid) {
+        participantPreviewUrls.value[uid] = URL.createObjectURL(file);
+        const next = props.modelValue.map((r, idx) =>
+            idx === index ? { ...r, foto: file, remove_foto: false } : r
         );
         emit('update:modelValue', next);
     }
@@ -165,12 +186,14 @@ function handleParticipantPhotoChange(index, event) {
 }
 
 function clearParticipantPhoto(index) {
-    if (participantPreviewUrls.value[index]) {
-        URL.revokeObjectURL(participantPreviewUrls.value[index]);
-        delete participantPreviewUrls.value[index];
+    const row = props.modelValue[index];
+    const uid = row ? getRowUid(row) : null;
+    if (uid && participantPreviewUrls.value[uid]) {
+        URL.revokeObjectURL(participantPreviewUrls.value[uid]);
+        delete participantPreviewUrls.value[uid];
     }
-    const next = props.modelValue.map((row, idx) =>
-        idx === index ? { ...row, foto: null, remove_foto: true } : row
+    const next = props.modelValue.map((r, idx) =>
+        idx === index ? { ...r, foto: null, remove_foto: true } : r
     );
     emit('update:modelValue', next);
 }
@@ -245,7 +268,7 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- Banner Peringatan Bentrok Jadwal -->
-        <div v-if="conflicts.length > 0" class="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-semantic-danger space-y-1">
+        <div v-if="conflicts.length > 0" role="alert" class="p-3 rounded-lg bg-semantic-danger-soft border border-semantic-danger-border text-xs text-semantic-danger space-y-1">
             <div class="flex items-center gap-1.5 font-semibold">
                 <AlertTriangle class="w-4 h-4 shrink-0" />
                 <span>Terdeteksi Bentrok Jadwal Keberangkatan ({{ conflicts.length }})</span>
@@ -260,6 +283,7 @@ onBeforeUnmount(() => {
             <input
                 v-model="pegawaiSearch"
                 type="text"
+                aria-label="Filter dropdown pegawai"
                 placeholder="Filter dropdown pegawai (ketik Nama / NIP)..."
                 class="w-full sm:w-72 h-8 px-3 text-xs bg-canvas border border-hairline rounded-lg text-ink focus:ring-2 focus:ring-accent focus:border-accent"
             />
@@ -289,28 +313,30 @@ onBeforeUnmount(() => {
         <div v-else class="space-y-3">
             <div
                 v-for="(row, index) in modelValue"
-                :key="index"
+                :key="getRowUid(row)"
                 class="p-3 bg-canvas border border-hairline rounded-lg space-y-2.5"
             >
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
                     <div class="md:col-span-4">
-                        <label class="block text-xs font-medium text-ink-secondary mb-1">
+                        <label :for="`${getRowUid(row)}-pegawai`" class="block text-xs font-medium text-ink-secondary mb-1">
                             Pegawai #{{ index + 1 }} <span class="text-semantic-danger">*</span>
                         </label>
                         <select
+                            :id="`${getRowUid(row)}-pegawai`"
                             v-model="row.pegawai_id"
                             class="w-full h-8 px-2.5 text-xs bg-surface border border-hairline rounded-lg text-ink focus:ring-2 focus:ring-accent focus:border-accent"
                         >
                             <option value="">{{ loadingPegawai ? 'Memuat...' : '-- Pilih Pegawai --' }}</option>
-                            <option v-for="p in filteredPegawaiOptions" :key="p.id" :value="p.id">
-                                {{ p.nama }} ({{ p.nip || (p.status_kepegawaian === 'NON_ASN' ? 'Non-ASN' : '-') }})
+                            <option v-for="p in formattedPegawaiOptions" :key="p.id" :value="p.id">
+                                {{ p.label }}
                             </option>
                         </select>
                     </div>
 
                     <div class="md:col-span-2">
-                        <label class="block text-xs font-medium text-ink-secondary mb-1">Tgl Berangkat</label>
+                        <label :for="`${getRowUid(row)}-berangkat`" class="block text-xs font-medium text-ink-secondary mb-1">Tgl Berangkat</label>
                         <input
+                            :id="`${getRowUid(row)}-berangkat`"
                             v-model="row.tanggal_berangkat"
                             type="date"
                             class="w-full h-8 px-2 text-xs font-mono bg-surface border border-hairline rounded-lg text-ink focus:ring-2 focus:ring-accent"
@@ -318,8 +344,9 @@ onBeforeUnmount(() => {
                     </div>
 
                     <div class="md:col-span-2">
-                        <label class="block text-xs font-medium text-ink-secondary mb-1">Tgl Pulang</label>
+                        <label :for="`${getRowUid(row)}-pulang`" class="block text-xs font-medium text-ink-secondary mb-1">Tgl Pulang</label>
                         <input
+                            :id="`${getRowUid(row)}-pulang`"
                             v-model="row.tanggal_pulang"
                             type="date"
                             :min="row.tanggal_berangkat"
@@ -328,8 +355,9 @@ onBeforeUnmount(() => {
                     </div>
 
                     <div class="md:col-span-3">
-                        <label class="block text-xs font-medium text-ink-secondary mb-1">Tujuan / Lokasi</label>
+                        <label :for="`${getRowUid(row)}-tujuan`" class="block text-xs font-medium text-ink-secondary mb-1">Tujuan / Lokasi</label>
                         <input
+                            :id="`${getRowUid(row)}-tujuan`"
                             v-model="row.tujuan"
                             type="text"
                             placeholder="Contoh: BPKAD Kab. Garut"
@@ -340,8 +368,9 @@ onBeforeUnmount(() => {
                     <div class="md:col-span-1 flex justify-end">
                         <button
                             type="button"
-                            class="h-8 px-2 rounded-lg text-ink-muted hover:text-semantic-danger hover:bg-red-50 transition-colors"
+                            class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-8 px-2 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-semantic-danger hover:bg-semantic-danger-soft transition-colors"
                             title="Hapus Pelaksana"
+                            aria-label="Hapus Pelaksana"
                             @click="removeParticipant(index)"
                         >
                             <Trash2 class="w-4 h-4" />
@@ -352,13 +381,13 @@ onBeforeUnmount(() => {
                 <!-- Foto Opsional Per Peserta -->
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-hairline/70 text-xs">
                     <div class="flex items-center gap-2">
-                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface border border-hairline text-ink-secondary hover:text-ink cursor-pointer">
+                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface border border-hairline text-ink-secondary hover:text-ink cursor-pointer focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-1">
                             <Camera class="w-3.5 h-3.5" />
                             <span>{{ row.foto || (row.foto_url && !row.remove_foto) ? 'Ganti Foto Peserta' : 'Upload Foto Peserta (Opsional)' }}</span>
                             <input
                                 type="file"
                                 accept="image/jpeg,image/png"
-                                class="hidden"
+                                class="sr-only"
                                 @change="handleParticipantPhotoChange(index, $event)"
                             />
                         </label>
@@ -369,6 +398,7 @@ onBeforeUnmount(() => {
                             v-else-if="row.foto_url && !row.remove_foto"
                             :href="row.foto_url"
                             target="_blank"
+                            rel="noopener noreferrer"
                             class="text-accent underline"
                         >
                             Lihat Foto Tersimpan
@@ -377,7 +407,7 @@ onBeforeUnmount(() => {
                     <button
                         v-if="row.foto || (row.foto_url && !row.remove_foto)"
                         type="button"
-                        class="text-semantic-danger hover:underline inline-flex items-center gap-1"
+                        class="text-semantic-danger hover:underline inline-flex items-center gap-1 px-1.5 py-1 rounded"
                         @click="clearParticipantPhoto(index)"
                     >
                         <X class="w-3 h-3" />
@@ -403,21 +433,22 @@ onBeforeUnmount(() => {
                     alt="Preview Foto Keberangkatan"
                     class="w-12 h-12 rounded-lg object-cover border border-hairline shrink-0"
                 />
-                <label class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium bg-surface border border-hairline text-ink hover:bg-raised cursor-pointer">
+                <label class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-medium bg-surface border border-hairline text-ink hover:bg-raised cursor-pointer focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-1">
                     <Camera class="w-3.5 h-3.5" />
                     <span>{{ activeGroupPhotoPreview ? 'Ganti Foto Bersama' : 'Pilih Foto Bersama' }}</span>
                     <input
                         type="file"
                         accept="image/jpeg,image/png"
-                        class="hidden"
+                        class="sr-only"
                         @change="handleGroupPhotoChange"
                     />
                 </label>
                 <button
                     v-if="activeGroupPhotoPreview"
                     type="button"
-                    class="p-1.5 rounded-lg text-semantic-danger hover:bg-red-50"
+                    class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 inline-flex items-center justify-center rounded-lg text-semantic-danger hover:bg-semantic-danger-soft"
                     title="Hapus Foto Bersama"
+                    aria-label="Hapus Foto Bersama"
                     @click="clearGroupPhoto"
                 >
                     <X class="w-4 h-4" />

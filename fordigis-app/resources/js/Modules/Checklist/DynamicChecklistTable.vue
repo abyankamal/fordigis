@@ -1,8 +1,6 @@
 <script setup>
 import { ref } from 'vue';
 import { Check, FileText, Upload } from 'lucide-vue-next';
-import GovBadge from '@/Components/UI/GovBadge.vue';
-import GovButton from '@/Components/UI/GovButton.vue';
 
 const props = defineProps({
     categoryCode: {
@@ -96,7 +94,8 @@ function handleRemoveFile(index) {
         <!-- Upload Error Banner -->
         <div
             v-if="uploadError"
-            class="p-3 rounded-lg bg-red-50 border border-red-200 text-red-900 text-xs flex items-center justify-between"
+            role="alert"
+            class="p-3 rounded-lg bg-semantic-danger-soft border border-semantic-danger-border text-semantic-danger text-xs flex items-center justify-between"
         >
             <span>{{ uploadError }}</span>
             <button type="button" class="font-semibold underline ml-3" @click="uploadError = ''">Tutup</button>
@@ -110,7 +109,7 @@ function handleRemoveFile(index) {
                 class="p-3.5 rounded-lg border transition-colors duration-150 ease-unslop"
                 :class="[
                     doc.file
-                        ? 'bg-emerald-50/40 border-emerald-200'
+                        ? 'bg-semantic-success-soft border-semantic-success-border'
                         : doc.required
                             ? 'bg-raised border-hairline'
                             : 'bg-surface border-dashed border-hairline'
@@ -126,7 +125,7 @@ function handleRemoveFile(index) {
                                 doc.file
                                     ? 'bg-semantic-success text-white'
                                     : doc.required
-                                        ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                                        ? 'bg-semantic-warning-soft text-semantic-warning-strong border border-semantic-warning-border'
                                         : 'bg-raised text-ink-muted'
                             ]"
                         >
@@ -139,7 +138,7 @@ function handleRemoveFile(index) {
                                 <h4 class="text-xs font-semibold text-ink">{{ doc.name }}</h4>
                                 <span
                                     v-if="doc.required"
-                                    class="text-xs font-semibold text-red-800 bg-red-50 px-1.5 py-0.5 rounded border border-red-200"
+                                    class="text-xs font-semibold text-semantic-danger bg-semantic-danger-soft px-1.5 py-0.5 rounded border border-semantic-danger-border"
                                 >
                                     Wajib
                                 </span>
@@ -154,15 +153,15 @@ function handleRemoveFile(index) {
 
                             <!-- Uploaded File Badge -->
                             <div v-if="doc.file" class="mt-2 flex items-center gap-2">
-                                <span class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800 bg-emerald-100/70 px-2.5 py-1 rounded-md">
+                                <span class="inline-flex items-center gap-1.5 text-xs font-medium text-semantic-success bg-semantic-success-soft px-2.5 py-1 rounded-md border border-semantic-success-border">
                                     <FileText class="w-3.5 h-3.5 text-semantic-success" :stroke-width="1.5" />
                                     <span class="max-w-xs truncate">{{ doc.file_name }}</span>
-                                    <span class="text-xs text-emerald-700 font-mono">({{ doc.file_size }})</span>
+                                    <span class="text-xs text-semantic-success font-mono">({{ doc.file_size }})</span>
                                 </span>
                                 <button
                                     type="button"
                                     @click="handleRemoveFile(idx)"
-                                    class="text-xs text-semantic-danger hover:underline"
+                                    class="text-xs text-semantic-danger hover:underline px-1.5 py-1 rounded"
                                 >
                                     Hapus
                                 </button>
@@ -173,7 +172,7 @@ function handleRemoveFile(index) {
                     <!-- Right: Upload Button Action -->
                     <div class="sm:self-center shrink-0">
                         <label
-                            class="cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors shadow-subtle"
+                            class="cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors shadow-subtle focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-1"
                             :class="[
                                 doc.file
                                     ? 'bg-surface text-ink-secondary border-hairline hover:bg-raised'
@@ -184,7 +183,7 @@ function handleRemoveFile(index) {
                             <span>{{ doc.file ? 'Ganti File' : 'Unggah Berkas' }}</span>
                             <input
                                 type="file"
-                                class="hidden"
+                                class="sr-only"
                                 accept=".pdf,image/jpeg,image/png"
                                 @change="handleFileUpload(idx, $event)"
                             />

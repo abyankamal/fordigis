@@ -1,9 +1,8 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { usePage } from '@inertiajs/vue3';
-import { X, Check, Search, ChevronDown } from 'lucide-vue-next';
+import { X, Check, Search, ChevronDown, Lock } from 'lucide-vue-next';
 import GovButton from '@/Components/UI/GovButton.vue';
-import GovBadge from '@/Components/UI/GovBadge.vue';
 import { budgetService } from '@/Services/budgetService';
 import { formatRupiah } from '@/Utils/currency';
 import { NAMA_BULAN } from '@/Utils/date';
@@ -227,12 +226,12 @@ function handleConfirm() {
     <dialog
         ref="dialogRef"
         aria-labelledby="rak-selector-title"
-        class="w-[calc(100vw-2rem)] max-w-4xl rounded-xl bg-surface text-ink border border-hairline p-0 shadow-floating backdrop:bg-ink/40"
+        class="w-[calc(100vw-2rem)] max-w-4xl max-h-[90dvh] overflow-y-auto rounded-xl bg-surface text-ink border border-hairline p-0 shadow-floating backdrop:bg-ink/40"
         @cancel="handleNativeCancel"
         @pointerdown="handlePointerDown"
         @click="handleBackdropClick"
     >
-        <div class="overflow-hidden">
+        <div>
             <!-- Modal Header -->
             <div class="bg-surface px-6 py-4 flex items-center justify-between border-b border-hairline">
                 <div class="flex items-center gap-3">
@@ -265,10 +264,11 @@ function handleConfirm() {
                     <div class="md:col-span-7 space-y-4">
                         <!-- Select 1: Unit Organisasi -->
                         <div>
-                            <label class="block text-xs font-medium text-ink-secondary mb-1.5">
+                            <label for="rak-unit-select" class="block text-xs font-medium text-ink-secondary mb-1.5">
                                 1. Unit Organisasi / SKPD <span class="text-semantic-danger">*</span>
                             </label>
                             <select
+                                id="rak-unit-select"
                                 v-model="selectedUnitId"
                                 :disabled="isUnitScoped"
                                 class="w-full h-10 text-xs rounded-lg border-hairline bg-surface px-3 focus:border-accent focus:ring-1 focus:ring-accent text-ink font-medium disabled:bg-raised disabled:text-ink-muted"
@@ -282,12 +282,16 @@ function handleConfirm() {
 
                         <!-- Select 2: Subkegiatan (Searchable) -->
                         <div ref="subActivityDropdownRef" class="relative">
-                            <label class="block text-xs font-medium text-ink-secondary mb-1.5">
+                            <label for="rak-subactivity-trigger" class="block text-xs font-medium text-ink-secondary mb-1.5">
                                 2. Program & Subkegiatan <span class="text-semantic-danger">*</span>
                             </label>
                             <button
+                                id="rak-subactivity-trigger"
                                 type="button"
                                 :disabled="!selectedUnitId"
+                                :aria-expanded="subActivityDropdownOpen"
+                                aria-haspopup="listbox"
+                                aria-controls="rak-subactivity-listbox"
                                 @click="toggleSubActivityDropdown"
                                 class="w-full h-10 text-xs rounded-lg border border-hairline bg-surface px-3 flex items-center justify-between gap-2 text-left focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent font-medium disabled:bg-raised disabled:text-ink-muted disabled:cursor-not-allowed"
                                 :class="selectedSubActivity ? 'text-ink' : 'text-ink-muted'"
@@ -312,15 +316,16 @@ function handleConfirm() {
                                             ref="subActivitySearchInputRef"
                                             v-model="subActivitySearch"
                                             type="text"
+                                            aria-label="Cari kode atau nama subkegiatan"
                                             placeholder="Cari kode atau nama subkegiatan..."
                                             @keydown.esc.stop="subActivityDropdownOpen = false"
-                                            class="w-full h-8 pl-8 pr-7 text-xs rounded-md border border-hairline bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+                                            class="w-full h-8 pl-8 pr-8 text-xs rounded-md border border-hairline bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
                                         />
                                         <button
                                             v-if="subActivitySearch"
                                             type="button"
                                             @click="subActivitySearch = ''"
-                                            class="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+                                            class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[24px] min-h-[24px] inline-flex items-center justify-center rounded text-ink-muted hover:text-ink"
                                             aria-label="Hapus pencarian"
                                         >
                                             <X class="w-3.5 h-3.5" />
@@ -328,13 +333,15 @@ function handleConfirm() {
                                     </div>
                                 </div>
 
-                                <ul class="max-h-56 overflow-y-auto py-1">
+                                <ul id="rak-subactivity-listbox" role="listbox" class="max-h-56 overflow-y-auto py-1">
                                     <li v-if="filteredSubActivities.length === 0" class="px-3 py-2.5 text-xs text-ink-muted text-center">
                                         Subkegiatan tidak ditemukan
                                     </li>
-                                    <li v-for="s in filteredSubActivities" :key="s.id">
+                                    <li v-for="s in filteredSubActivities" :key="s.id" role="none">
                                         <button
                                             type="button"
+                                            role="option"
+                                            :aria-selected="String(s.id) === String(selectedSubActivityId)"
                                             @click="selectSubActivity(s)"
                                             class="w-full px-3 py-2 text-left text-xs flex items-start justify-between gap-2 hover:bg-raised transition-colors"
                                             :class="String(s.id) === String(selectedSubActivityId) ? 'bg-accent/10 text-accent font-semibold' : 'text-ink'"
@@ -352,10 +359,11 @@ function handleConfirm() {
 
                         <!-- Select 3: Rekening Belanja -->
                         <div>
-                            <label class="block text-xs font-medium text-ink-secondary mb-1.5">
+                            <label for="rak-account-select" class="block text-xs font-medium text-ink-secondary mb-1.5">
                                 3. Kode Rekening Belanja <span class="text-semantic-danger">*</span>
                             </label>
                             <select
+                                id="rak-account-select"
                                 v-model="selectedAccountId"
                                 :disabled="!selectedSubActivityId"
                                 class="w-full h-10 text-xs rounded-lg border-hairline bg-surface px-3 focus:border-accent focus:ring-1 focus:ring-accent text-ink font-medium disabled:bg-raised disabled:text-ink-muted"
@@ -370,20 +378,21 @@ function handleConfirm() {
                         <!-- Selector 4: Bulan RAK 12 Bulan Grid -->
                         <div class="pt-2">
                             <div class="flex items-center justify-between mb-2">
-                                <label class="block text-xs font-medium text-ink-secondary">
+                                <span id="rak-month-label" class="block text-xs font-medium text-ink-secondary">
                                     4. Pilih Alokasi Bulan RAK <span class="text-semantic-danger">*</span>
-                                </label>
+                                </span>
                                 <span class="text-xs text-ink-muted">
                                     Bulan berjalan: <span class="font-medium text-ink">{{ NAMA_BULAN[activeMonth - 1] || `Bulan ${activeMonth}` }} ({{ activeMonth }})</span>
                                 </span>
                             </div>
 
                             <!-- 12 Bulan Buttons Grid -->
-                            <div class="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                            <div role="group" aria-labelledby="rak-month-label" class="grid grid-cols-4 sm:grid-cols-6 gap-2">
                                 <button
                                     v-for="(bulan, index) in NAMA_BULAN"
                                     :key="index"
                                     type="button"
+                                    :aria-pressed="selectedMonth === (index + 1)"
                                     @click="selectedMonth = index + 1"
                                     :class="[
                                         selectedMonth === (index + 1)
@@ -436,7 +445,7 @@ function handleConfirm() {
                                         </span>
                                     </div>
 
-                                    <div class="flex justify-between py-1 border-b border-dashed border-hairline text-semantic-warning">
+                                    <div class="flex justify-between py-1 border-b border-dashed border-hairline text-semantic-warning-strong">
                                         <span>(-) Terkunci / Komitmen</span>
                                         <span class="font-mono font-medium tabular-nums">
                                             {{ formatRupiah(rakContext.terkunci_komitmen) }}
@@ -444,7 +453,7 @@ function handleConfirm() {
                                     </div>
 
                                     <!-- Sisa Bebas Input -->
-                                    <div class="p-3 rounded-lg mt-3 border" :class="[rakContext.sisa_dapat_digunakan <= 0 ? 'bg-red-50/70 border-red-200' : 'bg-emerald-50/70 border-emerald-200']">
+                                    <div class="p-3 rounded-lg mt-3 border" :class="[rakContext.sisa_dapat_digunakan <= 0 ? 'bg-semantic-danger-soft border-semantic-danger-border' : 'bg-semantic-success-soft border-semantic-success-border']">
                                         <div class="text-xs font-medium" :class="rakContext.sisa_dapat_digunakan <= 0 ? 'text-semantic-danger' : 'text-semantic-success'">
                                             {{ rakContext.sisa_dapat_digunakan <= 0 ? 'Sisa Pagu Rekening Habis' : 'Sisa Pagu Rekening Tersedia' }}
                                         </div>
