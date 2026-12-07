@@ -1,8 +1,12 @@
+<script>
+let nextCurrencyId = 0;
+</script>
+
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { formatRupiah, parseRupiah } from '@/Utils/currency';
 
-let nextCurrencyId = 0;
+defineOptions({ inheritAttrs: false });
 
 const props = defineProps({
     id: {
@@ -39,6 +43,12 @@ const emit = defineEmits(['update:modelValue']);
 
 const fallbackId = `gov-currency-${++nextCurrencyId}`;
 const inputId = computed(() => props.id || fallbackId);
+const errorId = computed(() => `${inputId.value}-error`);
+const inputRef = ref(null);
+
+defineExpose({
+    focus: () => inputRef.value?.focus(),
+});
 
 const formattedDisplay = computed(() => {
     if (props.modelValue === null || props.modelValue === undefined || props.modelValue === '') return '';
@@ -62,18 +72,23 @@ function handleInput(event) {
                 <span class="text-xs font-medium text-ink-muted">Rp</span>
             </div>
             <input
+                ref="inputRef"
                 :id="inputId"
                 type="text"
+                inputmode="numeric"
                 :value="formattedDisplay"
                 @input="handleInput"
                 :disabled="disabled"
+                :required="required"
                 :placeholder="placeholder"
-                :aria-invalid="error ? 'true' : undefined"
+                :aria-invalid="error ? 'true' : 'false'"
+                :aria-describedby="error ? errorId : undefined"
+                v-bind="$attrs"
                 class="block w-full h-10 rounded-lg border-hairline bg-surface pl-10 pr-3.5 text-right text-sm font-mono font-medium tabular-nums text-ink placeholder:text-ink-muted shadow-subtle focus:border-accent focus:ring-1 focus:ring-accent disabled:bg-raised disabled:text-ink-muted disabled:cursor-not-allowed transition-colors duration-150 ease-unslop"
                 :class="[error ? 'border-semantic-danger focus:border-semantic-danger focus:ring-semantic-danger' : '']"
             />
         </div>
-        <p v-if="error" class="mt-1.5 text-xs text-semantic-danger font-medium">{{ error }}</p>
+        <p v-if="error" :id="errorId" role="alert" class="mt-1.5 text-xs text-semantic-danger font-medium">{{ error }}</p>
     </div>
 </template>
 
