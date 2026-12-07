@@ -257,7 +257,7 @@ onMounted(loadData);
 
         <div class="space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-4">
-                <div class="flex items-center gap-2">
+                <div role="tablist" aria-label="Kategori pengaturan kepatuhan" class="flex flex-wrap items-center gap-2">
                     <button
                         v-for="tab in [
                             { id: 'settings', label: 'Kebijakan Gerbang' },
@@ -267,9 +267,11 @@ onMounted(loadData);
                         ]"
                         :key="tab.id"
                         type="button"
+                        role="tab"
+                        :aria-selected="activeTab === tab.id"
                         @click="activeTab = tab.id"
                         :class="[
-                            'px-4 py-2 rounded-lg text-xs font-semibold transition-colors',
+                            'min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg text-xs font-semibold transition-colors',
                             activeTab === tab.id
                                 ? 'bg-accent text-white shadow-subtle'
                                 : 'bg-surface text-ink-secondary border border-hairline hover:bg-raised',
@@ -280,8 +282,9 @@ onMounted(loadData);
                 </div>
 
                 <div class="flex items-center gap-2 text-xs">
-                    <label class="font-semibold text-ink-secondary">Tahun Anggaran:</label>
+                    <label for="compliance-tahun" class="font-semibold text-ink-secondary">Tahun Anggaran:</label>
                     <input
+                        id="compliance-tahun"
                         v-model.number="tahunAnggaran"
                         type="number"
                         min="2020"
@@ -321,24 +324,24 @@ onMounted(loadData);
                 <GovCard title="Tambah / Ubah Tarif Pajak">
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                         <div>
-                            <label class="block font-semibold text-ink-secondary mb-1">Kode Pajak</label>
-                            <input v-model="taxForm.kode_pajak" type="text" class="w-full rounded border-hairline text-xs py-1.5 px-2.5 font-mono" />
+                            <label for="tax-kode" class="block font-semibold text-ink-secondary mb-1">Kode Pajak</label>
+                            <input id="tax-kode" v-model="taxForm.kode_pajak" type="text" class="w-full rounded border-hairline text-xs py-1.5 px-2.5 font-mono" />
                         </div>
                         <div class="sm:col-span-2">
-                            <label class="block font-semibold text-ink-secondary mb-1">Nama Pajak</label>
-                            <input v-model="taxForm.nama_pajak" type="text" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
+                            <label for="tax-nama" class="block font-semibold text-ink-secondary mb-1">Nama Pajak</label>
+                            <input id="tax-nama" v-model="taxForm.nama_pajak" type="text" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
                         </div>
                         <div>
-                            <label class="block font-semibold text-ink-secondary mb-1">Tarif Desimal (mis. 0.11)</label>
-                            <input v-model.number="taxForm.tarif" type="number" step="0.0001" min="0" max="1" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
+                            <label for="tax-tarif" class="block font-semibold text-ink-secondary mb-1">Tarif Desimal (mis. 0.11)</label>
+                            <input id="tax-tarif" v-model.number="taxForm.tarif" type="number" step="0.0001" min="0" max="1" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
                         </div>
                         <div>
-                            <label class="block font-semibold text-ink-secondary mb-1">Ambang Batas (Rp)</label>
-                            <input v-model="taxForm.ambang_batas" type="number" min="0" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
+                            <label for="tax-ambang" class="block font-semibold text-ink-secondary mb-1">Ambang Batas (Rp)</label>
+                            <input id="tax-ambang" v-model="taxForm.ambang_batas" type="number" min="0" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
                         </div>
                         <div>
-                            <label class="block font-semibold text-ink-secondary mb-1">Nominal Tetap (Rp)</label>
-                            <input v-model="taxForm.nominal_tetap" type="number" min="0" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
+                            <label for="tax-tetap" class="block font-semibold text-ink-secondary mb-1">Nominal Tetap (Rp)</label>
+                            <input id="tax-tetap" v-model="taxForm.nominal_tetap" type="number" min="0" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
                         </div>
                     </div>
                     <div class="mt-3 flex justify-end">
@@ -361,13 +364,19 @@ onMounted(loadData);
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-hairline">
-                                <tr v-for="row in taxRates" :key="row.id">
+                                <tr v-if="loading">
+                                    <td colspan="5" class="px-3 py-6 text-center text-ink-muted">Memuat daftar tarif pajak...</td>
+                                </tr>
+                                <tr v-else-if="taxRates.length === 0">
+                                    <td colspan="5" class="px-3 py-6 text-center text-ink-muted">Belum ada tarif pajak untuk tahun {{ tahunAnggaran }}.</td>
+                                </tr>
+                                <tr v-for="row in taxRates" v-else :key="row.id">
                                     <td class="px-3 py-2 font-mono font-semibold text-ink">{{ row.kode_pajak }}</td>
                                     <td class="px-3 py-2">{{ row.nama_pajak }}</td>
                                     <td class="px-3 py-2 text-right tabular-nums">{{ (Number(row.tarif) * 100).toFixed(2) }}%</td>
                                     <td class="px-3 py-2 text-right tabular-nums">{{ row.ambang_batas ? formatRupiah(row.ambang_batas) : '-' }}</td>
                                     <td class="px-3 py-2 text-right">
-                                        <button type="button" @click="editTaxRow(row)" class="text-accent font-semibold hover:underline">
+                                        <button type="button" @click="editTaxRow(row)" class="px-2.5 py-1 rounded text-accent font-semibold hover:bg-accent-soft hover:underline">
                                             Edit
                                         </button>
                                     </td>
@@ -383,8 +392,8 @@ onMounted(loadData);
                 <GovCard title="Tambah / Ubah Standar Biaya Masukan (SBM/SSH)">
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                         <div>
-                            <label class="block font-semibold text-ink-secondary mb-1">Kategori Belanja</label>
-                            <select v-model="sbmForm.kategori_belanja" class="w-full rounded border-hairline text-xs py-1.5 px-2.5">
+                            <label for="sbm-kategori" class="block font-semibold text-ink-secondary mb-1">Kategori Belanja</label>
+                            <select id="sbm-kategori" v-model="sbmForm.kategori_belanja" class="w-full rounded border-hairline text-xs py-1.5 px-2.5">
                                 <option value="B1_ATK">B1_ATK</option>
                                 <option value="B2_MAMIN">B2_MAMIN</option>
                                 <option value="B3_HONOR">B3_HONOR</option>
@@ -394,20 +403,20 @@ onMounted(loadData);
                             </select>
                         </div>
                         <div>
-                            <label class="block font-semibold text-ink-secondary mb-1">Kode SBM</label>
-                            <input v-model="sbmForm.kode_sbm" type="text" placeholder="SBM-ATK-002" class="w-full rounded border-hairline text-xs py-1.5 px-2.5 font-mono" />
+                            <label for="sbm-kode" class="block font-semibold text-ink-secondary mb-1">Kode SBM</label>
+                            <input id="sbm-kode" v-model="sbmForm.kode_sbm" type="text" placeholder="SBM-ATK-002" class="w-full rounded border-hairline text-xs py-1.5 px-2.5 font-mono" />
                         </div>
                         <div>
-                            <label class="block font-semibold text-ink-secondary mb-1">Satuan</label>
-                            <input v-model="sbmForm.satuan" type="text" placeholder="Rim / OK / OJ" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
+                            <label for="sbm-satuan" class="block font-semibold text-ink-secondary mb-1">Satuan</label>
+                            <input id="sbm-satuan" v-model="sbmForm.satuan" type="text" placeholder="Rim / OK / OJ" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
                         </div>
                         <div class="sm:col-span-2">
-                            <label class="block font-semibold text-ink-secondary mb-1">Uraian Standar</label>
-                            <input v-model="sbmForm.uraian_standar" type="text" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
+                            <label for="sbm-uraian" class="block font-semibold text-ink-secondary mb-1">Uraian Standar</label>
+                            <input id="sbm-uraian" v-model="sbmForm.uraian_standar" type="text" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
                         </div>
                         <div>
-                            <label class="block font-semibold text-ink-secondary mb-1">Harga Maksimal (Rp)</label>
-                            <input v-model.number="sbmForm.harga_maksimal" type="number" min="0" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
+                            <label for="sbm-harga" class="block font-semibold text-ink-secondary mb-1">Harga Maksimal (Rp)</label>
+                            <input id="sbm-harga" v-model.number="sbmForm.harga_maksimal" type="number" min="0" class="w-full rounded border-hairline text-xs py-1.5 px-2.5" />
                         </div>
                     </div>
                     <div class="mt-3 flex justify-end">
@@ -431,14 +440,20 @@ onMounted(loadData);
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-hairline">
-                                <tr v-for="row in sbmItems" :key="row.id">
+                                <tr v-if="loading">
+                                    <td colspan="6" class="px-3 py-6 text-center text-ink-muted">Memuat daftar SBM/SSH...</td>
+                                </tr>
+                                <tr v-else-if="sbmItems.length === 0">
+                                    <td colspan="6" class="px-3 py-6 text-center text-ink-muted">Belum ada item SBM/SSH untuk tahun {{ tahunAnggaran }}.</td>
+                                </tr>
+                                <tr v-for="row in sbmItems" v-else :key="row.id">
                                     <td class="px-3 py-2 font-mono font-semibold text-ink">{{ row.kode_sbm }}</td>
                                     <td class="px-3 py-2">{{ row.kategori_belanja }}</td>
                                     <td class="px-3 py-2">{{ row.uraian_standar }}</td>
                                     <td class="px-3 py-2">{{ row.satuan }}</td>
                                     <td class="px-3 py-2 text-right tabular-nums font-semibold">{{ formatRupiah(row.harga_maksimal) }}</td>
                                     <td class="px-3 py-2 text-right">
-                                        <button type="button" @click="editSbmRow(row)" class="text-accent font-semibold hover:underline">
+                                        <button type="button" @click="editSbmRow(row)" class="px-2.5 py-1 rounded text-accent font-semibold hover:bg-accent-soft hover:underline">
                                             Edit
                                         </button>
                                     </td>
@@ -453,7 +468,7 @@ onMounted(loadData);
             <div v-show="activeTab === 'bundle_docs'" class="space-y-4">
                 <div
                     v-if="!isPpk"
-                    class="p-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-xs"
+                    class="p-3 rounded-lg border border-semantic-warning-border bg-semantic-warning-soft text-ink text-xs"
                 >
                     Mode baca saja: hanya <strong>PPK Kecamatan (Verifikator)</strong> yang berwenang menambah atau mengubah aturan wajib/opsional dokumen bundel.
                 </div>
@@ -461,11 +476,13 @@ onMounted(loadData);
                 <GovCard title="Aturan Kelengkapan Dokumen Bundel per Jenis Pengajuan">
                     <div class="space-y-4">
                         <!-- Sub-tab Jenis Bundel -->
-                        <div class="flex flex-wrap items-center gap-2 border-b border-hairline pb-3">
+                        <div role="tablist" aria-label="Jenis pengajuan bundel" class="flex flex-wrap items-center gap-2 border-b border-hairline pb-3">
                             <button
                                 v-for="bt in BUNDLE_TYPE_TABS"
                                 :key="bt.id"
                                 type="button"
+                                role="tab"
+                                :aria-selected="selectedJenisBundel === bt.id"
                                 @click="selectedJenisBundel = bt.id"
                                 :class="[
                                     'px-3 py-1.5 rounded-md text-xs font-semibold transition-colors',
@@ -485,8 +502,9 @@ onMounted(loadData);
                             class="grid grid-cols-1 md:grid-cols-12 gap-3 p-3 rounded-lg border border-hairline bg-raised/60 items-end text-xs"
                         >
                             <div class="md:col-span-2">
-                                <label class="block font-medium text-ink-secondary mb-1">Kode (Opsional)</label>
+                                <label for="bundle-doc-kode" class="block font-medium text-ink-secondary mb-1">Kode (Opsional)</label>
                                 <input
+                                    id="bundle-doc-kode"
                                     v-model="newBundleDocForm.kode_dokumen"
                                     type="text"
                                     placeholder="Auto (DOC_xx)"
@@ -494,8 +512,9 @@ onMounted(loadData);
                                 />
                             </div>
                             <div class="md:col-span-6">
-                                <label class="block font-medium text-ink-secondary mb-1">Nama Dokumen *</label>
+                                <label for="bundle-doc-nama" class="block font-medium text-ink-secondary mb-1">Nama Dokumen *</label>
                                 <input
+                                    id="bundle-doc-nama"
                                     v-model="newBundleDocForm.nama_dokumen"
                                     type="text"
                                     required
@@ -504,8 +523,9 @@ onMounted(loadData);
                                 />
                             </div>
                             <div class="md:col-span-2">
-                                <label class="block font-medium text-ink-secondary mb-1">Sifat</label>
+                                <label for="bundle-doc-sifat" class="block font-medium text-ink-secondary mb-1">Sifat</label>
                                 <select
+                                    id="bundle-doc-sifat"
                                     v-model="newBundleDocForm.is_required"
                                     class="w-full h-9 rounded-md border-hairline bg-surface px-2.5 text-xs"
                                 >
@@ -551,12 +571,13 @@ onMounted(loadData);
                                                 <input
                                                     v-model="editingDocName"
                                                     type="text"
+                                                    aria-label="Edit nama dokumen"
                                                     class="flex-1 h-8 rounded border-hairline bg-surface px-2 text-xs"
                                                     @keyup.enter="saveEditDocName(doc)"
                                                     @keyup.esc="editingDocId = null"
                                                 />
-                                                <button type="button" @click="saveEditDocName(doc)" class="text-emerald-700 font-semibold hover:underline">Simpan</button>
-                                                <button type="button" @click="editingDocId = null" class="text-ink-muted hover:underline">Batal</button>
+                                                <button type="button" @click="saveEditDocName(doc)" class="px-2 py-1 rounded text-semantic-success font-semibold hover:underline">Simpan</button>
+                                                <button type="button" @click="editingDocId = null" class="px-2 py-1 rounded text-ink-muted hover:underline">Batal</button>
                                             </div>
                                             <span v-else class="text-ink">{{ doc.nama_dokumen }}</span>
                                         </td>
@@ -564,12 +585,13 @@ onMounted(loadData);
                                             <button
                                                 type="button"
                                                 :disabled="!isPpk"
+                                                :aria-pressed="Boolean(doc.is_required)"
                                                 @click="handleToggleBundleDocField(doc, 'is_required')"
                                                 :class="[
-                                                    'px-2 py-0.5 rounded font-semibold text-xs transition-colors',
+                                                    'px-2.5 py-1 rounded font-semibold text-xs transition-colors',
                                                     doc.is_required
-                                                        ? 'bg-rose-100 text-rose-800'
-                                                        : 'bg-slate-100 text-slate-700',
+                                                        ? 'bg-semantic-danger-soft text-semantic-danger'
+                                                        : 'bg-raised text-ink-secondary',
                                                     isPpk ? 'cursor-pointer hover:opacity-80' : 'cursor-default',
                                                 ]"
                                             >
@@ -580,12 +602,13 @@ onMounted(loadData);
                                             <button
                                                 type="button"
                                                 :disabled="!isPpk"
+                                                :aria-pressed="Boolean(doc.is_active)"
                                                 @click="handleToggleBundleDocField(doc, 'is_active')"
                                                 :class="[
-                                                    'px-2 py-0.5 rounded font-semibold text-xs transition-colors',
+                                                    'px-2.5 py-1 rounded font-semibold text-xs transition-colors',
                                                     doc.is_active
-                                                        ? 'bg-emerald-100 text-emerald-800'
-                                                        : 'bg-amber-100 text-amber-800',
+                                                        ? 'bg-semantic-success-soft text-semantic-success'
+                                                        : 'bg-semantic-warning-soft text-semantic-warning-strong',
                                                     isPpk ? 'cursor-pointer hover:opacity-80' : 'cursor-default',
                                                 ]"
                                             >
@@ -596,7 +619,7 @@ onMounted(loadData);
                                             <button
                                                 type="button"
                                                 @click="startEditDocName(doc)"
-                                                class="text-accent font-semibold hover:underline"
+                                                class="px-2.5 py-1 rounded text-accent font-semibold hover:bg-accent-soft hover:underline"
                                             >
                                                 Edit Nama
                                             </button>

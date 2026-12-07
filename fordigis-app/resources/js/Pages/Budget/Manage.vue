@@ -1,11 +1,12 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
-import { X } from 'lucide-vue-next';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovBadge from '@/Components/UI/GovBadge.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
 import GovCurrencyInput from '@/Components/UI/GovCurrencyInput.vue';
+import GovModal from '@/Components/UI/GovModal.vue';
+import GovSkeleton from '@/Components/UI/GovSkeleton.vue';
 import { formatRupiah } from '@/Utils/currency';
 import { NAMA_BULAN } from '@/Utils/date';
 import { BUDGET_CATEGORIES } from '@/Constants/budgetCategories';
@@ -24,6 +25,7 @@ const units = ref([]);
 const subActivities = ref([]);
 const loading = ref(false);
 const loadingSubActivities = ref(false);
+const listError = ref('');
 
 // Filters
 const filterUnitId = ref('');
@@ -70,6 +72,7 @@ async function fetchUnits() {
 
 async function fetchRekenings(page = 1) {
     loading.value = true;
+    listError.value = '';
     try {
         const params = { page };
         if (filterUnitId.value) params.unit_kerja_id = filterUnitId.value;
@@ -84,7 +87,8 @@ async function fetchRekenings(page = 1) {
             total: payload?.total ?? 0,
         };
     } catch {
-        toast.error('Gagal memuat daftar rekening anggaran.');
+        listError.value = 'Gagal memuat daftar rekening anggaran.';
+        toast.error(listError.value);
     } finally {
         loading.value = false;
     }
@@ -267,6 +271,7 @@ async function submitEdit() {
                     <select
                         v-if="isSkpdWide"
                         v-model="filterUnitId"
+                        aria-label="Filter Unit Kerja"
                         @change="fetchRekenings(1)"
                         class="rounded-lg border-hairline text-sm text-ink-secondary py-2 px-3 sm:w-64"
                     >
@@ -279,6 +284,7 @@ async function submitEdit() {
                     <input
                         v-model="searchQuery"
                         type="text"
+                        aria-label="Cari kode rekening, uraian, atau subkegiatan"
                         placeholder="Cari kode rekening, uraian, atau subkegiatan..."
                         @keyup.enter="fetchRekenings(1)"
                         class="rounded-lg border-hairline text-sm text-ink-secondary py-2 px-3 flex-1"
@@ -289,9 +295,46 @@ async function submitEdit() {
                 </GovButton>
             </div>
 
+            <!-- Error State -->
+            <div v-if="listError" role="alert" class="bg-semantic-danger-soft border border-semantic-danger-border rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                <p class="text-xs font-medium text-semantic-danger">{{ listError }}</p>
+                <GovButton variant="secondary" size="sm" @click="fetchRekenings(1)">Muat Ulang</GovButton>
+            </div>
+
             <!-- Table -->
-            <div class="bg-surface rounded-xl border border-hairline shadow-subtle overflow-hidden">
-                <div class="overflow-x-auto scrollbar-thin">
+            <div v-else class="bg-surface rounded-xl border border-hairline shadow-subtle overflow-hidden">
+                <!-- Mobile Card View (< md) -->
+                <div class="md:hidden divide-y divide-hairline">
+                    <div v-if="loading" aria-busy="true" class="p-4 space-y-3">
+                        <GovSkeleton class="h-24 w-full rounded-lg" />
+                        <GovSkeleton class="h-24 w-full rounded-lg" />
+                    </div>
+                    <div v-else-if="rekenings.length === 0" class="p-8 text-center text-xs text-ink-muted">
+                        Belum ada rekening yang sesuai filter.
+                    </div>
+                    <div v-for="row in rekenings" v-else :key="`mob-${row.id}`" class="p-4 space-y-2 text-xs">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="font-mono font-bold text-ink">{{ row.kode_rekening }}</div>
+                                <div class="text-ink-secondary">{{ row.nama_rekening }}</div>
+                            </div>
+                            <GovBadge variant="info">{{ row.kategori_belanja }}</GovBadge>
+                        </div>
+                        <div class="text-ink-muted">{{ row.unit_kerja?.nama_unit || '-' }} • {{ row.kode_sub_kegiatan }}</div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-hairline">
+                            <div>
+                                <span class="text-ink-muted">Pagu: </span>
+                                <span class="font-mono font-semibold text-ink tabular-nums">{{ formatRupiah(row.total_alokasi) }}</span>
+                            </div>
+                            <GovButton variant="secondary" size="sm" @click="openEditModal(row)">
+                                Edit Pagu
+                            </GovButton>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Desktop Table (>= md) -->
+                <div class="hidden md:block overflow-x-auto scrollbar-thin">
                     <table class="min-w-full divide-y divide-hairline text-sm">
                         <thead class="bg-raised text-xs font-semibold text-ink-secondary">
                             <tr>
@@ -307,7 +350,9 @@ async function submitEdit() {
                         </thead>
                         <tbody class="divide-y divide-hairline">
                             <tr v-if="loading">
-                                <td colspan="8" class="px-4 py-8 text-center text-ink-muted">Memuat data rekening anggaran...</td>
+                                <td colspan="8" class="p-4">
+                                    <GovSkeleton variant="table-row" :rows="4" :columns="8" />
+                                </td>
                             </tr>
                             <tr v-else-if="rekenings.length === 0">
                                 <td colspan="8" class="px-4 py-8 text-center text-ink-muted">Belum ada rekening yang sesuai filter.</td>
@@ -330,10 +375,10 @@ async function submitEdit() {
                                 <td class="px-4 py-3 text-right font-semibold tabular-nums text-ink">
                                     {{ formatRupiah(row.total_alokasi) }}
                                 </td>
-                                <td class="px-4 py-3 text-right tabular-nums text-amber-700">
+                                <td class="px-4 py-3 text-right tabular-nums text-semantic-warning-strong">
                                     {{ formatRupiah(row.total_terkunci) }}
                                 </td>
-                                <td class="px-4 py-3 text-right tabular-nums text-emerald-700">
+                                <td class="px-4 py-3 text-right tabular-nums text-semantic-success">
                                     {{ formatRupiah(row.total_realisasi) }}
                                 </td>
                                 <td class="px-4 py-3 text-center">
@@ -372,50 +417,53 @@ async function submitEdit() {
         </div>
 
         <!-- Modal Tambah Kode Rekening -->
-        <div v-if="showCreateModal" class="fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4 overflow-y-auto">
-            <div class="bg-surface rounded-xl shadow-floating max-w-4xl w-full max-h-[92vh] overflow-y-auto scrollbar-thin p-6 space-y-5">
-                <div class="flex items-center justify-between border-b border-hairline pb-3">
-                    <div>
-                        <h3 class="text-lg font-bold text-ink">Tambah Kode Rekening &amp; Alokasi RAK 12 Bulan</h3>
-                        <p class="text-xs text-ink-muted">Pastikan kode rekening dan kategori belanja sesuai ketentuan pajak &amp; SIPD.</p>
-                    </div>
-                    <button type="button" class="text-ink-muted hover:text-ink-secondary text-xl leading-none" @click="showCreateModal = false" aria-label="Tutup"><X class="w-4 h-4" :stroke-width="1.5" /></button>
+        <GovModal
+            :show="showCreateModal"
+            max-width="2xl"
+            @close="showCreateModal = false"
+        >
+            <template #header>
+                <div>
+                    <h2 class="text-lg font-bold text-ink">Tambah Kode Rekening &amp; Alokasi RAK 12 Bulan</h2>
+                    <p class="text-xs text-ink-muted">Pastikan kode rekening dan kategori belanja sesuai ketentuan pajak &amp; SIPD.</p>
                 </div>
+            </template>
 
-                <div v-if="formErrorGeneral" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+            <div class="space-y-4">
+                <div v-if="formErrorGeneral" role="alert" class="p-3 rounded-lg bg-semantic-danger-soft border border-semantic-danger-border text-xs text-semantic-danger font-medium">
                     {{ formErrorGeneral }}
                 </div>
 
-                <form @submit.prevent="submitCreate" class="space-y-4">
+                <form id="budget-create-form" @submit.prevent="submitCreate" class="space-y-4">
                     <!-- Unit Kerja & Kategori -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-semibold text-ink uppercase mb-1">Unit Kerja <span class="text-rose-500">*</span></label>
-                            <select v-model="form.unit_kerja_id" required :disabled="!isSkpdWide" class="w-full rounded-lg border-hairline text-sm py-2 px-3 disabled:bg-raised disabled:text-ink-secondary">
+                            <label for="budget-unit" class="block text-xs font-semibold text-ink mb-1">Unit Kerja <span class="text-semantic-danger">*</span></label>
+                            <select id="budget-unit" v-model="form.unit_kerja_id" required :disabled="!isSkpdWide" class="w-full rounded-lg border-hairline text-sm py-2 px-3 disabled:bg-raised disabled:text-ink-secondary">
                                 <option value="" disabled>Pilih Unit Kerja</option>
                                 <option v-for="unit in units" :key="unit.id" :value="unit.id">
                                     {{ unit.name || unit.nama_unit }}
                                 </option>
                             </select>
-                            <p v-if="formErrors.unit_kerja_id" class="mt-1 text-xs text-rose-600">{{ formErrors.unit_kerja_id[0] }}</p>
+                            <p v-if="formErrors.unit_kerja_id" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.unit_kerja_id[0] }}</p>
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-ink uppercase mb-1">Kategori Belanja (Penentu Pajak) <span class="text-rose-500">*</span></label>
-                            <select v-model="form.kategori_belanja" required class="w-full rounded-lg border-hairline text-sm py-2 px-3">
+                            <label for="budget-kategori" class="block text-xs font-semibold text-ink mb-1">Kategori Belanja (Penentu Pajak) <span class="text-semantic-danger">*</span></label>
+                            <select id="budget-kategori" v-model="form.kategori_belanja" required class="w-full rounded-lg border-hairline text-sm py-2 px-3">
                                 <option v-for="cat in categoryOptions" :key="cat.code" :value="cat.code">
                                     {{ cat.code }} — {{ cat.name }}
                                 </option>
                             </select>
                             <p class="mt-1 text-xs text-ink-muted">{{ selectedCategoryInfo?.description }}</p>
-                            <p v-if="formErrors.kategori_belanja" class="mt-1 text-xs text-rose-600">{{ formErrors.kategori_belanja[0] }}</p>
+                            <p v-if="formErrors.kategori_belanja" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.kategori_belanja[0] }}</p>
                         </div>
                     </div>
 
                     <!-- Subkegiatan -->
                     <div class="p-3.5 rounded-xl bg-raised border border-hairline space-y-3">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold uppercase text-ink">Subkegiatan</span>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-ink">Subkegiatan</span>
                             <div class="flex gap-3 text-xs">
                                 <label class="inline-flex items-center gap-1.5 cursor-pointer">
                                     <input type="radio" v-model="subkegiatanMode" value="existing" :disabled="subActivities.length === 0" />
@@ -429,7 +477,7 @@ async function submitEdit() {
                         </div>
 
                         <div v-if="subkegiatanMode === 'existing'">
-                            <select v-model="selectedExistingSubkeg" class="w-full rounded-lg border-hairline text-sm py-2 px-3">
+                            <select v-model="selectedExistingSubkeg" aria-label="Pilih Subkegiatan Eksisting" class="w-full rounded-lg border-hairline text-sm py-2 px-3">
                                 <option value="" disabled>{{ loadingSubActivities ? 'Memuat...' : 'Pilih Subkegiatan' }}</option>
                                 <option v-for="sub in subActivities" :key="sub.kode_sub_kegiatan" :value="sub.kode_sub_kegiatan">
                                     {{ sub.kode_sub_kegiatan }} — {{ sub.nama_sub_kegiatan }}
@@ -439,14 +487,14 @@ async function submitEdit() {
 
                         <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-xs font-semibold text-ink-secondary mb-1">Kode Subkegiatan (7.01.x.x.x.xxxx) <span class="text-rose-500">*</span></label>
-                                <input v-model="form.kode_sub_kegiatan" type="text" placeholder="7.01.01.2.01.0001" required class="w-full rounded-lg border-hairline text-sm py-2 px-3 font-mono" />
-                                <p v-if="formErrors.kode_sub_kegiatan" class="mt-1 text-xs text-rose-600">{{ formErrors.kode_sub_kegiatan[0] }}</p>
+                                <label for="budget-kode-sub" class="block text-xs font-semibold text-ink-secondary mb-1">Kode Subkegiatan (7.01.x.x.x.xxxx) <span class="text-semantic-danger">*</span></label>
+                                <input id="budget-kode-sub" v-model="form.kode_sub_kegiatan" type="text" placeholder="7.01.01.2.01.0001" required class="w-full rounded-lg border-hairline text-sm py-2 px-3 font-mono" />
+                                <p v-if="formErrors.kode_sub_kegiatan" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.kode_sub_kegiatan[0] }}</p>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-ink-secondary mb-1">Nama Subkegiatan <span class="text-rose-500">*</span></label>
-                                <input v-model="form.nama_sub_kegiatan" type="text" placeholder="Penyusunan Dokumen Perencanaan" required class="w-full rounded-lg border-hairline text-sm py-2 px-3" />
-                                <p v-if="formErrors.nama_sub_kegiatan" class="mt-1 text-xs text-rose-600">{{ formErrors.nama_sub_kegiatan[0] }}</p>
+                                <label for="budget-nama-sub" class="block text-xs font-semibold text-ink-secondary mb-1">Nama Subkegiatan <span class="text-semantic-danger">*</span></label>
+                                <input id="budget-nama-sub" v-model="form.nama_sub_kegiatan" type="text" placeholder="Penyusunan Dokumen Perencanaan" required class="w-full rounded-lg border-hairline text-sm py-2 px-3" />
+                                <p v-if="formErrors.nama_sub_kegiatan" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.nama_sub_kegiatan[0] }}</p>
                             </div>
                         </div>
                     </div>
@@ -454,26 +502,26 @@ async function submitEdit() {
                     <!-- Kode & Nama Rekening -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-semibold text-ink uppercase mb-1">Kode Rekening (5.x.x.x.x.x) <span class="text-rose-500">*</span></label>
-                            <input v-model="form.kode_rekening" type="text" placeholder="5.1.02.01.01.0099" required class="w-full rounded-lg border-hairline text-sm py-2 px-3 font-mono" />
-                            <p v-if="formErrors.kode_rekening" class="mt-1 text-xs text-rose-600">{{ formErrors.kode_rekening[0] }}</p>
+                            <label for="budget-kode-rek" class="block text-xs font-semibold text-ink mb-1">Kode Rekening (5.x.x.x.x.x) <span class="text-semantic-danger">*</span></label>
+                            <input id="budget-kode-rek" v-model="form.kode_rekening" type="text" placeholder="5.1.02.01.01.0099" required class="w-full rounded-lg border-hairline text-sm py-2 px-3 font-mono" />
+                            <p v-if="formErrors.kode_rekening" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.kode_rekening[0] }}</p>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-ink uppercase mb-1">Nama / Uraian Rekening <span class="text-rose-500">*</span></label>
-                            <input v-model="form.nama_rekening" type="text" placeholder="Belanja Alat Tulis Kantor" required class="w-full rounded-lg border-hairline text-sm py-2 px-3" />
-                            <p v-if="formErrors.nama_rekening" class="mt-1 text-xs text-rose-600">{{ formErrors.nama_rekening[0] }}</p>
+                            <label for="budget-nama-rek" class="block text-xs font-semibold text-ink mb-1">Nama / Uraian Rekening <span class="text-semantic-danger">*</span></label>
+                            <input id="budget-nama-rek" v-model="form.nama_rekening" type="text" placeholder="Belanja Alat Tulis Kantor" required class="w-full rounded-lg border-hairline text-sm py-2 px-3" />
+                            <p v-if="formErrors.nama_rekening" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.nama_rekening[0] }}</p>
                         </div>
                     </div>
 
                     <!-- Alokasi 12 Bulan -->
                     <div class="space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold uppercase text-ink">Alokasi Pagu Kas 12 Bulan <span class="text-rose-500">*</span></span>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-ink">Alokasi Pagu Kas 12 Bulan <span class="text-semantic-danger">*</span></span>
                             <span class="text-sm font-bold text-ink">
-                                Total Tahunan: <span class="text-emerald-700 tabular-nums">{{ formatRupiah(totalAlokasi) }}</span>
+                                Total Tahunan: <span class="text-semantic-success tabular-nums">{{ formatRupiah(totalAlokasi) }}</span>
                             </span>
                         </div>
-                        <p v-if="formErrors.alokasi" class="text-xs text-rose-600">{{ formErrors.alokasi[0] }}</p>
+                        <p v-if="formErrors.alokasi" role="alert" class="text-xs text-semantic-danger">{{ formErrors.alokasi[0] }}</p>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                             <GovCurrencyInput
@@ -484,46 +532,49 @@ async function submitEdit() {
                             />
                         </div>
                     </div>
-
-                    <div class="flex items-center justify-end gap-3 pt-3 border-t border-hairline">
-                        <GovButton type="button" variant="secondary" :disabled="saving" @click="showCreateModal = false">
-                            Batal
-                        </GovButton>
-                        <GovButton type="submit" variant="primary" :disabled="saving">
-                            {{ saving ? 'Menyimpan...' : 'Simpan Kode Rekening' }}
-                        </GovButton>
-                    </div>
                 </form>
             </div>
-        </div>
+
+            <template #footer>
+                <GovButton type="button" variant="secondary" :disabled="saving" @click="showCreateModal = false">
+                    Batal
+                </GovButton>
+                <GovButton type="submit" form="budget-create-form" variant="primary" :disabled="saving">
+                    {{ saving ? 'Menyimpan...' : 'Simpan Kode Rekening' }}
+                </GovButton>
+            </template>
+        </GovModal>
 
         <!-- Modal Edit Pagu Bulanan -->
-        <div v-if="showEditModal && editingRekening" class="fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4 overflow-y-auto">
-            <div class="bg-surface rounded-xl shadow-floating max-w-4xl w-full max-h-[92vh] overflow-y-auto scrollbar-thin p-6 space-y-5">
-                <div class="flex items-center justify-between border-b border-hairline pb-3">
-                    <div>
-                        <h3 class="text-lg font-bold text-ink">Edit Alokasi Pagu Bulanan</h3>
-                        <p class="text-xs text-ink-muted font-mono">
-                            {{ editingRekening.kode_rekening }} — {{ editingRekening.nama_rekening }}
-                        </p>
-                    </div>
-                    <button type="button" class="text-ink-muted hover:text-ink-secondary text-xl leading-none" @click="showEditModal = false" aria-label="Tutup"><X class="w-4 h-4" :stroke-width="1.5" /></button>
+        <GovModal
+            :show="Boolean(showEditModal && editingRekening)"
+            max-width="2xl"
+            @close="showEditModal = false"
+        >
+            <template #header>
+                <div>
+                    <h2 class="text-lg font-bold text-ink">Edit Alokasi Pagu Bulanan</h2>
+                    <p class="text-xs text-ink-muted font-mono">
+                        {{ editingRekening?.kode_rekening }} — {{ editingRekening?.nama_rekening }}
+                    </p>
                 </div>
+            </template>
 
-                <div v-if="editErrorGeneral" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+            <div class="space-y-4">
+                <div v-if="editErrorGeneral" role="alert" class="p-3 rounded-lg bg-semantic-danger-soft border border-semantic-danger-border text-xs text-semantic-danger font-medium">
                     {{ editErrorGeneral }}
                 </div>
 
-                <form @submit.prevent="submitEdit" class="space-y-4">
+                <form id="budget-edit-form" @submit.prevent="submitEdit" class="space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <span class="text-xs font-bold uppercase text-ink">Rincian Alokasi 12 Bulan</span>
+                            <span class="text-xs font-bold text-ink">Rincian Alokasi 12 Bulan</span>
                             <p class="text-xs text-ink-muted">
                                 Validasi minimum dihitung per bulan (alokasi bulan berjalan minimal sebesar terkunci + realisasi bulan tersebut).
                             </p>
                         </div>
                         <span class="text-sm font-bold text-ink">
-                            Total Pagu Baru: <span class="text-emerald-700 tabular-nums">{{ formatRupiah(totalEditAlokasi) }}</span>
+                            Total Pagu Baru: <span class="text-semantic-success tabular-nums">{{ formatRupiah(totalEditAlokasi) }}</span>
                         </span>
                     </div>
 
@@ -535,23 +586,23 @@ async function submitEdit() {
                             />
                             <p
                                 class="text-xs tabular-nums"
-                                :class="Math.round(Number(editAlokasi[idx] || 0) * 100) < Math.round(editMinRequired[idx] * 100) ? 'text-rose-600 font-semibold' : 'text-ink-muted'"
+                                :class="Math.round(Number(editAlokasi[idx] || 0) * 100) < Math.round(editMinRequired[idx] * 100) ? 'text-semantic-danger font-semibold' : 'text-ink-muted'"
                             >
                                 Min. bulan ini (terkunci + realisasi): <span class="font-semibold">{{ formatRupiah(editMinRequired[idx]) }}</span>
                             </p>
                         </div>
                     </div>
-
-                    <div class="flex items-center justify-end gap-3 pt-3 border-t border-hairline">
-                        <GovButton type="button" variant="secondary" :disabled="savingEdit" @click="showEditModal = false">
-                            Batal
-                        </GovButton>
-                        <GovButton type="submit" variant="primary" :disabled="savingEdit">
-                            {{ savingEdit ? 'Menyimpan...' : 'Simpan Perubahan Pagu' }}
-                        </GovButton>
-                    </div>
                 </form>
             </div>
-        </div>
+
+            <template #footer>
+                <GovButton type="button" variant="secondary" :disabled="savingEdit" @click="showEditModal = false">
+                    Batal
+                </GovButton>
+                <GovButton type="submit" form="budget-edit-form" variant="primary" :disabled="savingEdit">
+                    {{ savingEdit ? 'Menyimpan...' : 'Simpan Perubahan Pagu' }}
+                </GovButton>
+            </template>
+        </GovModal>
     </GovAppLayout>
 </template>

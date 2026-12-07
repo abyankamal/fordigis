@@ -1,29 +1,17 @@
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
-import { X } from 'lucide-vue-next';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovBadge from '@/Components/UI/GovBadge.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
+import GovModal from '@/Components/UI/GovModal.vue';
+import GovSkeleton from '@/Components/UI/GovSkeleton.vue';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
 
 const page = usePage();
 const currentUser = computed(() => page.props.auth?.user);
-
-function handleEscapeKey(event) {
-    if (event.key === 'Escape' && showFormModal.value) {
-        closeFormModal();
-    }
-}
-
-onMounted(() => {
-    window.addEventListener('keydown', handleEscapeKey);
-});
-
-onUnmounted(() => {
-    window.removeEventListener('keydown', handleEscapeKey);
-});
+const loadingUnitProfiles = ref(false);
 
 const ROLES = [
     { value: 'BPP', label: 'BPP Kelurahan' },
@@ -340,6 +328,7 @@ function selectUnitProfile(unit) {
 
 async function openUnitProfilesModal() {
     showUnitProfilesModal.value = true;
+    loadingUnitProfiles.value = true;
     try {
         const res = await window.axios.get('/api/v1/users/units-profile');
         unitProfiles.value = res.data?.data || [];
@@ -348,6 +337,8 @@ async function openUnitProfilesModal() {
         }
     } catch {
         toast.error('Gagal memuat daftar profil unit kerja.');
+    } finally {
+        loadingUnitProfiles.value = false;
     }
 }
 
@@ -399,10 +390,11 @@ async function submitUnitProfile() {
             <div class="rounded-lg border border-hairline bg-surface p-3 shadow-subtle">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
                     <div class="sm:col-span-2">
-                        <label class="mb-1.5 block text-xs font-medium text-ink-secondary">
+                        <label for="users-search" class="mb-1.5 block text-xs font-medium text-ink-secondary">
                             Cari Nama / Email / NIP / Jabatan
                         </label>
                         <input
+                            id="users-search"
                             v-model="searchQuery"
                             type="text"
                             placeholder="Ketik kata kunci pencarian..."
@@ -410,10 +402,11 @@ async function submitUnitProfile() {
                         />
                     </div>
                     <div>
-                        <label class="mb-1.5 block text-xs font-medium text-ink-secondary">
+                        <label for="users-filter-unit" class="mb-1.5 block text-xs font-medium text-ink-secondary">
                             Unit Kerja
                         </label>
                         <select
+                            id="users-filter-unit"
                             v-model="filterUnitId"
                             class="w-full rounded-md border border-hairline px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                         >
@@ -424,11 +417,12 @@ async function submitUnitProfile() {
                         </select>
                     </div>
                     <div>
-                        <label class="mb-1.5 block text-xs font-medium text-ink-secondary">
+                        <label for="users-filter-role" class="mb-1.5 block text-xs font-medium text-ink-secondary">
                             Peran
                         </label>
                         <div class="flex gap-2">
                             <select
+                                id="users-filter-role"
                                 v-model="filterRole"
                                 class="w-full rounded-md border border-hairline px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                             >
@@ -452,9 +446,40 @@ async function submitUnitProfile() {
 
             <!-- Tabel Pengguna Kompak -->
             <div class="overflow-hidden rounded-lg border border-hairline bg-surface shadow-subtle">
-                <div class="overflow-x-auto scrollbar-thin">
+                <!-- Mobile Card View (< md) -->
+                <div class="md:hidden divide-y divide-hairline">
+                    <div v-if="loading" aria-busy="true" class="p-4 space-y-3">
+                        <GovSkeleton class="h-20 w-full rounded-lg" />
+                        <GovSkeleton class="h-20 w-full rounded-lg" />
+                    </div>
+                    <div v-else-if="users.length === 0" class="p-8 text-center text-xs text-ink-muted">
+                        Tidak ada pengguna yang sesuai dengan kriteria pencarian.
+                    </div>
+                    <div v-for="u in users" v-else :key="`mob-${u.id}`" class="p-4 space-y-2 text-xs">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="font-semibold text-ink">{{ u.name }}</div>
+                                <div class="font-mono text-ink-muted">@{{ u.username }}</div>
+                            </div>
+                            <GovBadge :variant="ROLE_BADGE_MAP[u.role] || 'neutral'">{{ u.role }}</GovBadge>
+                        </div>
+                        <div class="text-ink-secondary">{{ u.unit_kerja?.nama_unit || '-' }} • {{ u.jabatan || '-' }}</div>
+                        <div class="flex items-center justify-end gap-2 pt-1">
+                            <button type="button" class="min-h-[44px] px-3 rounded border border-hairline text-xs font-semibold text-ink" @click="openEditModal(u)">Ubah</button>
+                            <button
+                                type="button"
+                                :disabled="currentUser?.id === u.id"
+                                :class="['min-h-[44px] px-3 rounded border text-xs font-semibold', currentUser?.id === u.id ? 'cursor-not-allowed border-hairline text-ink-muted' : 'border-semantic-danger-border text-semantic-danger hover:bg-semantic-danger-soft']"
+                                @click="openDeleteModal(u)"
+                            >Hapus</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Desktop Table (>= md) -->
+                <div class="hidden md:block overflow-x-auto scrollbar-thin">
                     <table class="min-w-full divide-y divide-hairline text-left text-xs">
-                        <thead class="bg-raised text-xs font-semibold  text-ink-muted">
+                        <thead class="bg-raised text-xs font-semibold text-ink-muted">
                             <tr>
                                 <th class="px-4 py-2.5">Nama &amp; Email</th>
                                 <th class="px-4 py-2.5">NIP &amp; Jabatan</th>
@@ -530,7 +555,7 @@ async function submitUnitProfile() {
                                                 'rounded border px-2.5 py-1 text-xs font-semibold',
                                                 currentUser?.id === u.id
                                                     ? 'cursor-not-allowed border-hairline text-ink-muted'
-                                                    : 'border-red-200 text-red-700 hover:bg-red-50',
+                                                    : 'border-semantic-danger-border text-semantic-danger hover:bg-semantic-danger-soft',
                                             ]"
                                             @click="openDeleteModal(u)"
                                         >
@@ -546,316 +571,308 @@ async function submitUnitProfile() {
         </div>
 
         <!-- Modal Tambah / Ubah Pengguna -->
-        <div
-            v-if="showFormModal"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
-            @click.self="closeFormModal"
+        <GovModal
+            :show="showFormModal"
+            :title="isEditing ? 'Ubah Data Pengguna' : 'Tambah Pengguna Baru'"
+            max-width="2xl"
+            @close="closeFormModal"
         >
-            <div class="w-full max-w-2xl overflow-hidden rounded-lg border border-hairline bg-surface shadow-floating">
-                <div class="flex items-center justify-between border-b border-hairline bg-accent px-5 py-3 text-white">
-                    <h2 class="text-sm font-semibold">
-                        {{ isEditing ? 'Ubah Data Pengguna' : 'Tambah Pengguna Baru' }}
-                    </h2>
-                    <button
-                        type="button"
-                        class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 inline-flex items-center justify-center p-1 rounded text-white/80 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                        @click="closeFormModal"
-                        aria-label="Tutup"
-                    >
-                        <X class="w-4 h-4" :stroke-width="1.5" />
-                    </button>
+            <form id="user-form" class="space-y-4" @submit.prevent="submitForm">
+                <div
+                    v-if="formErrorGeneral"
+                    role="alert"
+                    class="rounded-md border border-semantic-danger-border bg-semantic-danger-soft px-3 py-2 text-xs text-semantic-danger"
+                >
+                    {{ formErrorGeneral }}
                 </div>
 
-                <form class="max-h-[80vh] space-y-4 overflow-y-auto p-5" @submit.prevent="submitForm">
-                    <div
-                        v-if="formErrorGeneral"
-                        class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                <div class="rounded-md border border-hairline bg-raised p-3">
+                    <label for="user-pegawai-sync" class="mb-1 block text-xs font-medium text-ink-secondary">
+                        Sinkronkan dari Master Pegawai <span class="font-normal text-ink-muted">(Opsional — klik pilih untuk mengisi Nama, NIP, Jabatan)</span>
+                    </label>
+                    <select
+                        id="user-pegawai-sync"
+                        :value="selectedPegawaiId"
+                        class="w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+                        @change="applyPegawaiToUserForm($event.target.value)"
                     >
-                        {{ formErrorGeneral }}
-                    </div>
+                        <option value="">-- Pilih Pegawai dari Master Pegawai --</option>
+                        <option v-for="p in filteredPegawaiOptions" :key="p.id" :value="p.id">
+                            {{ p.nama }}{{ p.nip ? ` (${p.nip})` : ' (Non-ASN)' }}{{ p.jabatan ? ` · ${p.jabatan}` : '' }}
+                        </option>
+                    </select>
+                </div>
 
-                    <div class="rounded-md border border-hairline bg-raised p-3">
-                        <label class="mb-1 block text-xs font-medium text-ink-secondary">
-                            Sinkronkan dari Master Pegawai <span class="font-normal text-ink-muted">(Opsional — klik pilih untuk mengisi Nama, NIP, Jabatan)</span>
-                        </label>
-                        <select
-                            :value="selectedPegawaiId"
-                            class="w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
-                            @change="applyPegawaiToUserForm($event.target.value)"
-                        >
-                            <option value="">-- Pilih Pegawai dari Master Pegawai --</option>
-                            <option v-for="p in filteredPegawaiOptions" :key="p.id" :value="p.id">
-                                {{ p.nama }}{{ p.nip ? ` (${p.nip})` : ' (Non-ASN)' }}{{ p.jabatan ? ` · ${p.jabatan}` : '' }}
-                            </option>
-                        </select>
-                    </div>
-
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-ink-muted">
-                                Nama Lengkap <span class="text-red-600">*</span>
-                            </label>
-                            <input
-                                v-model="form.name"
-                                type="text"
-                                required
-                                class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs focus:border-accent focus:outline-none"
-                            />
-                            <p v-if="formErrors.name" class="mt-1 text-xs text-red-600">
-                                {{ formErrors.name[0] }}
-                            </p>
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-ink-muted">
-                                Username Login <span class="text-red-600">*</span>
-                            </label>
-                            <input
-                                v-model="form.username"
-                                type="text"
-                                required
-                                placeholder="Contoh: operator.pataruman"
-                                class="w-full rounded-md border border-hairline px-3 py-1.5 font-mono text-xs focus:border-accent focus:outline-none"
-                            />
-                            <p v-if="formErrors.username" class="mt-1 text-xs text-red-600">
-                                {{ formErrors.username[0] }}
-                            </p>
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-ink-muted">
-                                Email Dinas <span class="text-xs text-ink-muted">(Opsional)</span>
-                            </label>
-                            <input
-                                v-model="form.email"
-                                type="email"
-                                class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs focus:border-accent focus:outline-none"
-                            />
-                            <p v-if="formErrors.email" class="mt-1 text-xs text-red-600">
-                                {{ formErrors.email[0] }}
-                            </p>
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-ink-muted">
-                                Kata Sandi
-                                <span v-if="!isEditing" class="text-red-600">*</span>
-                            </label>
-                            <input
-                                v-model="form.password"
-                                type="password"
-                                :required="!isEditing"
-                                :placeholder="isEditing ? 'Kosongkan jika tidak diubah' : 'Minimal 8 karakter'"
-                                class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs focus:border-accent focus:outline-none"
-                            />
-                            <p v-if="formErrors.password" class="mt-1 text-xs text-red-600">
-                                {{ formErrors.password[0] }}
-                            </p>
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-ink-muted">
-                                Peran Sistem <span class="text-red-600">*</span>
-                            </label>
-                            <select
-                                v-model="form.role"
-                                required
-                                class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs focus:border-accent focus:outline-none"
-                            >
-                                <option v-for="r in ROLES" :key="r.value" :value="r.value">
-                                    {{ r.label }}
-                                </option>
-                            </select>
-                            <p v-if="formErrors.role" class="mt-1 text-xs text-red-600">
-                                {{ formErrors.role[0] }}
-                            </p>
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-ink-muted">
-                                Unit Kerja <span class="text-red-600">*</span>
-                            </label>
-                            <select
-                                v-model="form.unit_kerja_id"
-                                required
-                                class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs focus:border-accent focus:outline-none"
-                            >
-                                <option value="" disabled>Pilih Unit Kerja</option>
-                                <option v-for="unit in units" :key="unit.id" :value="unit.id">
-                                    {{ unit.name || unit.nama_unit }}
-                                </option>
-                            </select>
-                            <p v-if="formErrors.unit_kerja_id" class="mt-1 text-xs text-red-600">
-                                {{ formErrors.unit_kerja_id[0] }}
-                            </p>
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-ink-muted">
-                                NIP
-                            </label>
-                            <input
-                                v-model="form.nip"
-                                type="text"
-                                class="w-full rounded-md border border-hairline px-3 py-1.5 font-mono text-xs tabular-nums focus:border-accent focus:outline-none"
-                            />
-                        </div>
-
-                        <div class="sm:col-span-2">
-                            <label class="mb-1 block text-xs font-medium text-ink-muted">
-                                Jabatan
-                            </label>
-                            <input
-                                v-model="form.jabatan"
-                                type="text"
-                                class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs focus:border-accent focus:outline-none"
-                            />
-                        </div>
-                    </div>
-
-                    <!-- Checklist Penugasan Sub-Kegiatan khusus Peran PPTK -->
-                    <div
-                        v-if="isPptkRole(form.role)"
-                        class="rounded-md border border-hairline bg-raised p-3"
-                    >
-                        <div class="mb-2 flex items-center justify-between">
-                            <span class="text-xs font-semibold text-ink">
-                                Penugasan Sub-Kegiatan PPTK
-                            </span>
-                            <span class="font-mono text-xs tabular-nums text-ink-muted">
-                                {{ form.sub_kegiatan_codes.length }} dipilih
-                            </span>
-                        </div>
-
-                        <div v-if="loadingSubActivities" class="py-2 text-xs text-ink-muted">
-                            Memuat daftar sub-kegiatan unit...
-                        </div>
-                        <div
-                            v-else-if="subActivities.length === 0"
-                            class="py-2 text-xs text-ink-muted"
-                        >
-                            Belum ada sub-kegiatan RAK pada unit kerja ini.
-                        </div>
-                        <div v-else class="max-h-44 space-y-1.5 overflow-y-auto pr-1">
-                            <label
-                                v-for="sa in subActivities"
-                                :key="sa.kode_sub_kegiatan"
-                                class="flex cursor-pointer items-start gap-2 rounded border border-hairline bg-surface px-2.5 py-1.5 text-xs hover:bg-raised"
-                            >
-                                <input
-                                    type="checkbox"
-                                    :checked="form.sub_kegiatan_codes.includes(sa.kode_sub_kegiatan)"
-                                    class="mt-0.5 rounded border-hairline text-ink focus:ring-accent"
-                                    @change="toggleSubKegiatan(sa.kode_sub_kegiatan)"
-                                />
-                                <div>
-                                    <div class="font-mono text-xs font-semibold tabular-nums text-ink">
-                                        {{ sa.kode_sub_kegiatan }}
-                                    </div>
-                                    <div class="text-xs text-ink">
-                                        {{ sa.nama_sub_kegiatan }}
-                                    </div>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="flex justify-end gap-2 border-t border-hairline pt-3">
-                        <GovButton type="button" variant="secondary" size="sm" @click="closeFormModal">
-                            Batal
-                        </GovButton>
-                        <GovButton type="submit" variant="primary" size="sm" :disabled="saving">
-                            {{ saving ? 'Menyimpan...' : isEditing ? 'Simpan Perubahan' : 'Simpan Pengguna' }}
-                        </GovButton>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Modal Sinkronisasi Pejabat & Kop Surat Unit Kerja -->
-        <div
-            v-if="showUnitProfilesModal"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
-            @click.self="showUnitProfilesModal = false"
-        >
-            <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-hairline bg-surface shadow-floating">
-                <div class="flex items-center justify-between border-b border-hairline px-5 py-3.5">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                        <h3 class="text-sm font-bold text-ink">
-                            Pejabat Penandatangan &amp; Kop Surat Unit
-                        </h3>
-                        <p class="text-[11px] text-ink-muted">
-                            Digunakan otomatis pada kop surat dan kolom tanda tangan PDF SPPD.
+                        <label for="user-name" class="mb-1 block text-xs font-medium text-ink-muted">
+                            Nama Lengkap <span class="text-semantic-danger">*</span>
+                        </label>
+                        <input
+                            id="user-name"
+                            v-model="form.name"
+                            type="text"
+                            required
+                            class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs focus:border-accent focus:outline-none"
+                        />
+                        <p v-if="formErrors.name" role="alert" class="mt-1 text-xs text-semantic-danger">
+                            {{ formErrors.name[0] }}
                         </p>
                     </div>
-                    <button
-                        type="button"
-                        class="text-sm text-ink-muted hover:text-ink"
-                        @click="showUnitProfilesModal = false"
-                    >
-                        ✕
-                    </button>
-                </div>
 
-                <form class="space-y-3 p-5" @submit.prevent="submitUnitProfile">
                     <div>
-                        <label class="mb-1 block text-xs font-medium text-ink-secondary">Pilih Unit Kerja</label>
+                        <label for="user-username" class="mb-1 block text-xs font-medium text-ink-muted">
+                            Username Login <span class="text-semantic-danger">*</span>
+                        </label>
+                        <input
+                            id="user-username"
+                            v-model="form.username"
+                            type="text"
+                            required
+                            placeholder="Contoh: operator.pataruman"
+                            class="w-full rounded-md border border-hairline px-3 py-1.5 font-mono text-xs focus:border-accent focus:outline-none"
+                        />
+                        <p v-if="formErrors.username" role="alert" class="mt-1 text-xs text-semantic-danger">
+                            {{ formErrors.username[0] }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label for="user-email" class="mb-1 block text-xs font-medium text-ink-muted">
+                            Email Dinas <span class="text-xs text-ink-muted">(Opsional)</span>
+                        </label>
+                        <input
+                            id="user-email"
+                            v-model="form.email"
+                            type="email"
+                            class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs focus:border-accent focus:outline-none"
+                        />
+                        <p v-if="formErrors.email" role="alert" class="mt-1 text-xs text-semantic-danger">
+                            {{ formErrors.email[0] }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label for="user-password" class="mb-1 block text-xs font-medium text-ink-muted">
+                            Kata Sandi
+                            <span v-if="!isEditing" class="text-semantic-danger">*</span>
+                        </label>
+                        <input
+                            id="user-password"
+                            v-model="form.password"
+                            type="password"
+                            :required="!isEditing"
+                            :placeholder="isEditing ? 'Kosongkan jika tidak diubah' : 'Minimal 8 karakter'"
+                            class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs focus:border-accent focus:outline-none"
+                        />
+                        <p v-if="formErrors.password" role="alert" class="mt-1 text-xs text-semantic-danger">
+                            {{ formErrors.password[0] }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label for="user-role" class="mb-1 block text-xs font-medium text-ink-muted">
+                            Peran Sistem <span class="text-semantic-danger">*</span>
+                        </label>
                         <select
-                            :value="selectedUnitProfileId"
-                            class="w-full rounded-md border border-hairline px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-                            @change="selectUnitProfile(unitProfiles.find((u) => String(u.id) === String($event.target.value)))"
+                            id="user-role"
+                            v-model="form.role"
+                            required
+                            class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs focus:border-accent focus:outline-none"
                         >
-                            <option v-for="u in unitProfiles" :key="u.id" :value="u.id">
-                                {{ u.nama_unit }} ({{ u.tipe }})
+                            <option v-for="r in ROLES" :key="r.value" :value="r.value">
+                                {{ r.label }}
                             </option>
                         </select>
+                        <p v-if="formErrors.role" role="alert" class="mt-1 text-xs text-semantic-danger">
+                            {{ formErrors.role[0] }}
+                        </p>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-ink-secondary">Nama Lurah / Camat</label>
-                            <input v-model="unitProfileForm.pejabat_nama" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-ink-secondary">NIP Lurah / Camat</label>
-                            <input v-model="unitProfileForm.pejabat_nip" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="mb-1 block text-xs font-medium text-ink-secondary">Jabatan Penandatangan</label>
-                            <input v-model="unitProfileForm.pejabat_jabatan" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-ink-secondary">Nama Bendahara (BPP / BP)</label>
-                            <input v-model="unitProfileForm.bendahara_nama" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-ink-secondary">NIP Bendahara (BPP / BP)</label>
-                            <input v-model="unitProfileForm.bendahara_nip" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="mb-1 block text-xs font-medium text-ink-secondary">Alamat Kop Surat</label>
-                            <input v-model="unitProfileForm.kop_alamat" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-ink-secondary">Telepon / Email Kop</label>
-                            <input v-model="unitProfileForm.kop_telepon_email" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-xs font-medium text-ink-secondary">Kode Pos</label>
-                            <input v-model="unitProfileForm.kop_kode_pos" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
-                        </div>
+                    <div>
+                        <label for="user-unit" class="mb-1 block text-xs font-medium text-ink-muted">
+                            Unit Kerja <span class="text-semantic-danger">*</span>
+                        </label>
+                        <select
+                            id="user-unit"
+                            v-model="form.unit_kerja_id"
+                            required
+                            class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs focus:border-accent focus:outline-none"
+                        >
+                            <option value="" disabled>Pilih Unit Kerja</option>
+                            <option v-for="unit in units" :key="unit.id" :value="unit.id">
+                                {{ unit.name || unit.nama_unit }}
+                            </option>
+                        </select>
+                        <p v-if="formErrors.unit_kerja_id" role="alert" class="mt-1 text-xs text-semantic-danger">
+                            {{ formErrors.unit_kerja_id[0] }}
+                        </p>
                     </div>
 
-                    <div class="flex justify-end gap-2 border-t border-hairline pt-3">
-                        <GovButton type="button" variant="secondary" size="sm" @click="showUnitProfilesModal = false">
-                            Tutup
-                        </GovButton>
-                        <GovButton type="submit" variant="primary" size="sm" :disabled="savingUnitProfile">
-                            {{ savingUnitProfile ? 'Menyimpan...' : 'Simpan Profil Unit' }}
-                        </GovButton>
+                    <div>
+                        <label for="user-nip" class="mb-1 block text-xs font-medium text-ink-muted">
+                            NIP
+                        </label>
+                        <input
+                            id="user-nip"
+                            v-model="form.nip"
+                            type="text"
+                            class="w-full rounded-md border border-hairline px-3 py-1.5 font-mono text-xs tabular-nums focus:border-accent focus:outline-none"
+                        />
                     </div>
-                </form>
+
+                    <div class="sm:col-span-2">
+                        <label for="user-jabatan" class="mb-1 block text-xs font-medium text-ink-muted">
+                            Jabatan
+                        </label>
+                        <input
+                            id="user-jabatan"
+                            v-model="form.jabatan"
+                            type="text"
+                            class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs focus:border-accent focus:outline-none"
+                        />
+                    </div>
+                </div>
+
+                <!-- Checklist Penugasan Sub-Kegiatan khusus Peran PPTK -->
+                <div
+                    v-if="isPptkRole(form.role)"
+                    class="rounded-md border border-hairline bg-raised p-3"
+                >
+                    <div class="mb-2 flex items-center justify-between">
+                        <span class="text-xs font-semibold text-ink">
+                            Penugasan Sub-Kegiatan PPTK
+                        </span>
+                        <span class="font-mono text-xs tabular-nums text-ink-muted">
+                            {{ form.sub_kegiatan_codes.length }} dipilih
+                        </span>
+                    </div>
+
+                    <div v-if="loadingSubActivities" class="py-2 text-xs text-ink-muted">
+                        Memuat daftar sub-kegiatan unit...
+                    </div>
+                    <div
+                        v-else-if="subActivities.length === 0"
+                        class="py-2 text-xs text-ink-muted"
+                    >
+                        Belum ada sub-kegiatan RAK pada unit kerja ini.
+                    </div>
+                    <div v-else class="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                        <label
+                            v-for="sa in subActivities"
+                            :key="sa.kode_sub_kegiatan"
+                            class="flex cursor-pointer items-start gap-2 rounded border border-hairline bg-surface px-2.5 py-1.5 text-xs hover:bg-raised"
+                        >
+                            <input
+                                type="checkbox"
+                                :checked="form.sub_kegiatan_codes.includes(sa.kode_sub_kegiatan)"
+                                class="mt-0.5 rounded border-hairline text-ink focus:ring-accent"
+                                @change="toggleSubKegiatan(sa.kode_sub_kegiatan)"
+                            />
+                            <div>
+                                <div class="font-mono text-xs font-semibold tabular-nums text-ink">
+                                    {{ sa.kode_sub_kegiatan }}
+                                </div>
+                                <div class="text-xs text-ink">
+                                    {{ sa.nama_sub_kegiatan }}
+                                </div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+            </form>
+
+            <template #footer>
+                <GovButton type="button" variant="secondary" size="sm" @click="closeFormModal">
+                    Batal
+                </GovButton>
+                <GovButton type="submit" form="user-form" variant="primary" size="sm" :disabled="saving">
+                    {{ saving ? 'Menyimpan...' : isEditing ? 'Simpan Perubahan' : 'Simpan Pengguna' }}
+                </GovButton>
+            </template>
+        </GovModal>
+
+        <!-- Modal Sinkronisasi Pejabat & Kop Surat Unit Kerja -->
+        <GovModal
+            :show="showUnitProfilesModal"
+            max-width="2xl"
+            @close="showUnitProfilesModal = false"
+        >
+            <template #header>
+                <div>
+                    <h2 class="text-sm font-bold text-ink">
+                        Pejabat Penandatangan &amp; Kop Surat Unit
+                    </h2>
+                    <p class="text-xs text-ink-muted">
+                        Digunakan otomatis pada kop surat dan kolom tanda tangan PDF SPPD.
+                    </p>
+                </div>
+            </template>
+
+            <div v-if="loadingUnitProfiles" aria-busy="true" class="space-y-3">
+                <GovSkeleton class="h-10 w-full rounded-md" />
+                <GovSkeleton class="h-32 w-full rounded-md" />
             </div>
-        </div>
+
+            <form v-else id="unit-profile-form" class="space-y-3" @submit.prevent="submitUnitProfile">
+                <div>
+                    <label for="profile-unit-select" class="mb-1 block text-xs font-medium text-ink-secondary">Pilih Unit Kerja</label>
+                    <select
+                        id="profile-unit-select"
+                        :value="selectedUnitProfileId"
+                        class="w-full rounded-md border border-hairline px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                        @change="selectUnitProfile(unitProfiles.find((u) => String(u.id) === String($event.target.value)))"
+                    >
+                        <option v-for="u in unitProfiles" :key="u.id" :value="u.id">
+                            {{ u.nama_unit }} ({{ u.tipe }})
+                        </option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="profile-pejabat-nama" class="mb-1 block text-xs font-medium text-ink-secondary">Nama Lurah / Camat</label>
+                        <input id="profile-pejabat-nama" v-model="unitProfileForm.pejabat_nama" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                    </div>
+                    <div>
+                        <label for="profile-pejabat-nip" class="mb-1 block text-xs font-medium text-ink-secondary">NIP Lurah / Camat</label>
+                        <input id="profile-pejabat-nip" v-model="unitProfileForm.pejabat_nip" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="profile-pejabat-jabatan" class="mb-1 block text-xs font-medium text-ink-secondary">Jabatan Penandatangan</label>
+                        <input id="profile-pejabat-jabatan" v-model="unitProfileForm.pejabat_jabatan" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                    </div>
+                    <div>
+                        <label for="profile-bendahara-nama" class="mb-1 block text-xs font-medium text-ink-secondary">Nama Bendahara (BPP / BP)</label>
+                        <input id="profile-bendahara-nama" v-model="unitProfileForm.bendahara_nama" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                    </div>
+                    <div>
+                        <label for="profile-bendahara-nip" class="mb-1 block text-xs font-medium text-ink-secondary">NIP Bendahara (BPP / BP)</label>
+                        <input id="profile-bendahara-nip" v-model="unitProfileForm.bendahara_nip" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="profile-kop-alamat" class="mb-1 block text-xs font-medium text-ink-secondary">Alamat Kop Surat</label>
+                        <input id="profile-kop-alamat" v-model="unitProfileForm.kop_alamat" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                    </div>
+                    <div>
+                        <label for="profile-kop-telp" class="mb-1 block text-xs font-medium text-ink-secondary">Telepon / Email Kop</label>
+                        <input id="profile-kop-telp" v-model="unitProfileForm.kop_telepon_email" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                    </div>
+                    <div>
+                        <label for="profile-kop-pos" class="mb-1 block text-xs font-medium text-ink-secondary">Kode Pos</label>
+                        <input id="profile-kop-pos" v-model="unitProfileForm.kop_kode_pos" type="text" class="w-full rounded-md border border-hairline px-3 py-1.5 text-xs text-ink" />
+                    </div>
+                </div>
+            </form>
+
+            <template #footer>
+                <GovButton type="button" variant="secondary" size="sm" @click="showUnitProfilesModal = false">
+                    Tutup
+                </GovButton>
+                <GovButton type="submit" form="unit-profile-form" variant="primary" size="sm" :disabled="savingUnitProfile || loadingUnitProfiles">
+                    {{ savingUnitProfile ? 'Menyimpan...' : 'Simpan Profil Unit' }}
+                </GovButton>
+            </template>
+        </GovModal>
     </GovAppLayout>
 </template>
