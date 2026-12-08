@@ -4,9 +4,11 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovBadge from '@/Components/UI/GovBadge.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
+import GovPagination from '@/Components/UI/GovPagination.vue';
 import { sppdAssignmentService } from '@/Services/sppdAssignmentService';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
+import { useTableQuery } from '@/Composables/useTableQuery';
 import { Plus, Search, FileText, Eye, Trash2 } from 'lucide-vue-next';
 
 const page = usePage();
@@ -14,12 +16,8 @@ const currentUser = computed(() => page.props.auth?.user || {});
 const isReadOnly = computed(() => Boolean(currentUser.value?.is_read_only) || ['LURAH', 'KPA', 'PPTK_KEL'].includes(currentUser.value?.role));
 
 const items = ref([]);
-const pagination = ref({ current_page: 1, last_page: 1, total: 0 });
-const loading = ref(false);
+const pagination = ref({ current_page: 1, last_page: 1, from: 0, to: 0, total: 0, per_page: 15 });
 const errorMsg = ref('');
-
-const searchQuery = ref('');
-const filterStatus = ref('');
 
 const toast = useToast();
 const { confirm } = useConfirm();
@@ -30,28 +28,46 @@ const statusVariant = (status) => {
   return 'neutral';
 };
 
-async function fetchAssignments(pageNumber = 1) {
-  loading.value = true;
+async function fetchAssignments(params) {
   errorMsg.value = '';
   try {
-    const params = { page: pageNumber, per_page: 15 };
-    if (searchQuery.value.trim()) params.search = searchQuery.value.trim();
-    if (filterStatus.value) params.status = filterStatus.value;
-
     const res = await sppdAssignmentService.list(params);
-    items.value = res.data ?? [];
+    const total = res.total ?? 0;
+    const lastPage = res.last_page ?? 1;
+    const currentPage = res.current_page ?? 1;
+    const rows = res.data ?? [];
+
+    if (total > 0 && rows.length === 0 && currentPage > lastPage) {
+      setPage(lastPage);
+      return;
+    }
+
+    items.value = rows;
     pagination.value = {
-      current_page: res.current_page ?? 1,
-      last_page: res.last_page ?? 1,
-      total: res.total ?? 0,
+      current_page: currentPage,
+      last_page: lastPage,
+      from: res.from ?? 0,
+      to: res.to ?? 0,
+      total,
+      per_page: res.per_page ?? params.per_page ?? 15,
     };
   } catch {
     errorMsg.value = 'Gagal memuat daftar penugasan SPPD.';
     toast.error(errorMsg.value);
-  } finally {
-    loading.value = false;
   }
 }
+
+const {
+  state: queryState,
+  isLoading: loading,
+  executeQuery,
+  setPage,
+  setPerPage,
+  resetFilters,
+} = useTableQuery({
+  initialFilters: { status: '' },
+  onFetch: fetchAssignments,
+});
 
 async function handleDelete(item) {
   await confirm({
@@ -62,12 +78,12 @@ async function handleDelete(item) {
     onConfirm: async () => {
       await sppdAssignmentService.remove(item.id);
       toast.success('Penugasan SPPD berhasil dihapus.');
-      await fetchAssignments(pagination.value.current_page);
+      await executeQuery({ replace: true });
     },
   });
 }
 
-onMounted(() => fetchAssignments(1));
+onMounted(() => executeQuery({ replace: true }));
 </script>
 
 <template>
@@ -94,7 +110,7 @@ onMounted(() => fetchAssignments(1));
       <!-- Filter -->
       <form
         class="bg-surface border border-hairline rounded-xl p-4 grid grid-cols-1 md:grid-cols-4 gap-3 items-end"
-        @submit.prevent="fetchAssignments(1)"
+        @submit.prevent="queryState.page = 1; executeQuery({ replace: true })"
       >
         <div class="md:col-span-2">
           <label for="sppd-assign-search" class="block text-xs font-medium text-ink-secondary mb-1">
@@ -104,7 +120,7 @@ onMounted(() => fetchAssignments(1));
             <Search class="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               id="sppd-assign-search"
-              v-model="searchQuery"
+              v-model="queryState.search"
               type="text"
               placeholder="Kata kunci..."
               class="w-full h-9 pl-8 pr-3 text-xs bg-canvas border border-hairline rounded-lg text-ink focus:ring-2 focus:ring-accent"
@@ -116,7 +132,7 @@ onMounted(() => fetchAssignments(1));
           <label for="sppd-assign-status" class="block text-xs font-medium text-ink-secondary mb-1">Status</label>
           <select
             id="sppd-assign-status"
-            v-model="filterStatus"
+            v-model="queryState.filters.status"
             class="w-full h-9 px-3 text-xs bg-canvas border border-hairline rounded-lg text-ink focus:ring-2 focus:ring-accent"
           >
             <option value="">Semua Status</option>
@@ -132,7 +148,7 @@ onMounted(() => fetchAssignments(1));
             type="button"
             variant="secondary"
             size="sm"
-            @click="searchQuery = ''; filterStatus = ''; fetchAssignments(1)"
+            @click="resetFilters()"
           >
             Reset
           </GovButton>
@@ -143,7 +159,7 @@ onMounted(() => fetchAssignments(1));
       <div class="bg-surface border border-hairline rounded-xl overflow-hidden">
         <div v-if="errorMsg" class="p-6 text-center space-y-2">
           <p class="text-xs text-semantic-danger">{{ errorMsg }}</p>
-          <GovButton size="sm" variant="secondary" @click="fetchAssignments(1)">Muat Ulang</GovButton>
+          <GovButton size="sm" variant="secondary" @click="executeQuery({ replace: true })">Muat Ulang</GovButton>
         </div>
 
         <template v-else>
@@ -264,34 +280,12 @@ onMounted(() => fetchAssignments(1));
           </div>
         </template>
 
-        <div
-          v-if="pagination.last_page > 1"
-          class="flex items-center justify-between px-4 py-3 border-t border-hairline bg-canvas text-xs text-ink-secondary"
-        >
-          <span>
-            Halaman <strong class="text-ink">{{ pagination.current_page }}</strong> dari
-            <strong class="text-ink">{{ pagination.last_page }}</strong>
-            ({{ pagination.total }} penugasan)
-          </span>
-          <div class="flex items-center gap-2">
-            <GovButton
-              variant="secondary"
-              size="sm"
-              :disabled="pagination.current_page <= 1 || loading"
-              @click="fetchAssignments(pagination.current_page - 1)"
-            >
-              Sebelumnya
-            </GovButton>
-            <GovButton
-              variant="secondary"
-              size="sm"
-              :disabled="pagination.current_page >= pagination.last_page || loading"
-              @click="fetchAssignments(pagination.current_page + 1)"
-            >
-              Berikutnya
-            </GovButton>
-          </div>
-        </div>
+        <GovPagination
+          :paginator="pagination"
+          :loading="loading"
+          @page-change="setPage"
+          @per-page-change="setPerPage"
+        />
       </div>
     </div>
   </GovAppLayout>
