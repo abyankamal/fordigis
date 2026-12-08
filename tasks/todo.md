@@ -36,13 +36,13 @@
 **Description:** Membuat komponen UI pagination yang *transport-agnostic* di `resources/js/Components/UI/GovPagination.vue` menggunakan `<button>` dan emit event, lengkap dengan info jumlah data, selector `per_page` (`[10, 15, 25, 50, 100]`), dan label Bahasa Indonesia.
 
 **Acceptance criteria:**
-- [ ] Komponen menerima prop `paginator` standar Laravel dan memancarkan `@page-change(page)` serta `@per-page-change(perPage)`.
-- [ ] Menampilkan teks *"Menampilkan X–Y dari Z data"* dan selector `per_page` tetap tampil meskipun `last_page <= 1`.
-- [ ] Label navigasi menggunakan Bahasa Indonesia (*"Sebelumnya"*, *"Berikutnya"*) dan responsif di layar kecil.
+- [x] Komponen menerima prop `paginator` standar Laravel dan memancarkan `@page-change(page)` serta `@per-page-change(perPage)`.
+- [x] Menampilkan teks *"Menampilkan X–Y dari Z data"* dan selector `per_page` tetap tampil meskipun `last_page <= 1`.
+- [x] Label navigasi menggunakan Bahasa Indonesia (*"Sebelumnya"*, *"Berikutnya"*) dan responsif di layar kecil.
 
 **Verification:**
-- [ ] Build succeeds: `docker compose exec sitaliti.app npm run build`
-- [ ] Manual check: Tidak ada hardcoded Inertia `<Link>` atau import path huruf kecil yang salah.
+- [x] Build succeeds: `docker compose exec sitaliti.app npm run build`
+- [x] Manual check: Tidak ada hardcoded Inertia `<Link>` atau import path huruf kecil yang salah.
 
 **Dependencies:** None (dapat dikerjakan paralel dengan Task 1)
 
