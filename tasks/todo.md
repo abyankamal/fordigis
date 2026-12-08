@@ -57,13 +57,13 @@
 **Description:** Membuat composable `resources/js/Composables/useTableQuery.js` yang menyinkronkan `search`, `filters`, `per_page`, dan `page` dengan URL untuk kedua mode (Inertia `router.get` maupun Axios/callback).
 
 **Acceptance criteria:**
-- [ ] Mendukung mode Inertia (`router.get` dengan opsi `only`, `preserveState: true`, `preserveScroll: true`) dan mode callback/Axios (`onFetch`).
-- [ ] Otomatis me-reset `page` ke `1` ketika `search`, `filters`, atau `per_page` berubah.
-- [ ] Menggunakan `replace: true` hanya saat `search`/`filters` berubah; `replace: false` saat `page` berubah agar tombol *Back/Forward* browser bekerja.
-- [ ] Mendukung `debounce` (default `400ms`) dan expose state `isLoading`.
+- [x] Mendukung mode Inertia (`router.get` dengan opsi `only`, `preserveState: true`, `preserveScroll: true`) dan mode callback/Axios (`onFetch`).
+- [x] Otomatis me-reset `page` ke `1` ketika `search`, `filters`, atau `per_page` berubah.
+- [x] Menggunakan `replace: true` hanya saat `search`/`filters` berubah; `replace: false` saat `page` berubah agar tombol *Back/Forward* browser bekerja.
+- [x] Mendukung `debounce` (default `400ms`) dan expose state `isLoading`.
 
 **Verification:**
-- [ ] Build succeeds: `docker compose exec sitaliti.app npm run build`
+- [x] Build succeeds: `docker compose exec sitaliti.app npm run build`
 
 **Dependencies:** None (dapat dikerjakan paralel dengan Task 1 & 2)
 

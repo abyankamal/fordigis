@@ -1,0 +1,152 @@
+import { reactive, ref, watch } from 'vue';
+import { router } from '@inertiajs/vue3';
+
+/**
+ * Composable untuk mengelola query tabel (search, filters, page, per_page)
+ * dengan sinkronisasi URL untuk mode Inertia (router.get) maupun Axios (onFetch).
+ */
+export function useTableQuery(options = {}) {
+    const {
+        url = null,
+        only = [],
+        initialFilters = {},
+        defaultPerPage = 15,
+        debounceMs = 400,
+        onFetch = null,
+    } = options;
+
+    const searchParams =
+        typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+
+    const state = reactive({
+        search: initialFilters.search ?? searchParams.get('search') ?? '',
+        page: Number(initialFilters.page ?? searchParams.get('page') ?? 1) || 1,
+        per_page: Number(initialFilters.per_page ?? searchParams.get('per_page') ?? defaultPerPage) || defaultPerPage,
+        filters: { ...initialFilters },
+    });
+
+    delete state.filters.search;
+    delete state.filters.page;
+    delete state.filters.per_page;
+
+    const isLoading = ref(false);
+    let searchTimer = null;
+
+    function buildQueryParams() {
+        const raw = {
+            ...state.filters,
+            search: state.search,
+            page: state.page,
+            per_page: state.per_page,
+        };
+
+        return Object.fromEntries(
+            Object.entries(raw).filter(([, value]) => value !== '' && value !== null && value !== undefined),
+        );
+    }
+
+    function syncBrowserUrl(params, replace) {
+        if (typeof window === 'undefined') {
+            return;
+        }
+
+        const qs = new URLSearchParams(params).toString();
+        const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+
+        if (replace) {
+            window.history.replaceState({}, '', nextUrl);
+        } else {
+            window.history.pushState({}, '', nextUrl);
+        }
+    }
+
+    async function executeQuery({ replace = false } = {}) {
+        const params = buildQueryParams();
+
+        if (typeof onFetch === 'function') {
+            syncBrowserUrl(params, replace);
+            isLoading.value = true;
+            try {
+                await onFetch(params);
+            } finally {
+                isLoading.value = false;
+            }
+            return;
+        }
+
+        const targetUrl = url ?? (typeof window !== 'undefined' ? window.location.pathname : '/');
+
+        router.get(targetUrl, params, {
+            preserveState: true,
+            preserveScroll: true,
+            replace,
+            ...(only.length > 0 ? { only } : {}),
+            onStart: () => {
+                isLoading.value = true;
+            },
+            onFinish: () => {
+                isLoading.value = false;
+            },
+        });
+    }
+
+    watch(
+        () => state.search,
+        () => {
+            if (searchTimer) {
+                clearTimeout(searchTimer);
+            }
+            searchTimer = setTimeout(() => {
+                state.page = 1;
+                executeQuery({ replace: true });
+            }, debounceMs);
+        },
+    );
+
+    watch(
+        () => state.filters,
+        () => {
+            state.page = 1;
+            executeQuery({ replace: true });
+        },
+        { deep: true },
+    );
+
+    function setPage(page) {
+        const nextPage = Number(page);
+        if (Number.isNaN(nextPage) || nextPage < 1 || nextPage === state.page) {
+            return;
+        }
+        state.page = nextPage;
+        executeQuery({ replace: false });
+    }
+
+    function setPerPage(perPage) {
+        const nextPerPage = Number(perPage);
+        if (Number.isNaN(nextPerPage) || nextPerPage < 1 || nextPerPage === state.per_page) {
+            return;
+        }
+        state.per_page = nextPerPage;
+        state.page = 1;
+        executeQuery({ replace: true });
+    }
+
+    function resetFilters() {
+        state.search = '';
+        Object.keys(state.filters).forEach((key) => {
+            state.filters[key] = '';
+        });
+        state.page = 1;
+        executeQuery({ replace: true });
+    }
+
+    return {
+        state,
+        isLoading,
+        buildQueryParams,
+        executeQuery,
+        setPage,
+        setPerPage,
+        resetFilters,
+    };
+}
