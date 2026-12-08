@@ -41,18 +41,7 @@ class ReceiptWorkflowService
             }
 
             $this->sppdService->validateReadyForSubmission($kuitansi);
-
-            $nominalBruto = (float) $kuitansi->nominal_bruto;
-            $totalPajak = (float) $kuitansi->total_pajak;
-            $nominalNeto = (float) $kuitansi->nominal_neto;
-
-            if ($nominalBruto <= 0) {
-                throw new InvalidArgumentException('Nominal bruto kuitansi harus lebih besar dari 0 sebelum diajukan.');
-            }
-
-            if ($totalPajak < 0 || $totalPajak > $nominalBruto || $nominalNeto < 0) {
-                throw new InvalidArgumentException('Total pajak tidak valid: tidak boleh negatif atau melebihi nominal bruto.');
-            }
+            $this->validateAmountsBeforeSubmission($kuitansi);
 
             $kuitansi->update([
                 'status' => 'MENUNGGU_VERIFIKASI',
@@ -92,18 +81,7 @@ class ReceiptWorkflowService
             }
 
             $this->sppdService->validateReadyForSubmission($kuitansi);
-
-            $nominalBruto = (float) $kuitansi->nominal_bruto;
-            $totalPajak = (float) $kuitansi->total_pajak;
-            $nominalNeto = (float) $kuitansi->nominal_neto;
-
-            if ($nominalBruto <= 0) {
-                throw new InvalidArgumentException('Nominal bruto kuitansi harus lebih besar dari 0 sebelum diajukan.');
-            }
-
-            if ($totalPajak < 0 || $totalPajak > $nominalBruto || $nominalNeto < 0) {
-                throw new InvalidArgumentException('Total pajak tidak valid: tidak boleh negatif atau melebihi nominal bruto.');
-            }
+            $this->validateAmountsBeforeSubmission($kuitansi);
 
             $statusLama = $kuitansi->status;
 
@@ -151,7 +129,7 @@ class ReceiptWorkflowService
                 return $kuitansi;
             }
 
-            $isDirectToVerification = in_array($actor?->role, ['PPTK_KEC', 'BP'], true);
+            $isDirectToVerification = (bool) $actor?->canSubmitDirectToVerification();
             $targetStatus = $isDirectToVerification ? 'MENUNGGU_VERIFIKASI' : 'MENUNGGU_PPTK';
             $auditAction = $isDirectToVerification ? 'SUBMITTED_TO_VERIFICATION' : 'SUBMITTED_TO_PPTK';
             $auditNote = $isDirectToVerification
@@ -347,5 +325,20 @@ class ReceiptWorkflowService
 
             return $kuitansi;
         });
+    }
+
+    private function validateAmountsBeforeSubmission(Kuitansi $kuitansi): void
+    {
+        $nominalBruto = (float) $kuitansi->nominal_bruto;
+        $totalPajak = (float) $kuitansi->total_pajak;
+        $nominalNeto = (float) $kuitansi->nominal_neto;
+
+        if ($nominalBruto <= 0) {
+            throw new InvalidArgumentException('Nominal bruto kuitansi harus lebih besar dari 0 sebelum diajukan.');
+        }
+
+        if ($totalPajak < 0 || $totalPajak > $nominalBruto || $nominalNeto < 0) {
+            throw new InvalidArgumentException('Total pajak tidak valid: tidak boleh negatif atau melebihi nominal bruto.');
+        }
     }
 }

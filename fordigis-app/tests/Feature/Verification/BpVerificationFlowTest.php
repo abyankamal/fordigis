@@ -151,6 +151,23 @@ class BpVerificationFlowTest extends TestCase
             'action' => 'SUBMITTED_TO_VERIFICATION',
             'status_baru' => 'MENUNGGU_VERIFIKASI',
         ]);
+
+        $kas = AnggaranKasBulanan::where('anggaran_rekening_id', $this->rekKecamatan->id)
+            ->where('bulan', 2)
+            ->firstOrFail();
+        $this->assertEquals(200000, (float) $kas->terkunci_bulan);
+
+        $revisiMayor = $this->createDraftWithAttachment($this->bp, $this->rekKecamatan, 'KW-BP-GATE-02');
+        $revisiMayor->update(['status' => 'REVISI_MAYOR']);
+
+        $this->actingAs($this->bp)
+            ->postJson("/api/v1/receipts/{$revisiMayor->id}/submit")
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'MENUNGGU_VERIFIKASI');
+
+        $revisiMayor->refresh();
+        $this->assertNull($revisiMayor->qr_token);
+        $this->assertNull($revisiMayor->verifikator_id);
     }
 
     public function test_self_approval_guard_blocks_bp_verifikator_and_sekmat(): void

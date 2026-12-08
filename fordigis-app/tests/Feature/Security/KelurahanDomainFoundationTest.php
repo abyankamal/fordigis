@@ -382,6 +382,13 @@ class KelurahanDomainFoundationTest extends TestCase
         $this->assertTrue($sekmat->canInputRekening($rekening));
         $this->assertTrue($sekmat->canVerifyReceipt());
         $this->assertTrue($sekmat->canAutoFinalizeReceipt());
+
+        $bp = User::factory()->create([
+            'role' => 'BP',
+            'unit_kerja_id' => $this->kecamatan->id,
+        ]);
+        $this->assertFalse($bp->canAutoFinalizeReceipt());
+        $this->assertTrue($bp->canVerifyReceipt());
     }
 
     public function test_pptk_crud_and_delete_boundaries_and_kecamatan_sppd_isolation(): void

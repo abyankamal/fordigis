@@ -321,6 +321,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Apakah kuitansi yang diajukan pengguna langsung masuk ke antrean verifikasi (tanpa lewat PPTK).
+     */
+    public function canSubmitDirectToVerification(): bool
+    {
+        return in_array($this->role, ['PPTK_KEC', 'BP'], true);
+    }
+
+    /**
      * Apakah pengguna berwenang memverifikasi kuitansi BPP Kelurahan.
      */
     public function canVerifyReceipt(): bool
