@@ -249,6 +249,10 @@ class VerificationService implements VerificationServiceInterface
         return DB::transaction(function () use ($kuitansiId, $action, $notes, $checklistResults, $verifierUserId) {
             $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($kuitansiId, lockForUpdate: true);
 
+            if ((string) $kuitansi->user_id === (string) $verifierUserId) {
+                throw new InvalidArgumentException('Pembuat kuitansi tidak diperbolehkan memverifikasi kuitansinya sendiri.');
+            }
+
             // Anti-bypass guard: Kuitansi harus disetujui PPTK (dan diotorisasi Lurah untuk Kelurahan) terlebih dahulu sebelum diverifikasi
             if (in_array($kuitansi->status, ['DRAFT', 'MENUNGGU_PPTK'], true)) {
                 throw new InvalidArgumentException('Kuitansi harus disetujui oleh PPTK terlebih dahulu sebelum dapat diverifikasi.');
