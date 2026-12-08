@@ -5,6 +5,7 @@ import { Download, Plus, Search, RotateCcw, User, FileText } from 'lucide-vue-ne
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovBadge from '@/Components/UI/GovBadge.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
+import GovPagination from '@/Components/UI/GovPagination.vue';
 import ReceiptDetailDrawer from '@/Pages/Receipts/Partials/ReceiptDetailDrawer.vue';
 import { formatRupiah } from '@/Utils/currency';
 import { formatTanggalIndo, NAMA_BULAN } from '@/Utils/date';
@@ -149,11 +150,10 @@ const kategoriOptions = [
 // Eksekusi Partial Reload via Inertia
 let searchDebounceTimeout = null;
 const isFiltering = ref(false);
+const selectedPerPage = ref(props.receipts?.per_page || 15);
 
-function applyFilter() {
-    if (dateRangeError.value) return;
-
-    router.get(route('receipts.index'), {
+function buildFilterParams() {
+    return {
         status: activeTab.value || undefined,
         unit_kerja_id: selectedUnit.value || undefined,
         kategori_belanja: selectedKategori.value || undefined,
@@ -163,13 +163,44 @@ function applyFilter() {
         tanggal_dari: tanggalDari.value || undefined,
         tanggal_sampai: tanggalSampai.value || undefined,
         search: searchQuery.value || undefined,
+        per_page: selectedPerPage.value || undefined,
+    };
+}
+
+function applyFilter() {
+    if (dateRangeError.value) return;
+
+    router.get(route('receipts.index'), {
+        ...buildFilterParams(),
+        page: 1,
     }, {
         preserveState: true,
         preserveScroll: true,
+        replace: true,
         only: ['receipts', 'tabCounts'],
         onStart: () => { isFiltering.value = true; },
         onFinish: () => { isFiltering.value = false; },
     });
+}
+
+function handlePageChange(nextPage) {
+    if (dateRangeError.value) return;
+
+    router.get(route('receipts.index'), {
+        ...buildFilterParams(),
+        page: nextPage,
+    }, {
+        preserveState: true,
+        preserveScroll: true,
+        only: ['receipts'],
+        onStart: () => { isFiltering.value = true; },
+        onFinish: () => { isFiltering.value = false; },
+    });
+}
+
+function handlePerPageChange(nextPerPage) {
+    selectedPerPage.value = nextPerPage;
+    applyFilter();
 }
 
 function handleTabChange(tabKey) {
@@ -612,34 +643,12 @@ function openReceiptDetail(receipt) {
                 </div>
 
                 <!-- Pagination Footer -->
-                <div v-if="receipts.links && receipts.links.length > 3" class="px-4 py-3 bg-canvas border-t border-hairline flex flex-wrap items-center justify-between gap-2">
-                    <div class="text-xs text-ink-muted tabular-nums">
-                        Menampilkan <span class="font-medium text-ink">{{ receipts.from || 0 }}</span> s.d. <span class="font-medium text-ink">{{ receipts.to || 0 }}</span> dari total <span class="font-medium text-ink">{{ receipts.total || 0 }}</span> kuitansi
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-1">
-                        <!-- Aman: link.label berasal murni dari paginator bawaan Laravel (&laquo; / &raquo;), bukan input pengguna -->
-                        <template v-for="(link, i) in receipts.links" :key="i">
-                            <Link
-                                v-if="link.url"
-                                :href="link.url"
-                                preserve-scroll
-                                preserve-state
-                                :only="['receipts']"
-                                :aria-current="link.active ? 'page' : undefined"
-                                :aria-label="i === 0 ? 'Halaman sebelumnya' : (i === receipts.links.length - 1 ? 'Halaman berikutnya' : `Halaman ${link.label}`)"
-                                class="px-3 py-1.5 text-xs rounded-md font-medium transition-colors duration-150 ease-unslop"
-                                :class="link.active ? 'bg-accent text-white' : 'bg-surface text-ink-secondary border border-hairline hover:bg-raised'"
-                                v-html="link.label"
-                            />
-                            <span
-                                v-else
-                                class="px-3 py-1 text-xs rounded-md font-medium bg-raised text-ink-muted cursor-not-allowed"
-                                v-html="link.label"
-                            />
-                        </template>
-                    </div>
-                </div>
+                <GovPagination
+                    :paginator="receipts"
+                    :loading="isFiltering"
+                    @page-change="handlePageChange"
+                    @per-page-change="handlePerPageChange"
+                />
             </div>
         </div>
 
