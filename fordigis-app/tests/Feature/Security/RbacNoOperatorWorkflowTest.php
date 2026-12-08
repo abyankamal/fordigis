@@ -169,17 +169,17 @@ class RbacNoOperatorWorkflowTest extends TestCase
             ->postJson("/api/v1/receipts/{$draftBpp->id}/submit")
             ->assertStatus(403);
 
-        // BP Kecamatan input & submit di Kecamatan -> langsung LOLOS_VERIFIKASI + verifikator_id + qr_token
+        // BP Kecamatan input & submit di Kecamatan -> wajib MENUNGGU_VERIFIKASI (tidak auto-finalize)
         $draftBp = $this->createDraftWithAttachment($this->bpKecamatan, $this->rekKecamatan, 'KW-BP-AUTO');
         $res = $this->actingAs($this->bpKecamatan)
             ->postJson("/api/v1/receipts/{$draftBp->id}/submit");
 
         $res->assertStatus(200)
-            ->assertJsonPath('data.status', 'LOLOS_VERIFIKASI');
+            ->assertJsonPath('data.status', 'MENUNGGU_VERIFIKASI');
 
         $draftBp->refresh();
-        $this->assertEquals($this->bpKecamatan->id, $draftBp->verifikator_id);
-        $this->assertNotNull($draftBp->qr_token);
+        $this->assertNull($draftBp->verifikator_id);
+        $this->assertNull($draftBp->qr_token);
     }
 
     public function test_kasubag_keuangan_can_input_cross_unit_and_auto_finalizes(): void
