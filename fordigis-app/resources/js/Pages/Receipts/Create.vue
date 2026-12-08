@@ -158,7 +158,11 @@ const totalNilaiBelanja = computed(() => {
 
 let taxDebounce = null;
 async function refreshTaxPreview() {
-    if (!budgetContext.value?.account?.id || totalNilaiBelanja.value <= 0) {
+    const validItems = (form.value.items || []).filter(
+        (item) => String(item.nama_barang || '').trim() !== '' && Number(item.volume || 0) * Number(item.harga_satuan || 0) > 0,
+    );
+
+    if (!budgetContext.value?.account?.id || totalNilaiBelanja.value <= 0 || validItems.length === 0) {
         validationResult.value = null;
         return;
     }
@@ -175,7 +179,7 @@ async function refreshTaxPreview() {
             golongan_asn: categoryCode.value === 'B.3' ? form.value.golongan_asn : null,
             is_sewa_kendaraan: categoryCode.value === 'B.4' ? form.value.is_sewa_kendaraan : false,
             is_pkp: ['B.1', 'B.5', 'B.6'].includes(categoryCode.value) ? form.value.is_pkp : true,
-            items: form.value.items,
+            items: validItems,
         });
     } catch {
         toast.warning('Simulasi Pajak Tertunda', 'Gagal memperbarui simulasi pajak dari server. Coba ubah nilai atau simpan sebagai draft.');
