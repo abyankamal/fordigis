@@ -127,7 +127,7 @@ class ReceiptWorkflowService
                 return $kuitansi;
             }
 
-            $isDirectToVerification = $actor?->role === 'PPTK_KEC';
+            $isDirectToVerification = in_array($actor?->role, ['PPTK_KEC', 'BP'], true);
             $targetStatus = $isDirectToVerification ? 'MENUNGGU_VERIFIKASI' : 'MENUNGGU_PPTK';
             $auditAction = $isDirectToVerification ? 'SUBMITTED_TO_VERIFICATION' : 'SUBMITTED_TO_PPTK';
             $auditNote = $isDirectToVerification

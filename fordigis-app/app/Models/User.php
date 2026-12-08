@@ -317,7 +317,7 @@ class User extends Authenticatable
      */
     public function canAutoFinalizeReceipt(): bool
     {
-        return $this->role === 'BP' || $this->isVerifierSkpdRole();
+        return $this->isVerifierSkpdRole();
     }
 
     /**
