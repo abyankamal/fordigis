@@ -22,5 +22,6 @@ yarn-error.log
 /.vscode
 /.zed
 /
+/tasks
 # Internal planning tasks (local only)
 /tasks
