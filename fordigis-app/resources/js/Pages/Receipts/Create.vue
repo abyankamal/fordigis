@@ -769,7 +769,7 @@ async function handleSubmitDraft(andSubmit = true) {
                         </div>
 
                         <p class="text-xs text-ink-muted pt-1 leading-tight">
-                            *Simulasi dihitung langsung oleh mesin pajak backend (<span class="font-mono">/api/v1/receipts/validate-draft</span>).
+                            *Simulasi dihitung langsung oleh mesin pajak.
                         </p>
                     </div>
                 </div>
