@@ -42,6 +42,18 @@ class ReceiptWorkflowService
 
             $this->sppdService->validateReadyForSubmission($kuitansi);
 
+            $nominalBruto = (float) $kuitansi->nominal_bruto;
+            $totalPajak = (float) $kuitansi->total_pajak;
+            $nominalNeto = (float) $kuitansi->nominal_neto;
+
+            if ($nominalBruto <= 0) {
+                throw new InvalidArgumentException('Nominal bruto kuitansi harus lebih besar dari 0 sebelum diajukan.');
+            }
+
+            if ($totalPajak < 0 || $totalPajak > $nominalBruto || $nominalNeto < 0) {
+                throw new InvalidArgumentException('Total pajak tidak valid: tidak boleh negatif atau melebihi nominal bruto.');
+            }
+
             $kuitansi->update([
                 'status' => 'MENUNGGU_VERIFIKASI',
             ]);
@@ -80,6 +92,18 @@ class ReceiptWorkflowService
             }
 
             $this->sppdService->validateReadyForSubmission($kuitansi);
+
+            $nominalBruto = (float) $kuitansi->nominal_bruto;
+            $totalPajak = (float) $kuitansi->total_pajak;
+            $nominalNeto = (float) $kuitansi->nominal_neto;
+
+            if ($nominalBruto <= 0) {
+                throw new InvalidArgumentException('Nominal bruto kuitansi harus lebih besar dari 0 sebelum diajukan.');
+            }
+
+            if ($totalPajak < 0 || $totalPajak > $nominalBruto || $nominalNeto < 0) {
+                throw new InvalidArgumentException('Total pajak tidak valid: tidak boleh negatif atau melebihi nominal bruto.');
+            }
 
             $statusLama = $kuitansi->status;
 
