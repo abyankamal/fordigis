@@ -34,14 +34,14 @@
 4. Hapus dead check `$validated['sppd_peserta']` di `ReceiptApiController::validateDraft()` dan parameter tak terpakai `?int $ignoreKuitansiId = null` di `ReceiptService::prepareAttachments()`.
 
 **Acceptance criteria:**
-- [ ] `TaxCalculationService::calculateTax()` melempar `\InvalidArgumentException` saat `pph21_custom_rate < 0` atau `> 1`.
-- [ ] `VerificationService::getQueue()` mengembalikan `[]` saat user tidak ditemukan.
-- [ ] String `"false"` pada multipart request untuk `is_pkp`, `is_sewa_kendaraan`, dan `is_cukup_kuitansi` dievaluasi sebagai `false`.
-- [ ] Dead code di `validateDraft()` dan `prepareAttachments()` dihapus.
+- [x] `TaxCalculationService::calculateTax()` melempar `\InvalidArgumentException` saat `pph21_custom_rate < 0` atau `> 1`.
+- [x] `VerificationService::getQueue()` mengembalikan `[]` saat user tidak ditemukan.
+- [x] String `"false"` pada multipart request untuk `is_pkp`, `is_sewa_kendaraan`, dan `is_cukup_kuitansi` dievaluasi sebagai `false`.
+- [x] Dead code di `validateDraft()` dan `prepareAttachments()` dihapus.
 
 **Verification:**
-- [ ] `cd fordigis-app && docker compose exec -T sitaliti.app ./vendor/bin/pint --test` lulus
-- [ ] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test tests/Unit/Services/TaxCalculationTest.php tests/Feature/Receipt/ReceiptTaxOptionsPersistenceTest.php tests/Feature/Workflow/ReceiptRevisionWorkflowTest.php tests/Feature/Api/ReceiptApiTest.php` lulus
+- [x] `cd fordigis-app && docker compose exec -T sitaliti.app ./vendor/bin/pint --test` lulus
+- [x] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test tests/Unit/Services/TaxCalculationTest.php tests/Feature/Receipt/ReceiptTaxOptionsPersistenceTest.php tests/Feature/Workflow/ReceiptRevisionWorkflowTest.php tests/Feature/Api/ReceiptApiTest.php` lulus
 
 **Dependencies:** Tidak ada
 

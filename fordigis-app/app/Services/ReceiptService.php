@@ -292,14 +292,14 @@ class ReceiptService
                 }
 
                 if (array_key_exists('is_sewa_kendaraan', $data) && $data['is_sewa_kendaraan'] !== null
-                    && (bool) $data['is_sewa_kendaraan'] !== (bool) $kuitansi->is_sewa_kendaraan) {
+                    && filter_var($data['is_sewa_kendaraan'], FILTER_VALIDATE_BOOLEAN) !== (bool) $kuitansi->is_sewa_kendaraan) {
                     throw ValidationException::withMessages([
                         'is_sewa_kendaraan' => ['Opsi sewa kendaraan tidak dapat diubah saat status REVISI_MINOR.'],
                     ]);
                 }
 
                 if (array_key_exists('is_pkp', $data) && $data['is_pkp'] !== null
-                    && (bool) $data['is_pkp'] !== (bool) $kuitansi->is_pkp) {
+                    && filter_var($data['is_pkp'], FILTER_VALIDATE_BOOLEAN) !== (bool) $kuitansi->is_pkp) {
                     throw ValidationException::withMessages([
                         'is_pkp' => ['Status PKP tidak dapat diubah saat status REVISI_MINOR.'],
                     ]);
@@ -796,7 +796,7 @@ class ReceiptService
      * @param  array<int, array{file: UploadedFile, checklist_code?: string, nama_dokumen?: string}>|array<int, UploadedFile>  $attachments
      * @return array<int, array{file: UploadedFile, hash: string, checklist_code: string, nama_dokumen: string}>
      */
-    private function prepareAttachments(array $attachments, int $rekeningId, ?int $ignoreKuitansiId = null): array
+    private function prepareAttachments(array $attachments, int $rekeningId): array
     {
         $processed = [];
         $seenHashes = [];
@@ -835,7 +835,6 @@ class ReceiptService
 
             $exists = KuitansiLampiran::where('anggaran_rekening_id', $rekeningId)
                 ->where('file_hash', $fileHash)
-                ->when($ignoreKuitansiId !== null, fn ($q) => $q->where('kuitansi_id', '!=', $ignoreKuitansiId))
                 ->exists();
 
             if ($exists) {
@@ -950,10 +949,10 @@ class ReceiptService
                 ? (string) $data['golongan_asn']
                 : ($existing?->golongan_asn ?? 'GOLONGAN_III'),
             'is_sewa_kendaraan' => array_key_exists('is_sewa_kendaraan', $data) && $data['is_sewa_kendaraan'] !== null
-                ? (bool) $data['is_sewa_kendaraan']
+                ? filter_var($data['is_sewa_kendaraan'], FILTER_VALIDATE_BOOLEAN)
                 : (bool) ($existing?->is_sewa_kendaraan ?? false),
             'is_pkp' => array_key_exists('is_pkp', $data) && $data['is_pkp'] !== null
-                ? (bool) $data['is_pkp']
+                ? filter_var($data['is_pkp'], FILTER_VALIDATE_BOOLEAN)
                 : (bool) ($existing?->is_pkp ?? true),
         ];
     }
@@ -966,7 +965,7 @@ class ReceiptService
     protected function resolveCukupKuitansiFlag(AnggaranRekening $rekening, array $data, bool $default = false): bool
     {
         $flag = array_key_exists('is_cukup_kuitansi', $data) && $data['is_cukup_kuitansi'] !== null
-            ? (bool) $data['is_cukup_kuitansi']
+            ? filter_var($data['is_cukup_kuitansi'], FILTER_VALIDATE_BOOLEAN)
             : $default;
 
         if (! $flag) {

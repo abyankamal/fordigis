@@ -92,7 +92,7 @@ class VerificationService implements VerificationServiceInterface
                 }
             }
         } else {
-            return collect();
+            return [];
         }
 
         $limit = min(max((int) ($filters['limit'] ?? 200), 1), 500);

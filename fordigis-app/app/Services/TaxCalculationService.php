@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Contracts\TaxCalculationServiceInterface;
 use App\DTOs\TaxCalculationResult;
 use App\Models\MasterTarifPajak;
+use InvalidArgumentException;
 
 class TaxCalculationService implements TaxCalculationServiceInterface
 {
@@ -27,7 +28,7 @@ class TaxCalculationService implements TaxCalculationServiceInterface
     public function calculateTax(string $kategoriChecklist, float $nilaiBruto, array $options = []): array
     {
         if ($nilaiBruto < 0) {
-            throw new \InvalidArgumentException('Nilai bruto kuitansi tidak boleh negatif.');
+            throw new InvalidArgumentException('Nilai bruto kuitansi tidak boleh negatif.');
         }
 
         $nilaiBruto = round($nilaiBruto, 2);
