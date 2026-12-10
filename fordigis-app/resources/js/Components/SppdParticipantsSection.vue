@@ -119,12 +119,6 @@ function addParticipant() {
 }
 
 function removeParticipant(index) {
-    const row = props.modelValue[index];
-    const uid = row ? getRowUid(row) : null;
-    if (uid && participantPreviewUrls.value[uid]) {
-        URL.revokeObjectURL(participantPreviewUrls.value[uid]);
-        delete participantPreviewUrls.value[uid];
-    }
     const next = props.modelValue.filter((_, idx) => idx !== index);
     emit('update:modelValue', next);
 }
@@ -238,7 +232,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
     if (conflictTimer) clearTimeout(conflictTimer);
     if (groupPhotoPreviewUrl.value) URL.revokeObjectURL(groupPhotoPreviewUrl.value);
-    Object.values(participantPreviewUrls.value).forEach((url) => URL.revokeObjectURL(url));
 });
 </script>
 
