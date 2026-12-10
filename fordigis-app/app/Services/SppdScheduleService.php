@@ -282,7 +282,8 @@ class SppdScheduleService
     public function assertNoConflictsWithLock(
         array $participants,
         ?int $excludeKuitansiId = null,
-        ?int $excludeSppdAssignmentId = null
+        ?int $excludeSppdAssignmentId = null,
+        ?User $viewer = null
     ): void {
         $pegawaiIds = collect($participants)
             ->pluck('pegawai_id')
@@ -300,7 +301,7 @@ class SppdScheduleService
                 ->get(['id']);
         }
 
-        $conflicts = $this->findConflicts($participants, $excludeKuitansiId, $excludeSppdAssignmentId);
+        $conflicts = $this->findConflicts($participants, $excludeKuitansiId, $excludeSppdAssignmentId, $viewer);
         if (! empty($conflicts)) {
             $messages = array_values(array_unique(array_map(
                 fn (array $conflict) => (string) $conflict['message'],
@@ -324,9 +325,10 @@ class SppdScheduleService
         ?UploadedFile $groupPhoto = null,
         bool $removeGroupPhoto = false,
         ?int $excludeSppdAssignmentId = null,
-        array &$outerStoredPaths = []
+        array &$outerStoredPaths = [],
+        ?User $viewer = null
     ): void {
-        $this->assertNoConflictsWithLock($participants, $kuitansi->id, $excludeSppdAssignmentId);
+        $this->assertNoConflictsWithLock($participants, $kuitansi->id, $excludeSppdAssignmentId, $viewer);
 
         $newlyStoredPaths = [];
         $pathsToDeleteAfterCommit = [];

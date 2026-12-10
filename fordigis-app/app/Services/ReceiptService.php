@@ -182,7 +182,8 @@ class ReceiptService
                             ($data['sppd_foto'] ?? null) instanceof UploadedFile ? $data['sppd_foto'] : null,
                             filter_var($data['sppd_foto_remove'] ?? false, FILTER_VALIDATE_BOOLEAN),
                             isset($data['exclude_sppd_assignment_id']) ? (int) $data['exclude_sppd_assignment_id'] : null,
-                            $newlyStoredPaths
+                            $newlyStoredPaths,
+                            $user
                         );
                     }
 
@@ -318,16 +319,22 @@ class ReceiptService
                     ]);
                 }
 
-                if (! empty($data['sppd_peserta']) && is_array($data['sppd_peserta'])) {
+                $hasSppdParticipantsInput = array_key_exists('sppd_peserta', $data)
+                    || filter_var($data['sppd_peserta_synced'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+                if ($hasSppdParticipantsInput) {
+                    $incomingRows = is_array($data['sppd_peserta'] ?? null) ? $data['sppd_peserta'] : [];
                     $existingSig = $kuitansi->sppdPeserta()
                         ->orderBy('id')
-                        ->get(['pegawai_id', 'tanggal_berangkat', 'tanggal_pulang'])
-                        ->map(fn ($p) => "{$p->pegawai_id}|{$p->tanggal_berangkat?->toDateString()}|{$p->tanggal_pulang?->toDateString()}")
+                        ->get(['pegawai_id', 'tanggal_berangkat', 'tanggal_pulang', 'tujuan'])
+                        ->map(fn ($p) => "{$p->pegawai_id}|{$p->tanggal_berangkat?->toDateString()}|{$p->tanggal_pulang?->toDateString()}|".trim((string) ($p->tujuan ?? '')))
+                        ->sort()
                         ->values()
                         ->all();
 
-                    $incomingSig = collect($data['sppd_peserta'])
-                        ->map(fn ($p) => ((int) ($p['pegawai_id'] ?? 0)).'|'.($p['tanggal_berangkat'] ?? '').'|'.($p['tanggal_pulang'] ?? ($p['tanggal_berangkat'] ?? '')))
+                    $incomingSig = collect($incomingRows)
+                        ->map(fn ($p) => ((int) ($p['pegawai_id'] ?? 0)).'|'.($p['tanggal_berangkat'] ?? '').'|'.($p['tanggal_pulang'] ?? ($p['tanggal_berangkat'] ?? '')).'|'.trim((string) ($p['tujuan'] ?? '')))
+                        ->sort()
                         ->values()
                         ->all();
 
@@ -434,7 +441,8 @@ class ReceiptService
                             ($data['sppd_foto'] ?? null) instanceof UploadedFile ? $data['sppd_foto'] : null,
                             filter_var($data['sppd_foto_remove'] ?? false, FILTER_VALIDATE_BOOLEAN),
                             isset($data['exclude_sppd_assignment_id']) ? (int) $data['exclude_sppd_assignment_id'] : null,
-                            $newlyStoredPaths
+                            $newlyStoredPaths,
+                            $actor
                         );
                     }
                 } else {

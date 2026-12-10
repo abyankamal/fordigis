@@ -245,12 +245,12 @@
 **Description:** Memanggil `hasForeignUnitPegawai()` pada `store`/`update` di `SppdAssignmentApiController` dan `ReceiptApiController`, meneruskan `$viewer` dari `assertNoConflictsWithLock()` → `findConflicts()` agar redaksi lintas unit aktif, serta memperbaiki guard SPPD terhubung di `ReceiptService::updateReceipt()` agar `sppd_peserta: []` / `sppd_peserta_synced` tidak membypass proteksi.
 
 **Acceptance criteria:**
-- [ ] Kelurahan A mendapat 403 saat mengirim `pegawai_id` unit lain pada create/update SPPD maupun kuitansi.
-- [ ] Konflik jadwal tetap ter-redaksi di error 422 saat `$viewer` berbeda unit.
-- [ ] `PUT /api/v1/receipts/{id}` dengan `sppd_peserta: []` pada kuitansi tertaut SPPD ditolak 422 dan tidak menghapus peserta/foto.
+- [x] Kelurahan A mendapat 403 saat mengirim `pegawai_id` unit lain pada create/update SPPD maupun kuitansi.
+- [x] Konflik jadwal tetap ter-redaksi di error 422 saat `$viewer` berbeda unit.
+- [x] `PUT /api/v1/receipts/{id}` dengan `sppd_peserta: []` pada kuitansi tertaut SPPD ditolak 422 dan tidak menghapus peserta/foto.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Feature/Sppd/SppdScheduleConflictTest.php tests/Feature/SppdKuitansiIntegrationTest.php` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Feature/Sppd/SppdScheduleConflictTest.php tests/Feature/SppdKuitansiIntegrationTest.php` lulus
 
 **Dependencies:** Phase 3 (Task 9)
 

@@ -133,6 +133,11 @@ class ReceiptApiController extends Controller
         ]);
 
         $user = $request->user();
+        $sppdPegawaiIds = array_column($validated['sppd_peserta'] ?? [], 'pegawai_id');
+        if ($user && ! empty($sppdPegawaiIds) && app(SppdScheduleService::class)->hasForeignUnitPegawai($user, $sppdPegawaiIds)) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menugaskan pegawai dari unit kerja lain pada kuitansi SPPD.', null, 403);
+        }
+
         $rekening = AnggaranRekening::find($validated['anggaran_rekening_id']);
         if ($user && $rekening && ! $user->canInputRekening($rekening)) {
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memeriksa kuota RAK atau simulasi draft untuk rekening unit kerja lain.', null, 403);
@@ -191,6 +196,11 @@ class ReceiptApiController extends Controller
         $validated['is_cukup_kuitansi'] = $request->boolean('is_cukup_kuitansi');
 
         $user = $request->user();
+        $sppdPegawaiIds = array_column($validated['sppd_peserta'] ?? [], 'pegawai_id');
+        if ($user && ! empty($sppdPegawaiIds) && app(SppdScheduleService::class)->hasForeignUnitPegawai($user, $sppdPegawaiIds)) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menugaskan pegawai dari unit kerja lain pada kuitansi SPPD.', null, 403);
+        }
+
         $rekening = AnggaranRekening::find($validated['anggaran_rekening_id']);
         if ($user && $rekening && ! $user->canInputRekening($rekening)) {
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang membuat kuitansi dengan kode rekening dari unit kerja lain.', null, 403);
@@ -369,6 +379,11 @@ class ReceiptApiController extends Controller
         }
 
         $user = $request->user();
+        $sppdPegawaiIds = array_column($validated['sppd_peserta'] ?? [], 'pegawai_id');
+        if ($user && ! empty($sppdPegawaiIds) && app(SppdScheduleService::class)->hasForeignUnitPegawai($user, $sppdPegawaiIds)) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menugaskan pegawai dari unit kerja lain pada kuitansi SPPD.', null, 403);
+        }
+
         if (! empty($validated['anggaran_rekening_id'])) {
             $targetRekening = AnggaranRekening::find($validated['anggaran_rekening_id']);
             if ($user && $targetRekening && ! $user->canInputRekening($targetRekening)) {

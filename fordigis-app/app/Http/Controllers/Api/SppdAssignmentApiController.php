@@ -50,6 +50,11 @@ class SppdAssignmentApiController extends Controller
         }
 
         $validated = $request->validated();
+        $pegawaiIds = array_column($validated['peserta'] ?? [], 'pegawai_id');
+        if ($this->scheduleService->hasForeignUnitPegawai($user, $pegawaiIds)) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menugaskan pegawai dari unit kerja lain.', null, 403);
+        }
+
         if (! $user->canInputCrossUnit()
             && ! empty($validated['unit_kerja_id'])
             && (int) $validated['unit_kerja_id'] !== (int) $user->unit_kerja_id
@@ -106,6 +111,11 @@ class SppdAssignmentApiController extends Controller
         }
 
         $validated = $request->validated();
+        $pegawaiIds = array_column($validated['peserta'] ?? [], 'pegawai_id');
+        if ($request->user() && $this->scheduleService->hasForeignUnitPegawai($request->user(), $pegawaiIds)) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menugaskan pegawai dari unit kerja lain.', null, 403);
+        }
+
         if (! empty($validated['anggaran_rekening_id'])) {
             $rekening = AnggaranRekening::with('unitKerja')->find((int) $validated['anggaran_rekening_id']);
             if (! $rekening || ! $request->user()?->canInputRekening($rekening)) {
