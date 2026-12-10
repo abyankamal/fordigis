@@ -38,12 +38,10 @@ class SppdAssignmentService
             }
 
             if ($assignment->anggaran_rekening_id !== null) {
-                $assignment->loadMissing('rekening');
+                $assignment->loadMissing('rekening.unitKerja');
 
-                return $user->canAccessPptkSubkegiatan(
-                    (int) $assignment->unit_kerja_id,
-                    (string) ($assignment->rekening?->kode_sub_kegiatan ?? '')
-                );
+                return $assignment->rekening !== null
+                    && $user->canAccessRekening($assignment->rekening);
             }
 
             return (int) $assignment->user_id === (int) $user->id;
@@ -84,12 +82,10 @@ class SppdAssignmentService
             }
 
             if ($assignment->anggaran_rekening_id !== null) {
-                $assignment->loadMissing('rekening');
+                $assignment->loadMissing('rekening.unitKerja');
 
-                return $user->canAccessPptkSubkegiatan(
-                    (int) $assignment->unit_kerja_id,
-                    (string) ($assignment->rekening?->kode_sub_kegiatan ?? '')
-                );
+                return $assignment->rekening !== null
+                    && $user->canAccessRekening($assignment->rekening);
             }
 
             return (int) $assignment->user_id === (int) $user->id;
@@ -125,7 +121,7 @@ class SppdAssignmentService
                 $query->whereRaw('1 = 0');
             } else {
                 $query->where(function (Builder $q) use ($codes, $user) {
-                    $q->whereHas('rekening', fn (Builder $rq) => $rq->whereIn('kode_sub_kegiatan', $codes))
+                    $q->whereHas('rekening', fn (Builder $rq) => $rq->visibleToPptk($user, $codes))
                         ->orWhere(function (Builder $oq) use ($user) {
                             $oq->whereNull('anggaran_rekening_id')
                                 ->where('user_id', $user->id);
@@ -212,19 +208,30 @@ class SppdAssignmentService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(SppdAssignment $assignment, array $data): SppdAssignment
+    public function update(SppdAssignment $assignment, array $data, ?User $actor = null): SppdAssignment
     {
         $participantsPayload = $this->buildSchedulePayload($data['peserta'], $data);
 
-        return DB::transaction(function () use ($assignment, $data, $participantsPayload): SppdAssignment {
+        return DB::transaction(function () use ($assignment, $data, $participantsPayload, $actor): SppdAssignment {
+            // Standarisasi urutan lock: kuitansi dulu (jika tertaut), baru sppd_assignments (hindari deadlock dengan ReceiptService::deleteReceipt)
+            $lockedKuitansi = $assignment->kuitansi_id !== null
+                ? Kuitansi::with('items')->whereKey($assignment->kuitansi_id)->lockForUpdate()->first()
+                : null;
+
             $lockedAssignment = SppdAssignment::with(['unitKerja'])
                 ->whereKey($assignment->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $lockedKuitansi = $lockedAssignment->kuitansi_id !== null
-                ? Kuitansi::with('items')->whereKey($lockedAssignment->kuitansi_id)->lockForUpdate()->first()
-                : null;
+            if ($lockedKuitansi === null && $lockedAssignment->kuitansi_id !== null) {
+                $lockedKuitansi = Kuitansi::with('items')->whereKey($lockedAssignment->kuitansi_id)->lockForUpdate()->first();
+            }
+
+            if ($lockedAssignment->kuitansi_id === null && ($data['status'] ?? null) === 'SELESAI') {
+                throw ValidationException::withMessages([
+                    'status' => ['Status SELESAI hanya otomatis diberikan setelah penugasan SPPD tertaut ke Kuitansi.'],
+                ]);
+            }
 
             if ($lockedKuitansi && ! in_array($lockedKuitansi->status, ['DRAFT', 'REVISI_MAYOR'], true)) {
                 throw ValidationException::withMessages([
@@ -296,7 +303,7 @@ class SppdAssignmentService
                     'sppd_peserta_synced' => true,
                     'exclude_sppd_assignment_id' => $lockedAssignment->id,
                     'from_sppd_assignment_sync' => true,
-                ]);
+                ], [], $actor);
             }
 
             return $lockedAssignment->fresh(['unitKerja', 'rekening', 'kuitansi', 'peserta.pegawai', 'peserta.biayaItems']);
@@ -525,7 +532,11 @@ class SppdAssignmentService
             return 'NON_ASN';
         }
 
-        $gol = strtoupper((string) ($peserta->first()?->pegawai?->golongan ?? ''));
+        $asnParticipant = $peserta->first(
+            fn ($p) => ($p->pegawai?->status_kepegawaian ?? 'ASN') !== 'NON_ASN' && ! empty($p->pegawai?->golongan)
+        ) ?? $peserta->first();
+
+        $gol = strtoupper((string) ($asnParticipant?->pegawai?->golongan ?? ''));
         if (str_contains($gol, 'IV/')) {
             return 'GOLONGAN_IV';
         }
@@ -599,17 +610,24 @@ class SppdAssignmentService
      */
     protected function syncPeserta(SppdAssignment $assignment, array $pesertaList): void
     {
+        $existingMetaByPegawai = $assignment->peserta()
+            ->get(['pegawai_id', 'pengikut', 'dibayar_semula', 'keterangan_lain'])
+            ->keyBy('pegawai_id');
+
         $assignment->peserta()->delete();
 
         foreach (array_values($pesertaList) as $idx => $row) {
+            $pegawaiId = (int) $row['pegawai_id'];
+            $prevMeta = $existingMetaByPegawai->get($pegawaiId);
+
             $peserta = $assignment->peserta()->create([
-                'pegawai_id' => (int) $row['pegawai_id'],
+                'pegawai_id' => $pegawaiId,
                 'urutan' => $row['urutan'] ?? ($idx + 1),
                 'nomor_spd' => $row['nomor_spd'] ?? null,
                 'tingkat_biaya' => $row['tingkat_biaya'] ?? null,
-                'pengikut' => $row['pengikut'] ?? null,
-                'dibayar_semula' => $row['dibayar_semula'] ?? 0,
-                'keterangan_lain' => $row['keterangan_lain'] ?? null,
+                'pengikut' => array_key_exists('pengikut', $row) ? $row['pengikut'] : $prevMeta?->pengikut,
+                'dibayar_semula' => array_key_exists('dibayar_semula', $row) ? $row['dibayar_semula'] : ($prevMeta?->dibayar_semula ?? 0),
+                'keterangan_lain' => array_key_exists('keterangan_lain', $row) ? $row['keterangan_lain'] : $prevMeta?->keterangan_lain,
             ]);
 
             if (! empty($row['biaya_items']) && is_array($row['biaya_items'])) {

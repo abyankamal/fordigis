@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\PaguOverlimitException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ConvertSppdToKuitansiRequest;
 use App\Http\Requests\StoreSppdAssignmentRequest;
@@ -16,6 +17,7 @@ use App\Services\SppdScheduleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 class SppdAssignmentApiController extends Controller
 {
@@ -124,11 +126,13 @@ class SppdAssignmentApiController extends Controller
         }
 
         try {
-            $updated = $this->assignmentService->update($assignment, $validated);
+            $updated = $this->assignmentService->update($assignment, $validated, $request->user());
 
             return $this->successResponse($updated, 'Penugasan SPPD berhasil diperbarui');
         } catch (ValidationException $e) {
             return $this->errorResponse('SPPD_UPDATE_REJECTED', $e->getMessage(), $e->errors(), 422);
+        } catch (PaguOverlimitException|InvalidArgumentException $e) {
+            return $this->errorResponse('SPPD_UPDATE_REJECTED', $e->getMessage(), null, 422);
         }
     }
 
@@ -173,11 +177,20 @@ class SppdAssignmentApiController extends Controller
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memeriksa jadwal pegawai unit kerja lain.', null, 403);
         }
 
+        $excludeAssignmentId = $validated['exclude_sppd_assignment_id'] ?? null;
+        $excludeKuitansiId = $validated['exclude_kuitansi_id'] ?? null;
+        if ($excludeAssignmentId !== null && $excludeKuitansiId === null) {
+            $excludedAssignment = SppdAssignment::find($excludeAssignmentId);
+            if ($excludedAssignment && $this->canAccess($user, $excludedAssignment)) {
+                $excludeKuitansiId = $excludedAssignment->kuitansi_id;
+            }
+        }
+
         $payload = $this->assignmentService->buildSchedulePayload($validated['peserta'], $validated);
         $conflicts = $this->scheduleService->findConflicts(
             $payload,
-            $validated['exclude_kuitansi_id'] ?? null,
-            $validated['exclude_sppd_assignment_id'] ?? null,
+            $excludeKuitansiId,
+            $excludeAssignmentId,
             $user
         );
 
@@ -210,6 +223,8 @@ class SppdAssignmentApiController extends Controller
             return $this->successResponse($converted, 'Penugasan SPPD berhasil dikonversi ke Kuitansi SPJ');
         } catch (ValidationException $e) {
             return $this->errorResponse('SPPD_CONVERT_REJECTED', $e->getMessage(), $e->errors(), 422);
+        } catch (PaguOverlimitException|InvalidArgumentException $e) {
+            return $this->errorResponse('SPPD_CONVERT_REJECTED', $e->getMessage(), null, 422);
         }
     }
 

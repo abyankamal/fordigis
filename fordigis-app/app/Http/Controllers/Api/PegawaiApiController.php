@@ -94,9 +94,13 @@ class PegawaiApiController extends Controller
 
         $statusKepegawaian = strtoupper(trim((string) $request->input('status_kepegawaian', 'ASN')));
 
+        $rawNik = $request->input('nik');
+        $normalizedNik = $rawNik !== null ? preg_replace('/[\s-]+/', '', trim((string) $rawNik)) : null;
+
         $request->merge([
             'status_kepegawaian' => $statusKepegawaian,
             'nip' => Pegawai::normalizeNip($request->input('nip')),
+            'nik' => $normalizedNik !== '' ? $normalizedNik : null,
         ]);
 
         $validated = $request->validate([
@@ -108,7 +112,7 @@ class PegawaiApiController extends Controller
                 'max:30',
                 'unique:pegawai,nip',
             ],
-            'nik' => ['nullable', 'string', 'max:20'],
+            'nik' => ['nullable', 'string', 'max:20', 'unique:pegawai,nik'],
             'nama' => ['required', 'string', 'max:200'],
             'jabatan' => ['nullable', 'string', 'max:150'],
             'golongan' => ['nullable', 'string', 'max:50'],
@@ -163,6 +167,11 @@ class PegawaiApiController extends Controller
         if ($request->has('nip')) {
             $mergePayload['nip'] = Pegawai::normalizeNip($request->input('nip'));
         }
+        if ($request->has('nik')) {
+            $rawNik = $request->input('nik');
+            $normalizedNik = $rawNik !== null ? preg_replace('/[\s-]+/', '', trim((string) $rawNik)) : null;
+            $mergePayload['nik'] = $normalizedNik !== '' ? $normalizedNik : null;
+        }
         $request->merge($mergePayload);
 
         $validated = $request->validate([
@@ -174,7 +183,7 @@ class PegawaiApiController extends Controller
                 'max:30',
                 Rule::unique('pegawai', 'nip')->ignore($pegawai->id),
             ],
-            'nik' => ['nullable', 'string', 'max:20'],
+            'nik' => ['nullable', 'string', 'max:20', Rule::unique('pegawai', 'nik')->ignore($pegawai->id)],
             'nama' => ['required', 'string', 'max:200'],
             'jabatan' => ['nullable', 'string', 'max:150'],
             'golongan' => ['nullable', 'string', 'max:50'],

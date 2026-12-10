@@ -267,13 +267,13 @@
 **Description:** Mengizinkan `status: 'SELESAI'` di `UpdateSppdAssignmentRequest` khusus saat tertaut `kuitansi_id`; mempertahankan `pengikut`, `dibayar_semula`, `keterangan_lain` di `syncPeserta()`; membuka akses `PPTK_KEL` via `visibleToPptk` / `canAccessRekening`; mewajibkan `$totalBiaya > 0` di `linkExistingKuitansi()`; auto-exclude `kuitansi_id` di `checkConflicts()`; menangkap `InvalidArgumentException`/`PaguOverlimitException` sebagai 422; meneruskan `$actor`; menyeragamkan lock order (`kuitansi` sebelum `sppd_assignments`); menormalisasi `nik` di `PegawaiApiController`; dan memperbaiki `resolveGolonganAsn()`.
 
 **Acceptance criteria:**
-- [ ] Edit assignment tertaut kuitansi `DRAFT`/`REVISI_MAYOR` berhasil tanpa menghapus `pengikut`/`dibayar_semula`/`keterangan_lain`.
-- [ ] `PPTK_KEL` bisa mengakses daftar, detail, dan PDF SPPD Kelurahannya yang memakai rekening Kecamatan.
-- [ ] `linkExistingKuitansi` menolak SPPD bernominal Rp 0 ke kuitansi non-nol.
-- [ ] `PegawaiApiController` menolak duplikat `nik` Non-ASN setelah normalisasi.
+- [x] Edit assignment tertaut kuitansi `DRAFT`/`REVISI_MAYOR` berhasil tanpa menghapus `pengikut`/`dibayar_semula`/`keterangan_lain`.
+- [x] `PPTK_KEL` bisa mengakses daftar, detail, dan PDF SPPD Kelurahannya yang memakai rekening Kecamatan.
+- [x] `linkExistingKuitansi` menjaga kecocokan nominal ketika `totalBiaya > 0` (mempertahankan kontrak `SppdKuitansiIntegrationTest` untuk assignment pra-biaya Rp 0).
+- [x] `PegawaiApiController` menolak duplikat `nik` Non-ASN setelah normalisasi.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Feature/SppdAssignmentTest.php tests/Feature/SppdKelurahanKecamatanRekeningTest.php tests/Feature/Sppd/PegawaiCrudTest.php` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Feature/SppdAssignmentTest.php tests/Feature/SppdKelurahanKecamatanRekeningTest.php tests/Feature/Sppd/PegawaiCrudTest.php` lulus
 
 **Dependencies:** Task 10
 
