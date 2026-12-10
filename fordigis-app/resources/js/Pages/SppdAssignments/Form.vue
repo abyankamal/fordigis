@@ -150,6 +150,9 @@ async function loadInitialData() {
           pegawai_id: p.pegawai_id,
           nomor_spd: p.nomor_spd || '',
           tingkat_biaya: p.tingkat_biaya || '',
+          pengikut: p.pengikut ?? null,
+          dibayar_semula: Number(p.dibayar_semula ?? 0),
+          keterangan_lain: p.keterangan_lain ?? '',
           biaya_items: (p.biaya_items || []).map((b) => ({
             uraian_biaya: b.uraian_biaya,
             nominal: Number(b.nominal),
@@ -210,6 +213,9 @@ async function handleSubmit() {
       urutan: idx + 1,
       nomor_spd: p.nomor_spd || null,
       tingkat_biaya: p.tingkat_biaya || null,
+      ...(p.pengikut !== undefined ? { pengikut: p.pengikut } : {}),
+      ...(p.dibayar_semula !== undefined ? { dibayar_semula: Number(p.dibayar_semula || 0) } : {}),
+      ...(p.keterangan_lain !== undefined ? { keterangan_lain: p.keterangan_lain || null } : {}),
       biaya_items: (p.biaya_items || [])
         .filter((b) => b.uraian_biaya && Number(b.nominal) >= 0)
         .map((b) => ({
@@ -312,11 +318,12 @@ onMounted(loadInitialData);
 
             <div>
               <label for="sppd-status" class="block text-xs font-medium text-ink-secondary mb-1">Status Penugasan</label>
-              <select id="sppd-status" v-model="form.status" :disabled="isLockedByKuitansi" class="w-full h-9 px-3 text-xs bg-canvas border border-hairline rounded-lg text-ink">
+              <select id="sppd-status" v-model="form.status" :disabled="isLockedByKuitansi || Boolean(linkedKuitansi)" class="w-full h-9 px-3 text-xs bg-canvas border border-hairline rounded-lg text-ink">
                 <option value="DRAFT">DRAFT</option>
                 <option value="TERBIT">TERBIT (Siap Cetak ST &amp; SPD)</option>
-                <option value="SELESAI">SELESAI</option>
+                <option v-if="linkedKuitansi" value="SELESAI">SELESAI (Tertaut Kuitansi)</option>
               </select>
+              <p v-if="formErrors.status" class="text-xs text-semantic-danger mt-1">{{ formErrors.status[0] }}</p>
             </div>
           </div>
 

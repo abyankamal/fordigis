@@ -1,4 +1,16 @@
 /**
+ * Mengembalikan tanggal lokal hari ini dalam format YYYY-MM-DD (mengikuti jam lokal WIB, bukan UTC).
+ * @returns {string}
+ */
+export function todayLocalIso() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+/**
  * Format tanggal standar Indonesia
  * @param {string|Date} date
  * @param {boolean} withTime
@@ -6,7 +18,24 @@
  */
 export function formatTanggalIndo(date, withTime = false) {
     if (!date) return '-';
-    const d = new Date(date);
+
+    let d;
+    if (typeof date === 'string') {
+        const trimmed = date.trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+            const [y, m, day] = trimmed.split('-').map(Number);
+            d = new Date(y, m - 1, day);
+        } else {
+            // Normalisasi "YYYY-MM-DD HH:mm:ss" untuk kompatibilitas Safari/WebKit
+            const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(trimmed)
+                ? trimmed.replace(' ', 'T')
+                : trimmed;
+            d = new Date(normalized);
+        }
+    } else {
+        d = new Date(date);
+    }
+
     if (isNaN(d.getTime())) return '-';
 
     const options = {

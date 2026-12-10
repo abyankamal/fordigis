@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { Download, Plus, Search, RotateCcw, User, FileText } from 'lucide-vue-next';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
@@ -221,7 +221,12 @@ function handleSearchInput() {
     }, 400);
 }
 
+onBeforeUnmount(() => {
+    clearTimeout(searchDebounceTimeout);
+});
+
 function resetFilter() {
+    clearTimeout(searchDebounceTimeout);
     activeTab.value = '';
     searchQuery.value = '';
     selectedUnit.value = isUnitScoped.value ? (currentUser.value?.unit_kerja_id || '') : '';

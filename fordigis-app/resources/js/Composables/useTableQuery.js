@@ -1,4 +1,4 @@
-import { reactive, ref, watch } from 'vue';
+import { reactive, ref, watch, onBeforeUnmount } from 'vue';
 import { router } from '@inertiajs/vue3';
 
 /**
@@ -18,19 +18,27 @@ export function useTableQuery(options = {}) {
     const searchParams =
         typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
 
+    const hydratedFilters = { ...initialFilters };
+    delete hydratedFilters.search;
+    delete hydratedFilters.page;
+    delete hydratedFilters.per_page;
+    Object.keys(hydratedFilters).forEach((key) => {
+        if (searchParams.has(key)) {
+            hydratedFilters[key] = searchParams.get(key) ?? '';
+        }
+    });
+
     const state = reactive({
         search: initialFilters.search ?? searchParams.get('search') ?? '',
         page: Number(initialFilters.page ?? searchParams.get('page') ?? 1) || 1,
         per_page: Number(initialFilters.per_page ?? searchParams.get('per_page') ?? defaultPerPage) || defaultPerPage,
-        filters: { ...initialFilters },
+        filters: hydratedFilters,
     });
-
-    delete state.filters.search;
-    delete state.filters.page;
-    delete state.filters.per_page;
 
     const isLoading = ref(false);
     let searchTimer = null;
+    let suppressWatch = false;
+    let querySeq = 0;
 
     function buildQueryParams() {
         const raw = {
@@ -54,14 +62,15 @@ export function useTableQuery(options = {}) {
         const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
 
         if (replace) {
-            window.history.replaceState({}, '', nextUrl);
+            window.history.replaceState(window.history.state, '', nextUrl);
         } else {
-            window.history.pushState({}, '', nextUrl);
+            window.history.pushState(window.history.state, '', nextUrl);
         }
     }
 
     async function executeQuery({ replace = false } = {}) {
         const params = buildQueryParams();
+        const reqSeq = ++querySeq;
 
         if (typeof onFetch === 'function') {
             syncBrowserUrl(params, replace);
@@ -69,7 +78,9 @@ export function useTableQuery(options = {}) {
             try {
                 await onFetch(params);
             } finally {
-                isLoading.value = false;
+                if (reqSeq === querySeq) {
+                    isLoading.value = false;
+                }
             }
             return;
         }
@@ -93,6 +104,7 @@ export function useTableQuery(options = {}) {
     watch(
         () => state.search,
         () => {
+            if (suppressWatch) return;
             if (searchTimer) {
                 clearTimeout(searchTimer);
             }
@@ -106,11 +118,19 @@ export function useTableQuery(options = {}) {
     watch(
         () => state.filters,
         () => {
+            if (suppressWatch) return;
             state.page = 1;
             executeQuery({ replace: true });
         },
         { deep: true },
     );
+
+    onBeforeUnmount(() => {
+        if (searchTimer) {
+            clearTimeout(searchTimer);
+            searchTimer = null;
+        }
+    });
 
     function setPage(page) {
         const nextPage = Number(page);
@@ -132,11 +152,19 @@ export function useTableQuery(options = {}) {
     }
 
     function resetFilters() {
+        if (searchTimer) {
+            clearTimeout(searchTimer);
+            searchTimer = null;
+        }
+        suppressWatch = true;
         state.search = '';
         Object.keys(state.filters).forEach((key) => {
             state.filters[key] = '';
         });
         state.page = 1;
+        Promise.resolve().then(() => {
+            suppressWatch = false;
+        });
         executeQuery({ replace: true });
     }
 

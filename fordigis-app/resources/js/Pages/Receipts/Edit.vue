@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
@@ -249,6 +249,10 @@ watch(
     },
     { deep: true }
 );
+
+onBeforeUnmount(() => {
+    if (taxDebounce) clearTimeout(taxDebounce);
+});
 
 const estimasiPajak = computed(() => {
     const tc = validationResult.value?.tax_calculation;

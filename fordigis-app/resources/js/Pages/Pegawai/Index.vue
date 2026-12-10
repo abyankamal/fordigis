@@ -65,11 +65,21 @@ async function fetchPegawai(pageNumber = 1) {
     if (filterStatus.value !== '') params.is_active = filterStatus.value;
 
     const res = await sppdService.getPegawaiList(params);
-    pegawaiList.value = res.data ?? [];
+    const rows = res.data ?? [];
+    const total = res.total ?? 0;
+    const currentPage = res.current_page ?? 1;
+    const lastPage = res.last_page ?? 1;
+
+    if (total > 0 && rows.length === 0 && currentPage > lastPage) {
+      await fetchPegawai(lastPage);
+      return;
+    }
+
+    pegawaiList.value = rows;
     pagination.value = {
-      current_page: res.current_page ?? 1,
-      last_page: res.last_page ?? 1,
-      total: res.total ?? 0,
+      current_page: currentPage,
+      last_page: lastPage,
+      total,
     };
   } catch {
     toast.error('Gagal memuat daftar master pegawai.');
@@ -172,7 +182,7 @@ async function toggleActiveStatus(item) {
     toast.success(item.is_active ? 'Pegawai dinonaktifkan.' : 'Pegawai diaktifkan kembali.');
     await fetchPegawai(pagination.value.current_page);
   } catch (err) {
-    const msg = err.response?.data?.error?.message || 'Gagal mengubah status pegawai.';
+    const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal mengubah status pegawai.';
     toast.error(msg);
   }
 }

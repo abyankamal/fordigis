@@ -11,6 +11,7 @@ import GovSkeleton from '@/Components/UI/GovSkeleton.vue';
 import { settlementService } from '@/Services/settlementService';
 import { receiptService } from '@/Services/receiptService';
 import { formatRupiah } from '@/Utils/currency';
+import { todayLocalIso } from '@/Utils/date';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
 
@@ -59,7 +60,7 @@ const selectedBundleForSp2d = ref(null);
 const sp2dForm = ref({
     nomor_sp2d: '',
     nomor_spp: '',
-    tanggal_sp2d: new Date().toISOString().split('T')[0],
+    tanggal_sp2d: todayLocalIso(),
 });
 const isSubmittingSp2d = ref(false);
 
@@ -95,7 +96,7 @@ function openTaxModal(kw) {
             nominal: p.nominal,
             kode_billing: p.kode_billing || '',
             ntpn: p.ntpn || '',
-            tanggal_setor: p.tanggal_setor || new Date().toISOString().slice(0, 10),
+            tanggal_setor: p.tanggal_setor || todayLocalIso(),
             bukti_setor_path: p.bukti_setor_path || null,
             file: null,
         }));
@@ -221,7 +222,7 @@ function openSp2dModal(bundle) {
     sp2dForm.value = {
         nomor_sp2d: '',
         nomor_spp: bundle.nomor_spp || bundle.nomor_spp_sipd || '',
-        tanggal_sp2d: new Date().toISOString().split('T')[0],
+        tanggal_sp2d: todayLocalIso(),
     };
     showSp2dModal.value = true;
 }

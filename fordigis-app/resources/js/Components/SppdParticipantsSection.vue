@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { sppdService } from '@/Services/sppdService';
+import { todayLocalIso } from '@/Utils/date';
 import GovBadge from '@/Components/UI/GovBadge.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
 import { UserPlus, Trash2, CalendarCheck2, AlertTriangle, Camera, X, CheckCircle2 } from 'lucide-vue-next';
@@ -28,7 +29,7 @@ const props = defineProps({
     },
     defaultDate: {
         type: String,
-        default: () => new Date().toISOString().split('T')[0],
+        default: () => todayLocalIso(),
     },
 });
 
@@ -48,7 +49,6 @@ const checkingConflict = ref(false);
 let conflictTimer = null;
 
 const groupPhotoPreviewUrl = ref(null);
-const participantPreviewUrls = ref({});
 let nextRowUid = 0;
 const rowUidMap = new WeakMap();
 
@@ -102,12 +102,13 @@ async function loadPegawaiOptions() {
 }
 
 function addParticipant() {
+    const fallbackDate = props.defaultDate || todayLocalIso();
     const next = [
         ...props.modelValue,
         {
             pegawai_id: '',
-            tanggal_berangkat: props.defaultDate || new Date().toISOString().split('T')[0],
-            tanggal_pulang: props.defaultDate || new Date().toISOString().split('T')[0],
+            tanggal_berangkat: fallbackDate,
+            tanggal_pulang: fallbackDate,
             tujuan: '',
             foto: null,
             foto_url: null,
@@ -169,14 +170,7 @@ function clearGroupPhoto() {
 
 function handleParticipantPhotoChange(index, event) {
     const file = event.target.files?.[0] || null;
-    const row = props.modelValue[index];
-    const uid = row ? getRowUid(row) : null;
-    if (uid && participantPreviewUrls.value[uid]) {
-        URL.revokeObjectURL(participantPreviewUrls.value[uid]);
-        delete participantPreviewUrls.value[uid];
-    }
-    if (file && uid) {
-        participantPreviewUrls.value[uid] = URL.createObjectURL(file);
+    if (file) {
         const next = props.modelValue.map((r, idx) =>
             idx === index ? { ...r, foto: file, remove_foto: false } : r
         );
@@ -186,18 +180,13 @@ function handleParticipantPhotoChange(index, event) {
 }
 
 function clearParticipantPhoto(index) {
-    const row = props.modelValue[index];
-    const uid = row ? getRowUid(row) : null;
-    if (uid && participantPreviewUrls.value[uid]) {
-        URL.revokeObjectURL(participantPreviewUrls.value[uid]);
-        delete participantPreviewUrls.value[uid];
-    }
     const next = props.modelValue.map((r, idx) =>
         idx === index ? { ...r, foto: null, remove_foto: true } : r
     );
     emit('update:modelValue', next);
 }
 
+let conflictCheckSeq = 0;
 async function runConflictCheck() {
     const validRows = props.modelValue
         .filter((r) => r.pegawai_id && r.tanggal_berangkat && r.tanggal_pulang)
@@ -208,17 +197,20 @@ async function runConflictCheck() {
         }));
 
     if (validRows.length === 0) {
+        conflictCheckSeq++;
         conflicts.value = [];
         emit('conflict-change', false);
         return;
     }
 
+    const reqSeq = ++conflictCheckSeq;
     checkingConflict.value = true;
     try {
         const res = await sppdService.checkScheduleConflict({
             exclude_kuitansi_id: props.excludeKuitansiId || null,
             sppd_peserta: validRows,
         });
+        if (reqSeq !== conflictCheckSeq) return;
         conflicts.value = res.conflicts || [];
         emit('conflict-change', Boolean(res.has_conflict));
     } catch {

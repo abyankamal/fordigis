@@ -184,7 +184,7 @@ async function handleCreateBundleDoc() {
     try {
         await complianceService.createBundleDocument({
             jenis_bundel: selectedJenisBundel.value,
-            kode_dokumen: newBundleDocForm.value.kode_dokumen?.trim() || null,
+            kode_dokumen: newBundleDocForm.value.kode_dokumen?.trim().toUpperCase() || null,
             nama_dokumen: newBundleDocForm.value.nama_dokumen.trim(),
             is_required: Boolean(newBundleDocForm.value.is_required),
         });

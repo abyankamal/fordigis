@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovBadge from '@/Components/UI/GovBadge.vue';
@@ -108,7 +108,10 @@ async function fetchSubActivities(unitId) {
         const res = await window.axios.get('/api/v1/users/sub-activities-options', {
             params: { unit_kerja_id: unitId },
         });
-        subActivities.value = res.data?.data ?? [];
+        const items = res.data?.data ?? [];
+        subActivities.value = items;
+        const validCodes = new Set(items.map((item) => item.kode_sub_kegiatan));
+        form.value.sub_kegiatan_codes = (form.value.sub_kegiatan_codes || []).filter((code) => validCodes.has(code));
     } catch {
         subActivities.value = [];
     } finally {
@@ -133,6 +136,10 @@ let searchDebounce = null;
 watch(searchQuery, () => {
     if (searchDebounce) clearTimeout(searchDebounce);
     searchDebounce = setTimeout(fetchUsers, 300);
+});
+
+onBeforeUnmount(() => {
+    if (searchDebounce) clearTimeout(searchDebounce);
 });
 
 watch([filterUnitId, filterRole], () => {
@@ -184,9 +191,6 @@ function openEditModal(user) {
         sub_kegiatan_codes: assignedCodes,
     };
     showFormModal.value = true;
-    if (isPptkRole(form.value.role) && form.value.unit_kerja_id) {
-        fetchSubActivities(form.value.unit_kerja_id);
-    }
 }
 
 function closeFormModal() {

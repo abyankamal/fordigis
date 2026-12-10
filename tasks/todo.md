@@ -429,12 +429,12 @@
 **Description:** Memperbaiki `SppdAssignments/Form.vue` (pertahankan `pengikut`/`dibayar_semula`/`keterangan_lain`, kelola status `SELESAI`, render `formErrors.status`); menghapus `participantPreviewUrls` yang bocor di `SppdParticipantsSection.vue`; mengirim `.toUpperCase()` di `Compliance/Index.vue`; membersihkan `sub_kegiatan_codes` saat ganti unit di `Users/Index.vue`; mundur ke `last_page` saat halaman kosong di `Pegawai/Index.vue`; memperbaiki `useTableQuery.js` (`suppressWatch` di `resetFilters()`, preserve `history.state`, sequence guard, `onBeforeUnmount`); menambah `todayLocalIso()` (WIB) + fix Safari di `Utils/date.js`; dan menambah `onBeforeUnmount` di semua debounce timer serta fallback pesan error 422 Laravel.
 
 **Acceptance criteria:**
-- [ ] `resetFilters()` hanya memicu 1 request API dan tidak merusak `history.state` Inertia.
-- [ ] Tanggal default antara 00:00–06:59 WIB tetap memakai tanggal hari ini (WIB), dan Safari memformat tanggal dengan benar.
-- [ ] Seluruh timer debounce dan blob URL bersih saat unmount.
+- [x] `resetFilters()` hanya memicu 1 request API dan tidak merusak `history.state` Inertia.
+- [x] Tanggal default antara 00:00–06:59 WIB tetap memakai tanggal hari ini (WIB), dan Safari memformat tanggal dengan benar.
+- [x] Seluruh timer debounce dan blob URL bersih saat unmount.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app npm run build` berhasil
+- [x] `docker compose exec sitaliti.app npm run build` berhasil *(terverifikasi via `npm run build` host: 2606 modules transformed)*
 
 **Dependencies:** Task 17
 

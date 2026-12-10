@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { AlertTriangle, Trash2, Plus } from 'lucide-vue-next';
 import { useToast } from '@/Composables/useToast';
@@ -12,6 +12,7 @@ import DynamicChecklistTable from '@/Modules/Checklist/DynamicChecklistTable.vue
 import RAKSelectorModal from '@/Modules/Gatekeeper/RAKSelectorModal.vue';
 import SppdParticipantsSection from '@/Components/SppdParticipantsSection.vue';
 import { formatRupiah } from '@/Utils/currency';
+import { todayLocalIso } from '@/Utils/date';
 import { receiptService } from '@/Services/receiptService';
 import {
     applyCukupKuitansiMode,
@@ -34,7 +35,7 @@ const validationResult = ref(null);
 function createDefaultForm() {
     return {
         nomor_bukti: '',
-        tanggal_bukti: new Date().toISOString().split('T')[0],
+        tanggal_bukti: todayLocalIso(),
         nama_penerima: '',
         npwp_penerima: '',
         has_npwp: false,
@@ -213,6 +214,10 @@ watch(
     },
     { deep: true }
 );
+
+onBeforeUnmount(() => {
+    if (taxDebounce) clearTimeout(taxDebounce);
+});
 
 const estimasiPajak = computed(() => {
     const tc = validationResult.value?.tax_calculation;
