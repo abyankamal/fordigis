@@ -31,6 +31,10 @@ class ImportRakCommand extends Command
         $fileArg = $this->argument('file');
         $tahun = (int) $this->option('tahun');
 
+        if ($tahun !== (int) date('Y')) {
+            $this->warn("Catatan: parameter --tahun={$tahun} hanya informasional; tabel anggaran_rekening saat ini menyimpan satu tahun anggaran aktif.");
+        }
+
         if (! $fileArg) {
             // Default file path
             $defaultPaths = [

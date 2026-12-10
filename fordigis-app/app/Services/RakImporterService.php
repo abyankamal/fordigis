@@ -62,14 +62,28 @@ class RakImporterService implements RakImporterServiceInterface
                     $kodeSubkeg = $subkeg['kode'];
                     $namaSubkeg = $subkeg['nama'];
 
+                    $seenAccountKeys = [];
                     foreach ($subkeg['accounts'] as $acc) {
                         $kodeRekening = $acc['kode'];
+                        $dedupKey = "{$unitKerja->id}|{$kodeSubkeg}|{$kodeRekening}";
+                        if (isset($seenAccountKeys[$dedupKey])) {
+                            throw new InvalidArgumentException("Terdapat baris rekening duplikat pada file RAK: {$kodeRekening} ({$kodeSubkeg}).");
+                        }
+                        $seenAccountKeys[$dedupKey] = true;
+
                         $namaRekening = $acc['nama'];
                         $paguTahunan = (float) $acc['total'];
+                        if ($paguTahunan < 0) {
+                            throw new InvalidArgumentException("Pagu tahunan tidak boleh bernilai negatif pada rekening {$kodeRekening} ({$kodeSubkeg}).");
+                        }
                         $paguTahunanCents = (int) round($paguTahunan * 100);
                         $monthlySumCents = 0;
                         for ($m = 1; $m <= 12; $m++) {
-                            $monthlySumCents += (int) round((float) ($acc['months'][$m] ?? 0.0) * 100);
+                            $mVal = (float) ($acc['months'][$m] ?? 0.0);
+                            if ($mVal < 0) {
+                                throw new InvalidArgumentException("Alokasi bulan {$m} tidak boleh bernilai negatif pada rekening {$kodeRekening} ({$kodeSubkeg}).");
+                            }
+                            $monthlySumCents += (int) round($mVal * 100);
                         }
 
                         if ($monthlySumCents !== $paguTahunanCents) {

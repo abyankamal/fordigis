@@ -56,7 +56,7 @@ class SbmValidationService
 
             if (! empty($item['sbm_item_id']) && $byId->has((int) $item['sbm_item_id'])) {
                 $matched = $byId->get((int) $item['sbm_item_id']);
-            } elseif ($namaItem !== '') {
+            } elseif ($namaItem !== '' && mb_strlen($namaItem) >= 4) {
                 $needle = Str::lower($namaItem);
                 $matched = $sbmItems->first(function (MasterSbmItem $sbm) use ($needle) {
                     $standar = Str::lower($sbm->uraian_standar);
@@ -87,14 +87,16 @@ class SbmValidationService
 
     private function normalizeCategory(string $kategori): string
     {
-        return match ($kategori) {
-            'B.1', 'B1_ATK' => 'B1_ATK',
-            'B.2', 'B2_MAMIN' => 'B2_MAMIN',
-            'B.3', 'B3_HONOR' => 'B3_HONOR',
-            'B.4', 'B4_PERJADIN' => 'B4_PERJADIN',
-            'B.5', 'B5_PEMELIHARAAN', 'B5_MODAL' => 'B5_PEMELIHARAAN',
-            'B.6', 'B6_MODAL', 'B6_LAINNYA' => 'B6_MODAL',
-            default => $kategori,
+        $upper = strtoupper(trim($kategori));
+
+        return match ($upper) {
+            'B.1', 'B1', 'B1_ATK' => 'B1_ATK',
+            'B.2', 'B2', 'B2_MAMIN' => 'B2_MAMIN',
+            'B.3', 'B3', 'B3_HONOR' => 'B3_HONOR',
+            'B.4', 'B4', 'B4_PERJADIN' => 'B4_PERJADIN',
+            'B.5', 'B5', 'B5_PEMELIHARAAN', 'B5_MODAL' => 'B5_PEMELIHARAAN',
+            'B.6', 'B6', 'B6_MODAL', 'B6_LAINNYA' => 'B6_MODAL',
+            default => $upper,
         };
     }
 }

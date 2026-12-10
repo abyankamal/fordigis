@@ -113,6 +113,9 @@ class TaxCalculationService implements TaxCalculationServiceInterface
 
                 if (isset($options['pph21_custom_rate']) && $options['pph21_custom_rate'] !== null) {
                     $tarifPph21 = (float) $options['pph21_custom_rate'];
+                    if ($tarifPph21 < 0.0 || $tarifPph21 > 1.0) {
+                        throw new InvalidArgumentException("Tarif PPh 21 kustom harus berada di rentang 0..1 (diberikan: {$tarifPph21}).");
+                    }
                 }
 
                 $pph21 = round($tarifPph21 * $dpp);
@@ -224,13 +227,21 @@ class TaxCalculationService implements TaxCalculationServiceInterface
      */
     public function validateTaxCompliance(float $nilaiBruto, array $taxDetails, ?int $tahun = null): bool
     {
-        $totalPajak = $taxDetails['total_pajak'] ?? 0.0;
-        $nilaiNeto = $taxDetails['nilai_neto'] ?? 0.0;
-        $ppn = $taxDetails['ppn'] ?? 0.0;
-        $pbjtMamin = $taxDetails['pbjt_mamin'] ?? 0.0;
-        $beaMeterai = $taxDetails['bea_meterai'] ?? 0.0;
+        $totalPajak = (float) ($taxDetails['total_pajak'] ?? 0.0);
+        $nilaiNeto = (float) ($taxDetails['nilai_neto'] ?? 0.0);
+        $ppn = (float) ($taxDetails['ppn'] ?? 0.0);
+        $pbjtMamin = (float) ($taxDetails['pbjt_mamin'] ?? 0.0);
+        $pph21 = (float) ($taxDetails['pph21'] ?? 0.0);
+        $pph22 = (float) ($taxDetails['pph22'] ?? 0.0);
+        $pph23 = (float) ($taxDetails['pph23'] ?? 0.0);
+        $beaMeterai = (float) ($taxDetails['bea_meterai'] ?? 0.0);
 
-        if ($nilaiBruto < 0 || $totalPajak < 0 || $nilaiNeto < 0) {
+        if ($nilaiBruto < 0 || $totalPajak < 0 || $nilaiNeto < 0
+            || $ppn < 0 || $pbjtMamin < 0 || $pph21 < 0 || $pph22 < 0 || $pph23 < 0 || $beaMeterai < 0) {
+            return false;
+        }
+
+        if (round($ppn + $pbjtMamin + $pph21 + $pph22 + $pph23 + $beaMeterai, 2) !== round($totalPajak, 2)) {
             return false;
         }
 

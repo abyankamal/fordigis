@@ -103,13 +103,13 @@
 **Description:** Menegakkan batas `pph21_custom_rate` (`0..1`) dan komponen pajak non-negatif di `TaxCalculationService`; membulatkan `volume`/`harga_satuan` dan memvalidasi overflow `DECIMAL(15,2)` di `ReceiptService`, `ReceiptApiController`, & `PengajuanSpj`; menolak alokasi negatif/duplikat dan menertibkan lock order di `RakImporterService`; serta memperbaiki normalisasi & matching `SbmValidationService`.
 
 **Acceptance criteria:**
-- [ ] `pph21_custom_rate < 0 || > 1` dan komponen pajak negatif ditolak.
-- [ ] Volume pecahan (mis. `1.005`) dan perkalian besar `> 9999999999999.99` tidak menyebabkan selisih atau HTTP 500.
-- [ ] `RakImporterService` menolak alokasi negatif dan baris duplikat, memvalidasi sebelum transaksi, dan mengunci `anggaran_rekening` urut `id ASC`, serta memberi peringatan/penanganan eksplisit untuk `--tahun`.
-- [ ] `SbmValidationService` mengenali `B1`–`B6`, menerima `items.*.sbm_item_id` di `validateDraft`, dan mensyaratkan panjang kata minimal 4 karakter.
+- [x] `pph21_custom_rate < 0 || > 1` dan komponen pajak negatif ditolak.
+- [x] Volume pecahan (mis. `1.005`) dan perkalian besar `> 9999999999999.99` tidak menyebabkan selisih atau HTTP 500.
+- [x] `RakImporterService` menolak alokasi negatif dan baris duplikat, memvalidasi sebelum transaksi, dan mengunci `anggaran_rekening` urut `id ASC`, serta memberi peringatan/penanganan eksplisit untuk `--tahun`.
+- [x] `SbmValidationService` mengenali `B1`–`B6`, menerima `items.*.sbm_item_id` di `validateDraft`, dan mensyaratkan panjang kata minimal 4 karakter.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Unit/Services/TaxCalculationTest.php tests/Unit/Services/SbmValidationTest.php tests/Feature/RakImportTest.php` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Unit/Services/TaxCalculationTest.php tests/Unit/Services/SbmValidationTest.php tests/Feature/RakImportTest.php` lulus
 
 **Dependencies:** Task 4
 

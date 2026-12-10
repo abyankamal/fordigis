@@ -126,6 +126,7 @@ class ReceiptApiController extends Controller
             'is_pkp' => ['nullable', 'boolean'],
             'is_cukup_kuitansi' => ['nullable', 'boolean'],
             'items' => ['required', 'array', 'min:1'],
+            'items.*.sbm_item_id' => ['nullable', 'integer'],
             'items.*.nama_barang' => ['required', 'string'],
             'items.*.volume' => ['required', 'numeric', 'min:0.01'],
             'items.*.harga_satuan' => ['required', 'numeric', 'min:0'],

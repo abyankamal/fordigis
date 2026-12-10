@@ -88,22 +88,22 @@ class PengajuanSpj extends Model
     {
         $this->load(['activeItems.kuitansi']);
 
-        $totalBruto = 0.0;
-        $totalPajak = 0.0;
-        $totalNeto = 0.0;
+        $totalBrutoCents = 0;
+        $totalPajakCents = 0;
+        $totalNetoCents = 0;
 
         foreach ($this->activeItems as $item) {
             if ($item->kuitansi) {
-                $totalBruto += (float) $item->kuitansi->nominal_bruto;
-                $totalPajak += (float) $item->kuitansi->total_pajak;
-                $totalNeto += (float) $item->kuitansi->nominal_neto;
+                $totalBrutoCents += (int) round((float) $item->kuitansi->nominal_bruto * 100);
+                $totalPajakCents += (int) round((float) $item->kuitansi->total_pajak * 100);
+                $totalNetoCents += (int) round((float) $item->kuitansi->nominal_neto * 100);
             }
         }
 
         $this->update([
-            'total_bruto' => $totalBruto,
-            'total_pajak' => $totalPajak,
-            'total_neto' => $totalNeto,
+            'total_bruto' => $totalBrutoCents / 100,
+            'total_pajak' => $totalPajakCents / 100,
+            'total_neto' => $totalNetoCents / 100,
         ]);
     }
 }

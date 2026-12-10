@@ -722,13 +722,20 @@ class ReceiptService
             throw new InvalidArgumentException('Kuitansi wajib memiliki minimal 1 rincian barang/jasa.');
         }
 
-        $totalBruto = 0.0;
+        $totalBrutoCents = 0;
         $itemsToSave = [];
         foreach ($itemsData as $item) {
-            $volume = (float) ($item['volume'] ?? 0);
-            $harga = (float) ($item['harga_satuan'] ?? 0);
+            $volume = round((float) ($item['volume'] ?? 0), 2);
+            $harga = round((float) ($item['harga_satuan'] ?? 0), 2);
             $totalHarga = round($volume * $harga, 2);
-            $totalBruto += $totalHarga;
+
+            if ($totalHarga > 9999999999999.99) {
+                throw ValidationException::withMessages([
+                    'items' => ['Total harga per rincian item melebihi batas maksimum sistem (DECIMAL 15,2).'],
+                ]);
+            }
+
+            $totalBrutoCents += (int) round($totalHarga * 100);
 
             $itemsToSave[] = [
                 'nama_barang' => $item['nama_barang'],
@@ -737,6 +744,13 @@ class ReceiptService
                 'harga_satuan' => $harga,
                 'total_harga' => $totalHarga,
             ];
+        }
+
+        $totalBruto = $totalBrutoCents / 100;
+        if ($totalBruto > 9999999999999.99) {
+            throw ValidationException::withMessages([
+                'items' => ['Total nominal bruto kuitansi melebihi batas maksimum sistem (DECIMAL 15,2).'],
+            ]);
         }
 
         $kategori = $rekening->kategori_belanja ?? 'B1_ATK';
