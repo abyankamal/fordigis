@@ -72,7 +72,7 @@ class SppdReportExportService
         return response()->stream(function () use ($query) {
             $handle = fopen('php://output', 'w');
             fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
-            fputcsv($handle, self::HEADINGS);
+            fputcsv($handle, self::HEADINGS, ',', '"', '');
 
             $rowNumber = 1;
             foreach ($query->lazy(500) as $item) {
@@ -87,7 +87,7 @@ class SppdReportExportService
                     }
                 }
 
-                fputcsv($handle, $csvRow);
+                fputcsv($handle, $csvRow, ',', '"', '');
             }
 
             fclose($handle);

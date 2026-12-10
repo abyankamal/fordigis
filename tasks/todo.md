@@ -156,13 +156,13 @@
 **Description:** Memperbaiki escape `fputcsv()` menjadi `''` di seluruh exporter CSV; menambahkan pengecekan MIME whitelist pada `SettlementService::uploadBundleDocument()` dan `SettlementApiController::previewDocument()`; membatasi `SppdPhotoController::preview()` hanya untuk `image/jpeg` dan `image/png`; menambahkan `Cache-Control: private, no-store, max-age=0` dan `Content-Security-Policy` di keempat endpoint preview; serta memakai `$file->guessExtension()` + rollback cleanup foto SPPD.
 
 **Acceptance criteria:**
-- [ ] Payload CSV seperti `ATK \",=1+1` di-escape sesuai RFC 4180.
-- [ ] Upload/preview non-PDF/gambar di dokumen bundel tidak pernah disajikan `inline`.
-- [ ] Keempat endpoint preview mengirim `Cache-Control: private, no-store, max-age=0`.
-- [ ] Foto SPPD tidak tertinggal di disk jika transaksi luar di `ReceiptService` gagal.
+- [x] Payload CSV seperti `ATK \",=1+1` di-escape sesuai RFC 4180.
+- [x] Upload/preview non-PDF/gambar di dokumen bundel tidak pernah disajikan `inline`.
+- [x] Keempat endpoint preview mengirim `Cache-Control: private, no-store, max-age=0`.
+- [x] Foto SPPD tidak tertinggal di disk jika transaksi luar di `ReceiptService` gagal.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Feature/Export/CsvFormulaInjectionTest.php tests/Feature/Receipt/ReceiptAttachmentTest.php` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Feature/Export/CsvFormulaInjectionTest.php tests/Feature/Receipt/ReceiptAttachmentTest.php` lulus
 
 **Dependencies:** Task 6
 

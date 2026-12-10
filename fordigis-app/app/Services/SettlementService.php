@@ -730,6 +730,11 @@ class SettlementService implements SettlementServiceInterface
 
             $storedPath = null;
             if ($file !== null) {
+                $mime = (string) ($file->getMimeType() ?? '');
+                if (! in_array($mime, ['application/pdf', 'image/jpeg', 'image/png'], true)) {
+                    throw new InvalidArgumentException('Tipe berkas dokumen bundel tidak diizinkan (wajib PDF, JPG, atau PNG).');
+                }
+
                 $tahun = $bundle->tahun_anggaran ?: date('Y');
                 $storedPath = $file->store("bundles/{$tahun}/{$bundle->id}", 'local');
                 $payload = [
@@ -739,7 +744,7 @@ class SettlementService implements SettlementServiceInterface
                     'file_path' => $storedPath,
                     'file_name' => $file->getClientOriginalName(),
                     'file_size' => (int) $file->getSize(),
-                    'mime_type' => $file->getMimeType() ?? 'application/pdf',
+                    'mime_type' => $mime,
                     'uploaded_by' => $actor->id,
                 ];
             } else {

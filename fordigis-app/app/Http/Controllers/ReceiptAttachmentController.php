@@ -36,6 +36,8 @@ class ReceiptAttachmentController extends Controller
         $headers = [
             'Content-Disposition' => $disposition.'; filename="'.$safeName.'"',
             'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'self'",
         ];
 
         return Storage::disk('local')->response($lampiran->file_path, $safeName, $headers);
@@ -67,6 +69,8 @@ class ReceiptAttachmentController extends Controller
         return Storage::disk('local')->response($pajak->bukti_setor_path, $safeName, [
             'Content-Disposition' => $disposition.'; filename="'.$safeName.'"',
             'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'self'",
         ]);
     }
 

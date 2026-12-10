@@ -83,7 +83,7 @@ class ReceiptExportService
 
             // Tulis UTF-8 Byte Order Mark (BOM) agar Excel mengenali encoding secara presisi
             fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
-            fputcsv($handle, self::HEADINGS);
+            fputcsv($handle, self::HEADINGS, ',', '"', '');
 
             foreach ($query->lazy(500) as $kuitansi) {
                 $row = $this->extractReceiptRow($kuitansi);
@@ -97,7 +97,7 @@ class ReceiptExportService
                     }
                 }
 
-                fputcsv($handle, $csvRow);
+                fputcsv($handle, $csvRow, ',', '"', '');
             }
 
             fclose($handle);

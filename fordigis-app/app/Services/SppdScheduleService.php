@@ -323,7 +323,8 @@ class SppdScheduleService
         array $participants,
         ?UploadedFile $groupPhoto = null,
         bool $removeGroupPhoto = false,
-        ?int $excludeSppdAssignmentId = null
+        ?int $excludeSppdAssignmentId = null,
+        array &$outerStoredPaths = []
     ): void {
         $this->assertNoConflictsWithLock($participants, $kuitansi->id, $excludeSppdAssignmentId);
 
@@ -432,6 +433,10 @@ class SppdScheduleService
                     }
                 });
             }
+
+            if (! empty($newlyStoredPaths)) {
+                $outerStoredPaths = array_values(array_unique(array_merge($outerStoredPaths, $newlyStoredPaths)));
+            }
         } catch (Throwable $e) {
             foreach ($newlyStoredPaths as $path) {
                 if ($path && Storage::disk('local')->exists($path)) {
@@ -479,7 +484,15 @@ class SppdScheduleService
 
     private function storePhotoFile(UploadedFile $file, string $directory): string
     {
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+        $mime = (string) ($file->getMimeType() ?? '');
+        if (! in_array($mime, ['image/jpeg', 'image/png'], true)) {
+            throw new InvalidArgumentException('Foto keberangkatan SPPD wajib berupa gambar JPG atau PNG.');
+        }
+
+        $ext = strtolower($file->guessExtension() ?: 'jpg');
+        if (! in_array($ext, ['jpg', 'jpeg', 'png'], true)) {
+            $ext = 'jpg';
+        }
         $filename = Str::uuid()->toString().'.'.$ext;
         $storedPath = $file->storeAs($directory, $filename, 'local');
 
