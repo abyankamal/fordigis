@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AnggaranRekening;
 use App\Models\MasterSbmItem;
 use App\Models\PengaturanKepatuhan;
 use Illuminate\Support\Facades\Schema;
@@ -87,16 +88,6 @@ class SbmValidationService
 
     private function normalizeCategory(string $kategori): string
     {
-        $upper = strtoupper(trim($kategori));
-
-        return match ($upper) {
-            'B.1', 'B1', 'B1_ATK' => 'B1_ATK',
-            'B.2', 'B2', 'B2_MAMIN' => 'B2_MAMIN',
-            'B.3', 'B3', 'B3_HONOR' => 'B3_HONOR',
-            'B.4', 'B4', 'B4_PERJADIN' => 'B4_PERJADIN',
-            'B.5', 'B5', 'B5_PEMELIHARAAN', 'B5_MODAL' => 'B5_PEMELIHARAAN',
-            'B.6', 'B6', 'B6_MODAL', 'B6_LAINNYA' => 'B6_MODAL',
-            default => $upper,
-        };
+        return AnggaranRekening::normalizeKategoriBelanja($kategori, longFormat: true);
     }
 }

@@ -6,7 +6,7 @@ import GovButton from '@/Components/UI/GovButton.vue';
 import { budgetService } from '@/Services/budgetService';
 import { formatRupiah } from '@/Utils/currency';
 import { NAMA_BULAN } from '@/Utils/date';
-import { BUDGET_CATEGORIES } from '@/Constants/budgetCategories';
+import { BUDGET_CATEGORIES, normalizeCategoryCode } from '@/Constants/budgetCategories';
 
 const props = defineProps({
     show: {
@@ -202,7 +202,7 @@ const selectedAccountData = computed(() => {
 
 const categoryInfo = computed(() => {
     if (!selectedAccountData.value) return null;
-    const catCode = String(selectedAccountData.value.kategori || '');
+    const catCode = normalizeCategoryCode(selectedAccountData.value.kategori);
     const key = catCode.replace('.', '');
     return BUDGET_CATEGORIES[key] || { code: catCode, name: 'Belanja Barang/Jasa', description: '' };
 });

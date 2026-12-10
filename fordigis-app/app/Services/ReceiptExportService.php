@@ -55,14 +55,6 @@ class ReceiptExportService
     ) {}
 
     /**
-     * Alias kompatibilitas untuk ekspor CSV.
-     */
-    public function streamExport(User $user, array $filters = []): StreamedResponse
-    {
-        return $this->streamCsvExport($user, $filters);
-    }
-
-    /**
      * Mengalirkan file CSV rekapitulasi data kuitansi dan perpajakan menggunakan lazy collection.
      */
     public function streamCsvExport(User $user, array $filters = []): StreamedResponse

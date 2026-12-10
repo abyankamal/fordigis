@@ -69,6 +69,38 @@ class AnggaranRekening extends Model
     }
 
     /**
+     * Normalisasi kode kategori belanja (B.1..B.6) ke format pendek ('B.1') atau panjang ('B1_ATK').
+     */
+    public static function normalizeKategoriBelanja(?string $kategori, bool $longFormat = false): string
+    {
+        $upper = strtoupper(trim((string) $kategori));
+
+        $short = match (true) {
+            str_starts_with($upper, 'B.1'), str_starts_with($upper, 'B1') => 'B.1',
+            str_starts_with($upper, 'B.2'), str_starts_with($upper, 'B2') => 'B.2',
+            str_starts_with($upper, 'B.3'), str_starts_with($upper, 'B3') => 'B.3',
+            str_starts_with($upper, 'B.4'), str_starts_with($upper, 'B4') => 'B.4',
+            str_starts_with($upper, 'B.5'), str_starts_with($upper, 'B5') => 'B.5',
+            str_starts_with($upper, 'B.6'), str_starts_with($upper, 'B6') => 'B.6',
+            default => $upper !== '' ? $upper : 'B.1',
+        };
+
+        if (! $longFormat) {
+            return $short;
+        }
+
+        return match ($short) {
+            'B.1' => 'B1_ATK',
+            'B.2' => 'B2_MAMIN',
+            'B.3' => 'B3_HONOR',
+            'B.4' => 'B4_PERJADIN',
+            'B.5' => 'B5_PEMELIHARAAN',
+            'B.6' => 'B6_MODAL',
+            default => $short,
+        };
+    }
+
+    /**
      * Scope rekening yang dapat diakses PPTK ber-assignment (termasuk SPPD Kecamatan untuk PPTK Kelurahan).
      *
      * @param  list<string>  $assignedCodes

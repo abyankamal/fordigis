@@ -228,14 +228,6 @@ class User extends Authenticatable
         return $this->hasMany(PptkSubkegiatanAssignment::class, 'user_id');
     }
 
-    /**
-     * Alias untuk pptkSubkegiatanAssignments.
-     */
-    public function pptkAssignments(): HasMany
-    {
-        return $this->pptkSubkegiatanAssignments();
-    }
-
     /** @var list<string>|null */
     protected ?array $cachedAssignedSubkegiatanCodes = null;
 
@@ -401,6 +393,9 @@ class User extends Authenticatable
             || $kuitansi->tenggat_sla !== null
             || $kuitansi->spjItems()->exists()
             || $kuitansi->checklistVerifikasi()->exists()
+            || $kuitansi->pajak()->where(function ($q) {
+                $q->whereNotNull('ntpn')->orWhereNotNull('bukti_setor_path');
+            })->exists()
             || $kuitansi->riwayat()->whereNotIn('action', ['DRAFT_CREATED', 'RECEIPT_UPDATED', 'ATTACHMENT_DELETED'])->exists()
         ) {
             return false;
@@ -447,26 +442,6 @@ class User extends Authenticatable
         }
 
         return $this->canKelurahanAccessKecamatanSppd($rekening);
-    }
-
-    /**
-     * Apakah pengguna berhak mengelola pagu/rekening pada unit kerja tertentu.
-     */
-    public function canManageUnitBudget(int $unitId): bool
-    {
-        if ($this->isReadOnlyRole()) {
-            return false;
-        }
-
-        if ($this->canInputCrossUnit()) {
-            return true;
-        }
-
-        if (! in_array($this->role, ['BPP', 'BP'], true) || $this->unit_kerja_id === null) {
-            return false;
-        }
-
-        return (int) $this->unit_kerja_id === $unitId;
     }
 
     /**

@@ -37,3 +37,14 @@ export const BUDGET_CATEGORIES = {
     }
 };
 
+export function normalizeCategoryCode(raw) {
+    const upper = String(raw || '').trim().toUpperCase();
+    if (upper.startsWith('B.1') || upper.startsWith('B1')) return 'B.1';
+    if (upper.startsWith('B.2') || upper.startsWith('B2')) return 'B.2';
+    if (upper.startsWith('B.3') || upper.startsWith('B3')) return 'B.3';
+    if (upper.startsWith('B.4') || upper.startsWith('B4')) return 'B.4';
+    if (upper.startsWith('B.5') || upper.startsWith('B5')) return 'B.5';
+    if (upper.startsWith('B.6') || upper.startsWith('B6')) return 'B.6';
+    return upper || 'B.1';
+}
+

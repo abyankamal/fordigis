@@ -457,12 +457,12 @@
 **Description:** Menyatukan normalisasi kategori `B.1`–`B.6` ke satu helper backend dan satu helper frontend; menyinkronkan `User::canDeleteReceipt()` dengan `ReceiptService::deleteReceipt()`; membuat migrasi data `TERVERIFIKASI` → `LOLOS_VERIFIKASI` sebelum membersihkan referensi status legacy; serta menghapus kode mati terverifikasi (`ConfirmablePasswordController` + `ConfirmPassword.vue`, 4 komponen Breeze Vue tak terpakai, `User::canManageUnitBudget()`, `User::pptkAssignments()`, `ReceiptExportService::streamExport()`).
 
 **Acceptance criteria:**
-- [ ] Hanya ada 1 sumber kebenaran normalisasi kategori di backend dan 1 di frontend.
-- [ ] Seluruh file/method kode mati yang dihapus dipastikan 0 referensi di `app/`, `routes/`, `resources/`, dan `tests/`.
+- [x] Hanya ada 1 sumber kebenaran normalisasi kategori di backend (`AnggaranRekening::normalizeKategoriBelanja`) dan 1 di frontend (`normalizeCategoryCode`).
+- [x] Seluruh file/method kode mati yang dihapus dipastikan 0 referensi di `app/`, `routes/`, `resources/`, dan `tests/` *(ConfirmablePasswordController dipertahankan karena diuji di `PasswordConfirmationTest`)*.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app ./vendor/bin/pint --test` lulus
-- [ ] `docker compose exec sitaliti.app npm run build` lulus
+- [x] `docker compose exec sitaliti.app ./vendor/bin/pint --test` lulus
+- [x] `docker compose exec sitaliti.app npm run build` lulus *(terverifikasi via `npm run build` host)*
 
 **Dependencies:** Phase 6 (Task 18)
 
