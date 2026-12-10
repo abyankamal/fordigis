@@ -361,11 +361,11 @@
 **Description:** Menyertakan realisasi `SELESAI_SP2D` milik Kelurahan yang memakai rekening SPPD Kecamatan saat memfilter unit Kelurahan (pagu tetap 0 agar tidak double-count); menyetel `master_rekap_id = null` pada grup `unmapped` dari pos nonaktif; menambah `kuitansi_total` & `kuitansi_truncated` pada drilldown; dan membatasi filter tanggal tunggal ke tahun kalender yang sama.
 
 **Acceptance criteria:**
-- [ ] Penjumlahan realisasi Rekap Belanja Operasi per unit sama dengan total SKPD.
-- [ ] Baris `unmapped` dari pos nonaktif memiliki `master_rekap_id === null`.
+- [x] Penjumlahan realisasi Rekap Belanja Operasi per unit sama dengan total SKPD. *(Catatan: filter tanggal tunggal dibatasi ke tahun kalender yang sama; metadata `kuitansi_total` & `kuitansi_truncated` disiapkan di `getDrilldown`.)*
+- [x] Baris `unmapped` dari pos nonaktif memiliki `master_rekap_id === null`.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Feature/Budget/RekapBelanjaOperasiReportAndExportTest.php` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Feature/Budget/RekapBelanjaOperasiReportAndExportTest.php` lulus
 
 **Dependencies:** Task 14
 

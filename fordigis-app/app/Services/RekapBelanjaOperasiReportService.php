@@ -77,7 +77,7 @@ class RekapBelanjaOperasiReportService
             if (! isset($grouped[$posKey])) {
                 $grouped[$posKey] = [
                     'pos_key' => $posKey,
-                    'master_rekap_id' => $row->master_rekap_id !== null ? (int) $row->master_rekap_id : null,
+                    'master_rekap_id' => $posKey !== 'unmapped' ? (int) $row->master_rekap_id : null,
                     'kode' => $row->pos_kode ?? 'UNMAPPED',
                     'nama' => $row->pos_nama ?? 'Belum Dipetakan',
                     'urutan' => $row->pos_urutan !== null ? (int) $row->pos_urutan : 999999,
@@ -220,8 +220,8 @@ class RekapBelanjaOperasiReportService
             ];
         })->values()->all();
 
-        $kuitansiDetails = empty($rekeningIds)
-            ? []
+        $kuitansiQuery = empty($rekeningIds)
+            ? null
             : $this->applyKuitansiPeriodFilter(
                 Kuitansi::query()
                     ->with(['rekening:id,kode_rekening,nama_rekening', 'unitKerja:id,nama_unit'])
@@ -229,7 +229,12 @@ class RekapBelanjaOperasiReportService
                     ->when($scopedUnitId !== null, fn (Builder $q) => $q->where('unit_kerja_id', $scopedUnitId))
                     ->where('status', 'SELESAI_SP2D'),
                 $period
-            )
+            );
+
+        $kuitansiTotal = $kuitansiQuery ? (clone $kuitansiQuery)->count() : 0;
+        $kuitansiDetails = $kuitansiQuery === null
+            ? []
+            : $kuitansiQuery
                 ->orderByDesc('tanggal_transaksi')
                 ->limit(200)
                 ->get()
@@ -247,6 +252,8 @@ class RekapBelanjaOperasiReportService
         return [
             'rekenings' => $rekeningDetails,
             'kuitansi' => $kuitansiDetails,
+            'kuitansi_total' => $kuitansiTotal,
+            'kuitansi_truncated' => $kuitansiTotal > 200,
         ];
     }
 
@@ -349,6 +356,12 @@ class RekapBelanjaOperasiReportService
 
             $bulanDari = $rawDari !== null ? Carbon::parse($rawDari)->month : 1;
             $bulanSampai = $rawSampai !== null ? Carbon::parse($rawSampai)->month : 12;
+
+            if ($rawDari !== null && $rawSampai === null) {
+                $rawSampai = Carbon::parse($rawDari)->endOfYear()->toDateString();
+            } elseif ($rawDari === null && $rawSampai !== null) {
+                $rawDari = Carbon::parse($rawSampai)->startOfYear()->toDateString();
+            }
 
             if ($bulanDari > $bulanSampai) {
                 [$bulanDari, $bulanSampai] = [$bulanSampai, $bulanDari];
