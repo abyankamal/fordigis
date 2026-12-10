@@ -152,7 +152,7 @@ async function openActionModal(mode) {
     await confirm({
         title: cfg.title,
         message: cfg.message,
-        details: receipt.value.nomor_bukti ? `No. Bukti: ${receipt.value.nomor_bukti}` : '',
+        details: (receipt.value.nomor_kuitansi || receipt.value.id) ? `No. Kuitansi: ${receipt.value.nomor_kuitansi || receipt.value.id}` : '',
         variant: cfg.variant || 'primary',
         confirmText: cfg.confirmText,
         onConfirm: async () => {

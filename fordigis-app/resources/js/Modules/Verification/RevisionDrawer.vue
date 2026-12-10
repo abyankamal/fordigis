@@ -16,6 +16,10 @@ const props = defineProps({
         type: String,
         default: 'REVISION_MINOR', // 'REVISION_MINOR' atau 'REVISION_MAJOR'
     },
+    loading: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 const emit = defineEmits(['close', 'submit']);
@@ -140,6 +144,8 @@ function handleConfirm() {
                 <GovButton
                     :variant="actionType === 'REVISION_MAJOR' ? 'danger' : 'primary'"
                     size="sm"
+                    :loading="loading"
+                    :disabled="loading"
                     @click="handleConfirm"
                 >
                     {{ actionType === 'REVISION_MAJOR' ? 'Konfirmasi Tolak Mayor' : 'Kirim Catatan Revisi Minor' }}

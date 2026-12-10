@@ -403,12 +403,12 @@
 **Description:** Membersihkan `file` checklist di `Edit.vue` setelah `updateReceipt()` sukses sebelum memanggil submit/resubmit dan memperbaiki `revisionNote` (`catatan_verifikasi || catatan_pptk`); menambah request sequence guard, filter baris kosong, watcher `tanggal_transaksi`, & blokir `sppdHasConflict` di `Create.vue`/`Edit.vue`; memperbaiki race guard & `loadingContext` di `RAKSelectorModal.vue`; memperbaiki filter SPPD Kecamatan & pagination drawer di `Receipts/Index.vue`; serta memperbaiki catatan `TIDAK_SESUAI`, `nomor_kuitansi`, dan double-click `RevisionDrawer` di `Verification/Workspace.vue` & `Index.vue`.
 
 **Acceptance criteria:**
-- [ ] `Edit.vue` tidak terjebak error duplikasi SHA-256 saat submit gagal setelah simpan.
-- [ ] `Workspace.vue` tidak menulis *"Sesuai dengan ketentuan..."* untuk item `TIDAK_SESUAI`.
-- [ ] `RAKSelectorModal.vue` menonaktifkan tombol lanjut selama konteks pagu belum selesai dimuat.
+- [x] `Edit.vue` tidak terjebak error duplikasi SHA-256 saat submit gagal setelah simpan.
+- [x] `Workspace.vue` tidak menulis *"Sesuai dengan ketentuan..."* untuk item `TIDAK_SESUAI`.
+- [x] `RAKSelectorModal.vue` menonaktifkan tombol lanjut selama konteks pagu belum selesai dimuat.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app npm run build` berhasil
+- [x] `docker compose exec sitaliti.app npm run build` berhasil *(terverifikasi via `npm run build` host: 2606 modules transformed)*
 
 **Dependencies:** Task 16
 

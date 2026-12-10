@@ -79,17 +79,21 @@ onMounted(async () => {
 });
 
 // Watch pergantian Unit
+let unitReqSeq = 0;
 watch(selectedUnitId, async (newVal) => {
+    const reqId = ++unitReqSeq;
     selectedSubActivityId.value = '';
     selectedAccountId.value = '';
     accounts.value = [];
     rakContext.value = null;
 
     if (newVal) {
-        subActivities.value = await budgetService.getSubActivitiesByUnit(newVal, {
+        const subs = await budgetService.getSubActivitiesByUnit(newVal, {
             for_input: 1,
             include_kecamatan_sppd: 1,
         });
+        if (reqId !== unitReqSeq) return;
+        subActivities.value = subs;
         if (subActivities.value.length === 1) {
             selectedSubActivityId.value = subActivities.value[0].id;
         }
@@ -167,18 +171,28 @@ watch(selectedUnitId, () => {
 });
 
 // Watch pergantian Rekening atau Bulan RAK
+let contextReqSeq = 0;
 watch([selectedAccountId, selectedMonth], async ([accId, month]) => {
+    const reqId = ++contextReqSeq;
+    rakContext.value = null;
     if (accId && month) {
         loadingContext.value = true;
         try {
-            rakContext.value = await budgetService.getRakContext(accId, month);
+            const ctx = await budgetService.getRakContext(accId, month);
+            if (reqId === contextReqSeq) {
+                rakContext.value = ctx;
+            }
         } catch {
-            rakContext.value = null;
+            if (reqId === contextReqSeq) {
+                rakContext.value = null;
+            }
         } finally {
-            loadingContext.value = false;
+            if (reqId === contextReqSeq) {
+                loadingContext.value = false;
+            }
         }
     } else {
-        rakContext.value = null;
+        loadingContext.value = false;
     }
 });
 
@@ -188,7 +202,7 @@ const selectedAccountData = computed(() => {
 
 const categoryInfo = computed(() => {
     if (!selectedAccountData.value) return null;
-    const catCode = selectedAccountData.value.kategori;
+    const catCode = String(selectedAccountData.value.kategori || '');
     const key = catCode.replace('.', '');
     return BUDGET_CATEGORIES[key] || { code: catCode, name: 'Belanja Barang/Jasa', description: '' };
 });
@@ -199,6 +213,7 @@ const canProceed = computed(() => {
         selectedSubActivityId.value &&
         selectedAccountId.value &&
         selectedMonth.value &&
+        !loadingContext.value &&
         rakContext.value &&
         rakContext.value.sisa_dapat_digunakan > 0
     );

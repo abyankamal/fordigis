@@ -86,7 +86,7 @@ async function openAuthModal(item, role, action) {
             : role === 'LURAH'
               ? 'Kuitansi akan diotorisasi dan diteruskan ke Tim Verifikator Kecamatan.'
               : 'Kuitansi akan disetujui dan diteruskan ke tahapan selanjutnya.',
-        details: item.nomor_bukti ? `No. Bukti: ${item.nomor_bukti}` : '',
+        details: (item.nomor_kuitansi || item.id) ? `No. Kuitansi: ${item.nomor_kuitansi || item.id}` : '',
         variant: isReject ? 'danger' : 'primary',
         confirmText: isReject ? 'Tolak & Kembalikan' : 'Ya, Lanjutkan',
         requireReason: isReject,

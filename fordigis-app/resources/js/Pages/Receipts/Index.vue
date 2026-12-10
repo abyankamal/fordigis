@@ -72,7 +72,7 @@ const dateRangeError = computed(() => {
 });
 
 const filteredSubKegiatanList = computed(() => {
-    const unitId = selectedUnit.value ? Number(selectedUnit.value) : null;
+    const unitId = !isUnitScoped.value && selectedUnit.value ? Number(selectedUnit.value) : null;
     const seen = new Set();
     return props.subKegiatanList.filter((item) => {
         if (unitId && Number(item.unit_kerja_id) !== unitId) return false;
@@ -83,7 +83,7 @@ const filteredSubKegiatanList = computed(() => {
 });
 
 const filteredRekeningList = computed(() => {
-    const unitId = selectedUnit.value ? Number(selectedUnit.value) : null;
+    const unitId = !isUnitScoped.value && selectedUnit.value ? Number(selectedUnit.value) : null;
     const subKode = selectedSubKegiatan.value || null;
     const seen = new Set();
     return props.rekeningList.filter((item) => {
@@ -167,12 +167,14 @@ function buildFilterParams() {
     };
 }
 
-function applyFilter() {
+function applyFilter(targetPage = 1) {
     if (dateRangeError.value) return;
+
+    const pageNum = typeof targetPage === 'number' && targetPage >= 1 ? targetPage : 1;
 
     router.get(route('receipts.index'), {
         ...buildFilterParams(),
-        page: 1,
+        page: pageNum,
     }, {
         preserveState: true,
         preserveScroll: true,
@@ -181,6 +183,10 @@ function applyFilter() {
         onStart: () => { isFiltering.value = true; },
         onFinish: () => { isFiltering.value = false; },
     });
+}
+
+function refreshCurrentPage() {
+    applyFilter(props.receipts?.current_page || 1);
 }
 
 function handlePageChange(nextPage) {
@@ -657,7 +663,7 @@ function openReceiptDetail(receipt) {
             :show="isDrawerOpen"
             :receipt-id="selectedReceiptId"
             @close="isDrawerOpen = false"
-            @refresh="applyFilter"
+            @refresh="refreshCurrentPage"
         />
     </GovAppLayout>
 </template>

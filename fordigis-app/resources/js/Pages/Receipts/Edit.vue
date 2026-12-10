@@ -75,9 +75,12 @@ const statusMeta = computed(() => getStatusMeta(receipt.value?.status || 'DRAFT'
 
 const revisionNote = computed(() => {
     if (!receipt.value) return null;
-    if (receipt.value.catatan_revisi) return receipt.value.catatan_revisi;
+    if (receipt.value.catatan_verifikasi) return receipt.value.catatan_verifikasi;
+    if (receipt.value.catatan_pptk) return receipt.value.catatan_pptk;
     const history = Array.isArray(receipt.value.riwayat) ? receipt.value.riwayat : [];
-    const latestWithNote = [...history].reverse().find((h) => h.catatan);
+    const latestWithNote = [...history]
+        .reverse()
+        .find((h) => ['REVISION_MINOR', 'REVISION_MAJOR', 'PPTK_REJECTED'].includes(h.action) && h.catatan);
     return latestWithNote?.catatan || null;
 });
 
@@ -190,15 +193,22 @@ const totalNilaiBelanja = computed(() => {
 });
 
 let taxDebounce = null;
+let taxPreviewRequestId = 0;
 async function refreshTaxPreview() {
-    if (!receipt.value?.anggaran_rekening_id || totalNilaiBelanja.value <= 0) {
+    const validItems = (form.value.items || []).filter(
+        (item) => String(item.nama_barang || '').trim() !== '' && Number(item.volume || 0) * Number(item.harga_satuan || 0) > 0,
+    );
+
+    if (!receipt.value?.anggaran_rekening_id || totalNilaiBelanja.value <= 0 || validItems.length === 0) {
+        taxPreviewRequestId++;
         validationResult.value = null;
         return;
     }
 
+    const reqId = ++taxPreviewRequestId;
     isValidatingTax.value = true;
     try {
-        validationResult.value = await receiptService.validateDraft({
+        const res = await receiptService.validateDraft({
             anggaran_rekening_id: receipt.value.anggaran_rekening_id,
             bulan_anggaran: form.value.bulan_anggaran,
             tanggal_transaksi: form.value.tanggal_transaksi,
@@ -208,18 +218,24 @@ async function refreshTaxPreview() {
             golongan_asn: normalizedCategory.value === 'B.3' ? form.value.golongan_asn : null,
             is_sewa_kendaraan: normalizedCategory.value === 'B.4' ? form.value.is_sewa_kendaraan : false,
             is_pkp: ['B.1', 'B.5', 'B.6'].includes(normalizedCategory.value) ? form.value.is_pkp : true,
-            items: form.value.items,
+            items: validItems,
         });
+        if (reqId === taxPreviewRequestId) {
+            validationResult.value = res;
+        }
     } catch {
         // Biarkan preview tetap aman jika endpoint gagal sementara
     } finally {
-        isValidatingTax.value = false;
+        if (reqId === taxPreviewRequestId) {
+            isValidatingTax.value = false;
+        }
     }
 }
 
 watch(
     () => [
         form.value.bulan_anggaran,
+        form.value.tanggal_transaksi,
         form.value.items,
         form.value.has_npwp,
         form.value.golongan_asn,
@@ -360,12 +376,24 @@ async function handleSaveChanges(andResubmit = false) {
         return;
     }
 
+    if (isSppdCategory.value && sppdHasConflict.value) {
+        toast.error('Bentrok Jadwal SPPD', 'Selesaikan bentrok jadwal peserta SPPD terlebih dahulu sebelum menyimpan.');
+        return;
+    }
+
     isSaving.value = true;
     try {
         const formData = buildUpdateFormData();
         await receiptService.updateReceipt(receipt.value.id, formData);
 
+        // Hapus file baru dari state checklist agar retry submit tidak memicu duplikasi SHA-256
+        checklistItems.value.forEach((doc) => {
+            doc.file = null;
+            doc.fileName = '';
+        });
+
         if (andResubmit) {
+            await loadReceiptData();
             if (isMinorRevision.value) {
                 await receiptService.resubmitRevision(receipt.value.id);
             } else {

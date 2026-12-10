@@ -157,19 +157,22 @@ const totalNilaiBelanja = computed(() => {
 });
 
 let taxDebounce = null;
+let taxPreviewRequestId = 0;
 async function refreshTaxPreview() {
     const validItems = (form.value.items || []).filter(
         (item) => String(item.nama_barang || '').trim() !== '' && Number(item.volume || 0) * Number(item.harga_satuan || 0) > 0,
     );
 
     if (!budgetContext.value?.account?.id || totalNilaiBelanja.value <= 0 || validItems.length === 0) {
+        taxPreviewRequestId++;
         validationResult.value = null;
         return;
     }
 
+    const reqId = ++taxPreviewRequestId;
     isValidatingTax.value = true;
     try {
-        validationResult.value = await receiptService.validateDraft({
+        const res = await receiptService.validateDraft({
             anggaran_rekening_id: budgetContext.value.account.id,
             bulan_anggaran: budgetContext.value.month,
             tanggal_transaksi: form.value.tanggal_bukti,
@@ -181,15 +184,23 @@ async function refreshTaxPreview() {
             is_pkp: ['B.1', 'B.5', 'B.6'].includes(categoryCode.value) ? form.value.is_pkp : true,
             items: validItems,
         });
+        if (reqId === taxPreviewRequestId) {
+            validationResult.value = res;
+        }
     } catch {
-        toast.warning('Simulasi Pajak Tertunda', 'Gagal memperbarui simulasi pajak dari server. Coba ubah nilai atau simpan sebagai draft.');
+        if (reqId === taxPreviewRequestId) {
+            toast.warning('Simulasi Pajak Tertunda', 'Gagal memperbarui simulasi pajak dari server. Coba ubah nilai atau simpan sebagai draft.');
+        }
     } finally {
-        isValidatingTax.value = false;
+        if (reqId === taxPreviewRequestId) {
+            isValidatingTax.value = false;
+        }
     }
 }
 
 watch(
     () => [
+        form.value.tanggal_bukti,
         form.value.items,
         form.value.has_npwp,
         form.value.golongan_asn,
@@ -261,6 +272,11 @@ async function handleSubmitDraft(andSubmit = true) {
         return;
     }
 
+    if (isSppdCategory.value && sppdHasConflict.value) {
+        toast.error('Bentrok Jadwal SPPD', 'Selesaikan bentrok jadwal peserta SPPD terlebih dahulu sebelum menyimpan.');
+        return;
+    }
+
     if (andSubmit) {
         const missingMandatory = checklistItems.value
             .filter((doc) => doc.required && !doc.file)
@@ -278,6 +294,9 @@ async function handleSubmitDraft(andSubmit = true) {
     isSubmitting.value = true;
 
     try {
+        const validItems = (form.value.items || []).filter(
+            (item) => String(item.nama_barang || '').trim() !== '' && Number(item.volume || 0) * Number(item.harga_satuan || 0) > 0,
+        );
         const result = await receiptService.validateDraft({
             anggaran_rekening_id: budgetContext.value.account.id,
             bulan_anggaran: budgetContext.value.month,
@@ -288,7 +307,7 @@ async function handleSubmitDraft(andSubmit = true) {
             golongan_asn: categoryCode.value === 'B.3' ? form.value.golongan_asn : null,
             is_sewa_kendaraan: categoryCode.value === 'B.4' ? form.value.is_sewa_kendaraan : false,
             is_pkp: ['B.1', 'B.5', 'B.6'].includes(categoryCode.value) ? form.value.is_pkp : true,
-            items: form.value.items,
+            items: validItems.length > 0 ? validItems : form.value.items,
         });
         validationResult.value = result;
 
@@ -381,7 +400,7 @@ async function handleSubmitDraft(andSubmit = true) {
     } catch (err) {
         const errData = err.response?.data?.error;
         const details = errData?.details || err.response?.data?.errors;
-        if (errData?.code === 'DUPLICATE_RECEIPT_ATTACHMENT') {
+        if (errData?.code === 'DUPLICATE_RECEIPT_ATTACHMENT' && (details?.lampiran || details?.attachments)) {
             toast.error(
                 'Peringatan Duplikasi Nota Kembar (SHA-256)',
                 `${errData.message} Berkas lampiran yang sama persis telah terdaftar pada sistem.`

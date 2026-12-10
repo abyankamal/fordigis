@@ -156,13 +156,16 @@ function buildChecklistResults() {
                   ? 'TIDAK_SESUAI'
                   : 'BELUM_DIPERIKSA',
         notes:
-            item.ui_status === 'PENDING'
-                ? item.catatan || null
-                : item.catatan || 'Sesuai dengan ketentuan regulasi dan bukti fisik.',
+            item.ui_status === 'VALID'
+                ? item.catatan || 'Sesuai dengan ketentuan regulasi dan bukti fisik.'
+                : item.catatan || null,
     }));
 }
 
+const isSubmittingAction = ref(false);
 async function handleActionSubmit(payload) {
+    if (isSubmittingAction.value) return;
+    isSubmittingAction.value = true;
     try {
         const res = await verificationService.submitAction(detail.value.id, {
             ...payload,
@@ -175,6 +178,8 @@ async function handleActionSubmit(payload) {
         toast.error(
             err.response?.data?.error?.message || err.response?.data?.message || err.message || 'Gagal memproses aksi verifikasi.'
         );
+    } finally {
+        isSubmittingAction.value = false;
     }
 }
 
@@ -189,7 +194,7 @@ async function handleApprove() {
     await confirm({
         title: 'Sahkan Lolos Verifikasi?',
         message: 'Kuitansi akan dinyatakan Lolos Verifikasi Akuntabel dan siap dibundel SPP.',
-        details: detail.value.nomor_bukti ? `No. Bukti: ${detail.value.nomor_bukti}` : '',
+        details: (detail.value.nomor_kuitansi || detail.value.id) ? `No. Kuitansi: ${detail.value.nomor_kuitansi || detail.value.id}` : '',
         variant: 'primary',
         confirmText: 'Ya, Lolos Verifikasi',
         onConfirm: async () => {
@@ -668,6 +673,7 @@ async function openQuickAuth(type) {
             :show="showRevisionModal"
             :receipt-id="detail?.id || ''"
             :action-type="revisionActionType"
+            :loading="isSubmittingAction"
             @close="showRevisionModal = false"
             @submit="handleActionSubmit"
         />
