@@ -241,7 +241,7 @@ class TaxCalculationService implements TaxCalculationServiceInterface
             return false;
         }
 
-        if (round($ppn + $pbjtMamin + $pph21 + $pph22 + $pph23 + $beaMeterai, 2) !== round($totalPajak, 2)) {
+        if (round($ppn + $pbjtMamin + $pph21 + $pph22 + $pph23, 2) !== round($totalPajak, 2)) {
             return false;
         }
 

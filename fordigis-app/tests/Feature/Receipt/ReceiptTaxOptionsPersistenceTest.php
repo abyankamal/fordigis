@@ -177,4 +177,61 @@ class ReceiptTaxOptionsPersistenceTest extends TestCase
 
         $res->assertStatus(422);
     }
+
+    public function test_validate_draft_and_create_draft_have_tax_parity_for_b3_and_has_npwp_false(): void
+    {
+        $rekB3 = $this->createRekening('5.1.02.02.01.0005', 'B3_HONOR');
+
+        $payloadB3 = [
+            'anggaran_rekening_id' => $rekB3->id,
+            'bulan_anggaran' => 4,
+            'tanggal_transaksi' => '2026-04-10',
+            'uraian_belanja' => 'Honor Paritas',
+            'nama_penerima' => 'Narasumber',
+            'items' => [
+                ['nama_barang' => 'Honor', 'volume' => 1, 'satuan' => 'OJ', 'harga_satuan' => 1000000],
+            ],
+        ];
+
+        $preview = $this->actingAs($this->operator)
+            ->postJson('/api/v1/receipts/validate-draft', $payloadB3)
+            ->assertOk();
+
+        $stored = $this->actingAs($this->operator)
+            ->postJson('/api/v1/receipts', $payloadB3)
+            ->assertStatus(201);
+
+        $this->assertEquals(
+            (float) $preview->json('data.tax_calculation.total_pajak'),
+            (float) $stored->json('data.total_pajak')
+        );
+
+        $rekB1 = $this->createRekening('5.1.02.01.01.0099', 'B1_ATK');
+        $payloadNoNpwp = [
+            'anggaran_rekening_id' => $rekB1->id,
+            'bulan_anggaran' => 4,
+            'tanggal_transaksi' => '2026-04-10',
+            'uraian_belanja' => 'ATK Paritas Non NPWP',
+            'nama_penerima' => 'Toko Paritas',
+            'has_npwp' => false,
+            'npwp_penerima' => '123456789012345',
+            'is_pkp' => true,
+            'items' => [
+                ['nama_barang' => 'Kertas', 'volume' => 1, 'satuan' => 'Paket', 'harga_satuan' => 3330000],
+            ],
+        ];
+
+        $previewNoNpwp = $this->actingAs($this->operator)
+            ->postJson('/api/v1/receipts/validate-draft', $payloadNoNpwp)
+            ->assertOk();
+
+        $storedNoNpwp = $this->actingAs($this->operator)
+            ->postJson('/api/v1/receipts', $payloadNoNpwp)
+            ->assertStatus(201);
+
+        $this->assertEquals(
+            (float) $previewNoNpwp->json('data.tax_calculation.total_pajak'),
+            (float) $storedNoNpwp->json('data.total_pajak')
+        );
+    }
 }

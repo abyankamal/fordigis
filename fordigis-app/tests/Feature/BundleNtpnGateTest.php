@@ -200,4 +200,24 @@ class BundleNtpnGateTest extends TestCase
             ->assertOk();
         $this->assertEquals('DISETUJUI_PPK', $bundle->fresh()->status_bundel);
     }
+
+    public function test_lpj_bpp_ntpn_gate_blocks_when_unsettled_and_passes_when_settled(): void
+    {
+        PengaturanKepatuhan::setValue('ntpn_gate_lpj_bpp', true);
+
+        $bundle = $this->createBundledReceiptWithTaxes(withNtpn: false);
+        $bundle->update(['jenis_bundel' => 'LPJ_BPP']);
+
+        $this->actingAs($this->verifikator)
+            ->postJson("/api/v1/bundles/{$bundle->id}/approve-ppk", $this->fullChecklistPayload())
+            ->assertStatus(422);
+
+        $bundleWithNtpn = $this->createBundledReceiptWithTaxes(withNtpn: true);
+        $bundleWithNtpn->update(['jenis_bundel' => 'LPJ_BPP']);
+
+        $this->actingAs($this->verifikator)
+            ->postJson("/api/v1/bundles/{$bundleWithNtpn->id}/approve-ppk", $this->fullChecklistPayload())
+            ->assertOk();
+        $this->assertEquals('DISETUJUI_PPK', $bundleWithNtpn->fresh()->status_bundel);
+    }
 }

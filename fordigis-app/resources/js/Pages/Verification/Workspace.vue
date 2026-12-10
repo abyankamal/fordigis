@@ -360,7 +360,7 @@ async function openQuickAuth(type) {
         <!-- Main Split-Screen Workspace (55% Kiri / 45% Kanan di Desktop, Stack di Mobile) -->
         <div v-else-if="detail" class="flex-1 flex flex-col lg:flex-row lg:overflow-hidden p-3 gap-3 min-h-0">
             <!-- SISI KIRI (55%): PDF / Document Viewer -->
-            <div class="w-full lg:w-[55%] min-h-[420px] lg:h-full flex flex-col gap-2 min-h-0">
+            <div class="w-full lg:w-[55%] min-h-[420px] lg:h-full flex flex-col gap-2">
                 <div v-if="lampiranList.length > 0" class="flex items-center gap-1.5 overflow-x-auto scrollbar-thin pb-1 shrink-0">
                     <button
                         v-for="(att, idx) in lampiranList"

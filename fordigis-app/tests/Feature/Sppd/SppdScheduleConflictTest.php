@@ -8,6 +8,7 @@ use App\Models\Kuitansi;
 use App\Models\KuitansiLampiran;
 use App\Models\KuitansiSppdPeserta;
 use App\Models\Pegawai;
+use App\Models\SppdAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
 use App\Services\SppdScheduleService;
@@ -481,5 +482,83 @@ class SppdScheduleConflictTest extends TestCase
         $this->assertNull($conflict['nomor_kuitansi']);
         $this->assertNull($conflict['sub_kegiatan']);
         $this->assertStringNotContainsString('KW-RAHASIA-B-001', $conflict['message']);
+    }
+
+    public function test_store_sppd_assignment_rejects_foreign_unit_pegawai_and_linked_receipt_blocks_empty_peserta(): void
+    {
+        $pegawaiUnitB = Pegawai::create([
+            'unit_kerja_id' => $this->unitB->id,
+            'nip' => '198501012010011002',
+            'nama' => 'Pegawai Unit B',
+            'is_active' => true,
+        ]);
+
+        // Kelurahan A dilarang menyisipkan pegawai unit lain saat store assignment
+        $this->actingAs($this->bppA)
+            ->postJson('/api/v1/sppd-assignments', [
+                'maksud_perjalanan' => 'IDOR Test',
+                'tempat_berangkat' => 'Garut',
+                'tempat_tujuan' => 'Bandung',
+                'tanggal_berangkat' => '2026-08-01',
+                'tanggal_kembali' => '2026-08-02',
+                'pemberi_perintah_nama' => 'Lurah A',
+                'pemberi_perintah_jabatan' => 'Lurah',
+                'peserta' => [
+                    ['pegawai_id' => $pegawaiUnitB->id],
+                ],
+            ])
+            ->assertStatus(403);
+
+        // Kuitansi tertaut SPPD assignment tidak boleh dihapus pesertanya via sppd_peserta: []
+        $createRes = $this->actingAs($this->bppA)
+            ->post('/api/v1/receipts', [
+                'anggaran_rekening_id' => $this->rekA1->id,
+                'bulan_anggaran' => 8,
+                'tanggal_transaksi' => '2026-08-05',
+                'nama_penerima' => 'Pegawai A',
+                'items' => [
+                    ['nama_barang' => 'Uang Harian', 'volume' => 1, 'satuan' => 'OH', 'harga_satuan' => 250000],
+                ],
+                'sppd_peserta_synced' => '1',
+                'sppd_peserta' => [
+                    [
+                        'pegawai_id' => $this->pegawai1->id,
+                        'tanggal_berangkat' => '2026-08-05',
+                        'tanggal_pulang' => '2026-08-06',
+                    ],
+                ],
+            ])
+            ->assertCreated();
+
+        $receiptId = $createRes->json('data.id');
+
+        $assignment = SppdAssignment::create([
+            'unit_kerja_id' => $this->unitA->id,
+            'user_id' => $this->bppA->id,
+            'anggaran_rekening_id' => $this->rekA1->id,
+            'kuitansi_id' => $receiptId,
+            'maksud_perjalanan' => 'Perjalanan Tertaut',
+            'tempat_berangkat' => 'Garut',
+            'tempat_tujuan' => 'Tasikmalaya',
+            'tanggal_berangkat' => '2026-08-05',
+            'tanggal_kembali' => '2026-08-06',
+            'pemberi_perintah_nama' => 'Lurah A',
+            'pemberi_perintah_jabatan' => 'Lurah',
+            'status' => 'SELESAI',
+        ]);
+
+        $this->actingAs($this->bppA)
+            ->putJson("/api/v1/receipts/{$receiptId}", [
+                'sppd_peserta_synced' => true,
+                'sppd_peserta' => [],
+                'items' => [
+                    ['nama_barang' => 'Uang Harian', 'volume' => 1, 'satuan' => 'OH', 'harga_satuan' => 250000],
+                ],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'SPPD_SCHEDULE_CONFLICT');
+
+        $this->assertSame(1, KuitansiSppdPeserta::where('kuitansi_id', $receiptId)->count());
+        $this->assertNotNull($assignment->id);
     }
 }

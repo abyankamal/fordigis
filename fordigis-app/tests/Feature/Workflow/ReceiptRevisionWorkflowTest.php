@@ -355,4 +355,54 @@ class ReceiptRevisionWorkflowTest extends TestCase
 
         $this->assertSame(1, $kuitansi->riwayat()->where('action', 'SLA_BREACHED')->count());
     }
+
+    public function test_revisi_minor_blocks_tax_option_mutation_and_preserves_settled_ntpn(): void
+    {
+        $verifikator = User::factory()->create([
+            'unit_kerja_id' => $this->unit->id,
+            'role' => 'VERIFIKATOR',
+        ]);
+
+        $createRes = $this->actingAs($this->operator)->postJson('/api/v1/receipts', [
+            'anggaran_rekening_id' => $this->rekening->id,
+            'bulan_anggaran' => 2,
+            'tanggal_transaksi' => '2026-02-14',
+            'uraian_belanja' => 'ATK PKP dengan NTPN',
+            'nama_penerima' => 'CV Sumber Makmur',
+            'npwp_penerima' => '123456789012345',
+            'has_npwp' => true,
+            'is_pkp' => true,
+            'items' => [
+                ['nama_barang' => 'Kertas HVS', 'volume' => 1, 'satuan' => 'Paket', 'harga_satuan' => 3330000],
+            ],
+        ])->assertStatus(201);
+
+        $kuitansi = Kuitansi::findOrFail($createRes->json('data.id'));
+        $pajakRow = $kuitansi->pajak()->where('kode_pajak', 'PPN_11')->firstOrFail();
+        $pajakRow->update(['ntpn' => 'NTPN-REVISI-001', 'kode_billing' => 'BILL-001']);
+
+        $kuitansi->update(['status' => 'REVISI_MINOR']);
+
+        // Mengubah is_pkp saat REVISI_MINOR ditolak 422 dan NTPN tetap utuh
+        $this->actingAs($this->operator)->putJson("/api/v1/receipts/{$kuitansi->id}", [
+            'uraian_belanja' => 'ATK PKP Update',
+            'is_pkp' => false,
+            'items' => [
+                ['nama_barang' => 'Kertas HVS', 'volume' => 1, 'satuan' => 'Paket', 'harga_satuan' => 3330000],
+            ],
+        ])->assertStatus(422);
+
+        $this->assertSame('NTPN-REVISI-001', $pajakRow->fresh()->ntpn);
+
+        // Update uraian yang sah saat REVISI_MINOR tetap menjaga NTPN
+        $this->actingAs($this->operator)->putJson("/api/v1/receipts/{$kuitansi->id}", [
+            'uraian_belanja' => 'ATK PKP Perbaikan Uraian',
+            'items' => [
+                ['nama_barang' => 'Kertas HVS', 'volume' => 1, 'satuan' => 'Paket', 'harga_satuan' => 3330000],
+            ],
+        ])->assertOk();
+
+        $this->assertSame('NTPN-REVISI-001', $pajakRow->fresh()->ntpn);
+        $this->assertNotNull($verifikator->id);
+    }
 }

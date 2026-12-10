@@ -543,4 +543,31 @@ class ReceiptApiTest extends TestCase
         ], ['Accept' => 'application/json'])
             ->assertStatus(422);
     }
+
+    public function test_non_numeric_unit_filter_does_not_500_and_pure_numeric_custom_nomor_is_rejected(): void
+    {
+        $verifikator = User::factory()->create([
+            'unit_kerja_id' => $this->unit->id,
+            'role' => 'VERIFIKATOR',
+        ]);
+
+        $this->actingAs($verifikator)
+            ->getJson('/api/v1/receipts?unit_kerja_id=abc')
+            ->assertOk();
+
+        $this->actingAs($this->user)
+            ->postJson('/api/v1/receipts', [
+                'anggaran_rekening_id' => $this->rekening->id,
+                'bulan_anggaran' => 2,
+                'nomor_kuitansi' => '12345',
+                'tanggal_transaksi' => '2026-02-15',
+                'uraian' => 'Nomor Murni Angka',
+                'nama_penerima' => 'Toko ATK',
+                'items' => [
+                    ['nama_barang' => 'Kertas A4', 'volume' => 1, 'satuan' => 'Rim', 'harga_satuan' => 50000],
+                ],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['nomor_kuitansi']);
+    }
 }

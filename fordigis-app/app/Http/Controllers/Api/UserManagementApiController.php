@@ -424,7 +424,7 @@ class UserManagementApiController extends Controller
     private function ensureSkpdAdmin(Request $request): ?JsonResponse
     {
         $user = $request->user();
-        if (! $user || $user->isReadOnlyRole() || $user->isKelurahanScoped() || ! $user->isSkpdWide() || ! $user->can('user.manage')) {
+        if (! $user || $user->isReadOnlyRole() || $user->isKelurahanScoped() || ! $user->isSkpdWide() || $user->unitKerja?->tipe === 'KELURAHAN' || ! $user->can('user.manage')) {
             return response()->json([
                 'success' => false,
                 'error' => [
