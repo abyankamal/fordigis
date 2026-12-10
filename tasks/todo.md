@@ -83,12 +83,12 @@
 **Description:** Menyatukan `resolveTaxOptions()` dan validasi NPWP di `validateDraft()` dan `calculateItemsAndTaxes()`, memisahkan kode error `ValidationException` non-lampiran di `ReceiptApiController::store()`, serta mengunci opsi pajak, tahun transaksi, dan baris `kuitansi_pajak` saat `REVISI_MINOR`.
 
 **Acceptance criteria:**
-- [ ] `validateDraft` dan `createDraft` menghasilkan nilai pajak & neto identik untuk `B3_HONOR` tanpa `golongan_asn`, `has_npwp`, dan spasi kosong pada `npwp_penerima`.
-- [ ] Error validasi NPWP pada `store()` mengembalikan kode error validasi (bukan `DUPLICATE_RECEIPT_ATTACHMENT`).
-- [ ] `REVISI_MINOR` menolak perubahan `is_pkp`, `npwp_penerima`, `golongan_asn`, `is_sewa_kendaraan`, dan tahun transaksi, serta tidak menghapus NTPN/bukti setor yang sudah tersimpan.
+- [x] `validateDraft` dan `createDraft` menghasilkan nilai pajak & neto identik untuk `B3_HONOR` tanpa `golongan_asn`, `has_npwp`, dan spasi kosong pada `npwp_penerima`.
+- [x] Error validasi NPWP pada `store()` mengembalikan kode error validasi (bukan `DUPLICATE_RECEIPT_ATTACHMENT`).
+- [x] `REVISI_MINOR` menolak perubahan `is_pkp`, `npwp_penerima`, `golongan_asn`, `is_sewa_kendaraan`, dan tahun transaksi, serta tidak menghapus NTPN/bukti setor yang sudah tersimpan.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Feature/Receipt/ReceiptTaxOptionsPersistenceTest.php tests/Feature/Workflow/ReceiptRevisionWorkflowTest.php` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Feature/Receipt/ReceiptTaxOptionsPersistenceTest.php tests/Feature/Workflow/ReceiptRevisionWorkflowTest.php` lulus
 
 **Dependencies:** Task 3
 

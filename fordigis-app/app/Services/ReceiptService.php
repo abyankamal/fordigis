@@ -50,8 +50,11 @@ class ReceiptService
         $bulan = (int) ($data['bulan_anggaran'] ?? (int) date('n'));
         $rekening = AnggaranRekening::find($rekeningId);
         $kategori = $rekening?->kategori_belanja ?? (string) ($data['kategori_belanja'] ?? 'B1_ATK');
-        $hasNpwp = (bool) ($data['has_npwp'] ?? ! empty($data['npwp_penerima']));
-        $golonganAsn = $data['golongan_asn'] ?? null;
+        $npwp = trim((string) ($data['npwp_penerima'] ?? ''));
+        $hasNpwp = array_key_exists('has_npwp', $data) && $data['has_npwp'] !== null
+            ? filter_var($data['has_npwp'], FILTER_VALIDATE_BOOLEAN)
+            : $npwp !== '';
+        $taxOptions = $this->resolveTaxOptions($data);
 
         // Hitung total belanja dari rincian barang
         $items = $data['items'] ?? [];
@@ -68,9 +71,9 @@ class ReceiptService
         // Kalkulasi Pajak
         $taxResult = $this->taxService->calculateTax($kategori, $totalBruto, [
             'has_npwp' => $hasNpwp,
-            'golongan_asn' => $golonganAsn,
-            'is_sewa_kendaraan' => (bool) ($data['is_sewa_kendaraan'] ?? false),
-            'is_pkp' => (bool) ($data['is_pkp'] ?? true),
+            'golongan_asn' => $taxOptions['golongan_asn'],
+            'is_sewa_kendaraan' => $taxOptions['is_sewa_kendaraan'],
+            'is_pkp' => $taxOptions['is_pkp'],
             'tahun_anggaran' => $tahunAnggaran,
         ]);
 
@@ -268,6 +271,41 @@ class ReceiptService
                         'bulan_anggaran' => ['Bulan anggaran tidak dapat diubah saat status REVISI_MINOR.'],
                     ]);
                 }
+
+                if (array_key_exists('npwp_penerima', $data)
+                    && trim((string) ($data['npwp_penerima'] ?? '')) !== trim((string) ($kuitansi->npwp_penerima ?? ''))) {
+                    throw ValidationException::withMessages([
+                        'npwp_penerima' => ['NPWP penerima tidak dapat diubah saat status REVISI_MINOR.'],
+                    ]);
+                }
+
+                if (isset($data['golongan_asn']) && $data['golongan_asn'] !== ''
+                    && (string) $data['golongan_asn'] !== (string) $kuitansi->golongan_asn) {
+                    throw ValidationException::withMessages([
+                        'golongan_asn' => ['Golongan ASN tidak dapat diubah saat status REVISI_MINOR.'],
+                    ]);
+                }
+
+                if (array_key_exists('is_sewa_kendaraan', $data) && $data['is_sewa_kendaraan'] !== null
+                    && (bool) $data['is_sewa_kendaraan'] !== (bool) $kuitansi->is_sewa_kendaraan) {
+                    throw ValidationException::withMessages([
+                        'is_sewa_kendaraan' => ['Opsi sewa kendaraan tidak dapat diubah saat status REVISI_MINOR.'],
+                    ]);
+                }
+
+                if (array_key_exists('is_pkp', $data) && $data['is_pkp'] !== null
+                    && (bool) $data['is_pkp'] !== (bool) $kuitansi->is_pkp) {
+                    throw ValidationException::withMessages([
+                        'is_pkp' => ['Status PKP tidak dapat diubah saat status REVISI_MINOR.'],
+                    ]);
+                }
+
+                if (! empty($data['tanggal_transaksi'])
+                    && (int) date('Y', strtotime((string) $data['tanggal_transaksi'])) !== (int) date('Y', strtotime((string) $kuitansi->tanggal_transaksi))) {
+                    throw ValidationException::withMessages([
+                        'tanggal_transaksi' => ['Tahun transaksi tidak dapat diubah saat status REVISI_MINOR.'],
+                    ]);
+                }
             }
 
             $rekening = AnggaranRekening::findOrFail($targetRekeningId);
@@ -356,6 +394,11 @@ class ReceiptService
                 ? (bool) $kuitansi->is_cukup_kuitansi
                 : $this->resolveCukupKuitansiFlag($rekening, $data, (bool) $kuitansi->is_cukup_kuitansi);
 
+            if ($isMinorRevision) {
+                $totalPajak = (float) $kuitansi->total_pajak;
+                $nominalNeto = (float) $kuitansi->nominal_neto;
+            }
+
             $kuitansi->update([
                 'anggaran_rekening_id' => $rekening->id,
                 'bulan_anggaran' => $targetBulan,
@@ -374,7 +417,7 @@ class ReceiptService
                 'nominal_neto' => $nominalNeto,
             ]);
 
-            $this->syncReceiptItemsAndTaxes($kuitansi, $itemsToSave, $taxCalc);
+            $this->syncReceiptItemsAndTaxes($kuitansi, $itemsToSave, $taxCalc, $isMinorRevision);
 
             $tahun = date('Y');
             $bulanStr = str_pad((string) $targetBulan, 2, '0', STR_PAD_LEFT);
@@ -703,15 +746,17 @@ class ReceiptService
                 'npwp_penerima' => ['Nomor NPWP penerima wajib diisi apabila opsi ber-NPWP dipilih.'],
             ]);
         }
-        $hasNpwp = $npwp !== '';
-        $golonganAsn = $data['golongan_asn'] ?? null;
+        $hasNpwp = array_key_exists('has_npwp', $data) && $data['has_npwp'] !== null
+            ? filter_var($data['has_npwp'], FILTER_VALIDATE_BOOLEAN) && $npwp !== ''
+            : $npwp !== '';
+        $taxOptions = $this->resolveTaxOptions($data);
         $tahunAnggaran = $this->resolveTahunAnggaran($data);
 
         $taxCalc = $this->taxService->calculateTax($kategori, $totalBruto, [
             'has_npwp' => $hasNpwp,
-            'golongan_asn' => $golonganAsn,
-            'is_sewa_kendaraan' => (bool) ($data['is_sewa_kendaraan'] ?? false),
-            'is_pkp' => (bool) ($data['is_pkp'] ?? true),
+            'golongan_asn' => $taxOptions['golongan_asn'],
+            'is_sewa_kendaraan' => $taxOptions['is_sewa_kendaraan'],
+            'is_pkp' => $taxOptions['is_pkp'],
             'tahun_anggaran' => $tahunAnggaran,
         ]);
 
@@ -807,12 +852,16 @@ class ReceiptService
      * @param  array<int, array<string, mixed>>  $itemsToSave
      * @param  array<string, mixed>  $taxCalc
      */
-    private function syncReceiptItemsAndTaxes(Kuitansi $kuitansi, array $itemsToSave, array $taxCalc): void
+    private function syncReceiptItemsAndTaxes(Kuitansi $kuitansi, array $itemsToSave, array $taxCalc, bool $preserveTaxes = false): void
     {
         $kuitansi->items()->delete();
         foreach ($itemsToSave as $item) {
             $item['kuitansi_id'] = $kuitansi->id;
             KuitansiItem::create($item);
+        }
+
+        if ($preserveTaxes) {
+            return;
         }
 
         $existingTaxes = $kuitansi->pajak()->get()->keyBy('kode_pajak');

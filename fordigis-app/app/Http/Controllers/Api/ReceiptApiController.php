@@ -214,9 +214,12 @@ class ReceiptApiController extends Controller
                 'kuitansi' => $kuitansi,
             ], 'Draft kuitansi dan berkas pendukung berhasil disimpan', 201);
         } catch (ValidationException $e) {
-            $errorCode = array_key_exists('sppd_peserta', $e->errors())
-                ? 'SPPD_SCHEDULE_CONFLICT'
-                : 'DUPLICATE_RECEIPT_ATTACHMENT';
+            $errors = $e->errors();
+            $errorCode = match (true) {
+                array_key_exists('sppd_peserta', $errors) => 'SPPD_SCHEDULE_CONFLICT',
+                array_key_exists('lampiran', $errors) || array_key_exists('attachments', $errors) => 'DUPLICATE_RECEIPT_ATTACHMENT',
+                default => 'VALIDATION_ERROR',
+            };
 
             return $this->errorResponse(
                 $errorCode,
