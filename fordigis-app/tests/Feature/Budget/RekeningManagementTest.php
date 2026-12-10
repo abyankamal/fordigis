@@ -328,7 +328,7 @@ class RekeningManagementTest extends TestCase
             'alokasi' => array_fill(0, 12, 1000000),
         ]);
 
-        // Bulan 3 punya terkunci 400.000 + realisasi 200.000 = minimum 600.000
+        // Bulan 3 punya terkunci 400.000 + realisasi 200.000 = 600.000 (total terpakai tahunan 600.000)
         AnggaranKasBulanan::where('anggaran_rekening_id', $rekening->id)
             ->where('bulan', 3)
             ->update([
@@ -336,11 +336,9 @@ class RekeningManagementTest extends TestCase
                 'realisasi_bulan' => 200000.00,
             ]);
 
-        // Coba turunkan akumulasi bulan 1..3 menjadi 500.000 (< akumulasi terpakai 600.000) -> harus ditolak 422
-        $tooLow = array_fill(0, 12, 1000000);
-        $tooLow[0] = 0; // Bulan 1
-        $tooLow[1] = 0; // Bulan 2
-        $tooLow[2] = 500000; // Bulan 3 -> akumulasi 500.000 < 600.000
+        // Coba turunkan total alokasi tahunan menjadi 500.000 (< total terpakai tahunan 600.000) -> harus ditolak 422
+        $tooLow = array_fill(0, 12, 0);
+        $tooLow[2] = 500000;
 
         $this->actingAs($verifikator)
             ->putJson("/api/v1/budget-management/rekening/{$rekening->id}", [
@@ -349,8 +347,19 @@ class RekeningManagementTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors(['alokasi']);
 
-        // Pastikan pagu_perubahan dan bulan 3 tidak berubah
+        // Pastikan pagu_perubahan tidak berubah
         $this->assertEquals(12000000.00, (float) $rekening->fresh()->pagu_perubahan);
+
+        // Pergeseran antarbulan (Bulan 3 = 0, Bulan 1 = 10.000.000, total tahunan >= 600.000) tetap diizinkan
+        $shifted = array_fill(0, 12, 1000000);
+        $shifted[0] = 2000000;
+        $shifted[2] = 0;
+
+        $this->actingAs($verifikator)
+            ->putJson("/api/v1/budget-management/rekening/{$rekening->id}", [
+                'alokasi' => $shifted,
+            ])
+            ->assertStatus(200);
 
         // Naikkan bulan 3 menjadi 1.500.000 dan bulan 4 menjadi 2.000.000 -> sukses 200
         $validUpdate = array_fill(0, 12, 1000000);
@@ -399,14 +408,24 @@ class RekeningManagementTest extends TestCase
             ->where('bulan', 2)
             ->update(['terkunci_bulan' => 800000.00]);
 
-        // Menurunkan Bulan 2 ke 200.000 meski Bulan 1 punya surplus 1.8jt harus ditolak (422)
-        $invalidUpdate = $alokasi;
-        $invalidUpdate[0] = 1800000;
-        $invalidUpdate[1] = 200000;
+        // Annual Pool (EXC-001): Menurunkan Bulan 2 ke 200.000 sambil menaikkan Bulan 1 ke 1.800.000 tetap diizinkan (total tahunan >= 800.000)
+        $shiftedUpdate = $alokasi;
+        $shiftedUpdate[0] = 1800000;
+        $shiftedUpdate[1] = 200000;
 
         $this->actingAs($verifikator)
             ->putJson("/api/v1/budget-management/rekening/{$rekening->id}", [
-                'alokasi' => $invalidUpdate,
+                'alokasi' => $shiftedUpdate,
+            ])
+            ->assertStatus(200);
+
+        // Menurunkan total tahunan di bawah total terkunci + realisasi tahunan (800.000) wajib ditolak 422
+        $belowAnnualUsed = array_fill(0, 12, 0);
+        $belowAnnualUsed[0] = 700000;
+
+        $this->actingAs($verifikator)
+            ->putJson("/api/v1/budget-management/rekening/{$rekening->id}", [
+                'alokasi' => $belowAnnualUsed,
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['alokasi']);

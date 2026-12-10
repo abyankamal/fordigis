@@ -117,37 +117,42 @@ class RakImporterService implements RakImporterServiceInterface
                         $totalRekening++;
                         $totalPaguTahunan += $paguTahunan;
 
-                        // Kunci baris kas bulanan secara deterministik & validasi per-bulan murni sebelum upsert
+                        // Kunci baris kas bulanan secara deterministik & validasi invarian annual pool sebelum upsert
                         $existingKas = AnggaranKasBulanan::where('anggaran_rekening_id', $rekeningModel->id)
                             ->orderBy('bulan', 'asc')
                             ->lockForUpdate()
                             ->get()
                             ->keyBy('bulan');
 
+                        $newTotalCents = 0;
+                        $totalUsedCents = 0;
+                        for ($m = 1; $m <= 12; $m++) {
+                            $alokasiBulan = round((float) ($acc['months'][$m] ?? 0.0), 2);
+                            $newTotalCents += (int) round($alokasiBulan * 100);
+                            $kasRow = $existingKas->get($m);
+                            $totalUsedCents += $kasRow
+                                ? (int) round((float) $kasRow->terkunci_bulan * 100)
+                                    + (int) round((float) $kasRow->realisasi_bulan * 100)
+                                : 0;
+                        }
+
+                        if ($newTotalCents < $totalUsedCents) {
+                            throw new InvalidArgumentException(
+                                sprintf(
+                                    'Re-impor RAK ditolak untuk rekening %s: total alokasi tahunan baru (Rp %s) kurang dari total dana terkunci + realisasi tahunan (Rp %s).',
+                                    $kodeRekening,
+                                    number_format($newTotalCents / 100, 0, ',', '.'),
+                                    number_format($totalUsedCents / 100, 0, ',', '.')
+                                )
+                            );
+                        }
+
                         $now = now();
                         $upsertRows = [];
 
                         for ($m = 1; $m <= 12; $m++) {
                             $alokasiBulan = round((float) ($acc['months'][$m] ?? 0.0), 2);
-                            $alokasiCents = (int) round($alokasiBulan * 100);
-
                             $kasRow = $existingKas->get($m);
-                            $usedCents = $kasRow
-                                ? (int) round((float) $kasRow->terkunci_bulan * 100)
-                                    + (int) round((float) $kasRow->realisasi_bulan * 100)
-                                : 0;
-
-                            if ($alokasiCents < $usedCents) {
-                                throw new InvalidArgumentException(
-                                    sprintf(
-                                        'Re-impor RAK ditolak untuk rekening %s pada bulan %d: alokasi bulan (Rp %s) kurang dari dana terkunci + realisasi bulan tersebut (Rp %s).',
-                                        $kodeRekening,
-                                        $m,
-                                        number_format($alokasiCents / 100, 0, ',', '.'),
-                                        number_format($usedCents / 100, 0, ',', '.')
-                                    )
-                                );
-                            }
 
                             $upsertRows[] = [
                                 'anggaran_rekening_id' => $rekeningModel->id,

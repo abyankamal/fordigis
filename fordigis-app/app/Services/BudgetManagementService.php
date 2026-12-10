@@ -171,27 +171,28 @@ class BudgetManagementService
                 $oldAlokasi[$bulan] = $existing ? (float) $existing->alokasi_pagu : 0.0;
             }
 
+            $newTotalCents = 0;
+            $totalUsedCents = 0;
             for ($bulan = 1; $bulan <= 12; $bulan++) {
-                $alokasiCents = (int) round($alokasi[$bulan] * 100);
+                $newTotalCents += (int) round($alokasi[$bulan] * 100);
                 $existing = $kasRows->get($bulan);
 
-                $usedCents = $existing
+                $totalUsedCents += $existing
                     ? (int) round((float) $existing->terkunci_bulan * 100)
                         + (int) round((float) $existing->realisasi_bulan * 100)
                     : 0;
+            }
 
-                if ($alokasiCents < $usedCents) {
-                    throw ValidationException::withMessages([
-                        'alokasi' => [
-                            sprintf(
-                                'Alokasi bulan %d (Rp %s) tidak boleh kurang dari dana terkunci + realisasi bulan tersebut (minimum Rp %s).',
-                                $bulan,
-                                number_format($alokasiCents / 100, 0, ',', '.'),
-                                number_format($usedCents / 100, 0, ',', '.')
-                            ),
-                        ],
-                    ]);
-                }
+            if ($newTotalCents < $totalUsedCents) {
+                throw ValidationException::withMessages([
+                    'alokasi' => [
+                        sprintf(
+                            'Total alokasi tahunan baru (Rp %s) tidak boleh kurang dari total dana terkunci + realisasi tahunan (minimum Rp %s).',
+                            number_format($newTotalCents / 100, 0, ',', '.'),
+                            number_format($totalUsedCents / 100, 0, ',', '.')
+                        ),
+                    ],
+                ]);
             }
 
             for ($bulan = 1; $bulan <= 12; $bulan++) {

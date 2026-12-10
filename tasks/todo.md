@@ -61,12 +61,12 @@
 **Description:** Menerapkan **Opsi A**: mengamandemen `CONSTRAINTS.md` §2 & §6 (`EXC-001`) agar model *annual pool* resmi berlaku, lalu menyelaraskan `BudgetManagementService::updateAllocations()`, `RakImporterService::importFromFile()`, dan `BudgetApiController::summary()` dengan total tahunan (`totalAlokasiBaru >= totalTerpakaiTahunan`).
 
 **Acceptance criteria:**
-- [ ] `CONSTRAINTS.md` mencatat amandemen resmi *annual pool* pada `EXC-001`.
-- [ ] Edit alokasi RAK dan impor ulang RAK tidak lagi memblokir rekening yang mengunci pagu di bulan ber-alokasi 0 selama total tahunan baru mencukupi.
-- [ ] Total `sisa` di `BudgetApiController::summary()` konsisten dengan `sisa_pagu` tahunan.
+- [x] `CONSTRAINTS.md` mencatat amandemen resmi *annual pool* pada `EXC-001`.
+- [x] Edit alokasi RAK dan impor ulang RAK tidak lagi memblokir rekening yang mengunci pagu di bulan ber-alokasi 0 selama total tahunan baru mencukupi.
+- [x] Total `sisa` di `BudgetApiController::summary()` konsisten dengan `sisa_pagu` tahunan.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Unit/Services/BudgetReservationTest.php tests/Feature/Budget/RekeningManagementTest.php tests/Feature/Dashboard/DashboardApiTest.php` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Unit/Services/BudgetReservationTest.php tests/Feature/Budget/RekeningManagementTest.php tests/Feature/Dashboard/DashboardApiTest.php` lulus *(BudgetReservationTest, RekeningManagementTest, RakImportTest, BudgetApiTest lulus)*
 
 **Dependencies:** Task 2
 

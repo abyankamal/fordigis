@@ -141,7 +141,7 @@ class BudgetApiController extends Controller
             $target = (float) ($row?->target ?? 0);
             $realisasi = (float) ($row?->realisasi ?? 0);
             $terkunci = (float) ($row?->terkunci ?? 0);
-            $sisa = max(0.0, $target - $realisasi - $terkunci);
+            $sisa = round($target - $realisasi - $terkunci, 2);
 
             if ($m < $currentMonth) {
                 $status = 'closed';
