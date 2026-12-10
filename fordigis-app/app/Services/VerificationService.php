@@ -74,7 +74,10 @@ class VerificationService implements VerificationServiceInterface
                     $query->where('unit_kerja_id', $user->unit_kerja_id);
                 }
             } elseif (! empty($filters['unit_id'])) {
-                $query->where('unit_kerja_id', $filters['unit_id']);
+                $unitId = filter_var($filters['unit_id'], FILTER_VALIDATE_INT);
+                $unitId !== false
+                    ? $query->where('unit_kerja_id', $unitId)
+                    : $query->whereRaw('1 = 0');
             }
 
             if ($user->isPptkRole() || in_array($role, ['PPTK_KEC', 'PPTK_KEL'], true)) {
@@ -91,7 +94,10 @@ class VerificationService implements VerificationServiceInterface
         } else {
             // Fallback jika user model tidak ditemukan
             if (! empty($filters['unit_id'])) {
-                $query->where('unit_kerja_id', $filters['unit_id']);
+                $unitId = filter_var($filters['unit_id'], FILTER_VALIDATE_INT);
+                $unitId !== false
+                    ? $query->where('unit_kerja_id', $unitId)
+                    : $query->whereRaw('1 = 0');
             }
         }
 

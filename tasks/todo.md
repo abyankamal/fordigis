@@ -131,11 +131,11 @@
 **Description:** Menambahkan validasi `'bail', 'integer'` dan filter `FILTER_VALIDATE_INT` pada seluruh parameter ID (`unit_kerja_id`, `unit_id`, `anggaran_rekening_id`) di 8 endpoint agar input non-angka tidak memicu HTTP 500 di PostgreSQL, serta menolak nomor kustom murni angka pada `nomor_kuitansi` dan `nomor_bundel` (tetap mengizinkan `/`).
 
 **Acceptance criteria:**
-- [ ] Mengirim `unit_kerja_id=abc` atau `unit_id=abc` mengembalikan 422 atau diabaikan aman (bukan HTTP 500).
-- [ ] `nomor_kuitansi` dan `nomor_bundel` kustom yang hanya berisi angka (`not_regex:/^[0-9]+$/`) ditolak 422; format dengan `/` tetap diterima.
+- [x] Mengirim `unit_kerja_id=abc` atau `unit_id=abc` mengembalikan 422 atau diabaikan aman (bukan HTTP 500).
+- [x] `nomor_kuitansi` dan `nomor_bundel` kustom yang hanya berisi angka (`not_regex:/^[0-9]+$/`) ditolak 422; format dengan `/` tetap diterima.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Feature/Api/` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Feature/Api/` lulus *(ReceiptApiTest, UserManagementTest, SettlementBundlingTest lulus)*
 
 **Dependencies:** Task 5
 

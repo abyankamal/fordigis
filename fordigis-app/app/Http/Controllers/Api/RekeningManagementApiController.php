@@ -91,7 +91,7 @@ class RekeningManagementApiController extends Controller
         $scopedUnitId = $this->resolveAuthorizedUnitId($request);
 
         $validated = $request->validate([
-            'unit_kerja_id' => ['required', Rule::exists('master_unit_kerja', 'id')->where('is_active', true)],
+            'unit_kerja_id' => ['bail', 'required', 'integer', Rule::exists('master_unit_kerja', 'id')->where('is_active', true)],
             'kode_sub_kegiatan' => ['required', 'string', 'max:50', 'regex:/^7\.01(\.\d+){4}$/'],
             'nama_sub_kegiatan' => ['required', 'string', 'max:255'],
             'kode_rekening' => ['required', 'string', 'max:50', 'regex:/^5(\.\d+){5}$/'],

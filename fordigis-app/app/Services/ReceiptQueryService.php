@@ -76,7 +76,10 @@ class ReceiptQueryService
 
         // 3. Filter Unit Kerja
         if (! empty($filters['unit_kerja_id'])) {
-            $query->where('unit_kerja_id', $filters['unit_kerja_id']);
+            $unitId = filter_var($filters['unit_kerja_id'], FILTER_VALIDATE_INT);
+            $unitId !== false
+                ? $query->where('unit_kerja_id', $unitId)
+                : $query->whereRaw('1 = 0');
         }
 
         // 4. Filter Bulan Anggaran RAK

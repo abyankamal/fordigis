@@ -50,7 +50,10 @@ class UserManagementApiController extends Controller
         }
 
         if ($request->filled('unit_kerja_id')) {
-            $query->where('unit_kerja_id', $request->unit_kerja_id);
+            $unitId = filter_var($request->input('unit_kerja_id'), FILTER_VALIDATE_INT);
+            $unitId !== false
+                ? $query->where('unit_kerja_id', $unitId)
+                : $query->whereRaw('1 = 0');
         }
 
         if ($request->filled('role')) {
@@ -78,7 +81,10 @@ class UserManagementApiController extends Controller
             ->distinct();
 
         if ($request->filled('unit_kerja_id')) {
-            $query->where('unit_kerja_id', $request->unit_kerja_id);
+            $unitId = filter_var($request->input('unit_kerja_id'), FILTER_VALIDATE_INT);
+            $unitId !== false
+                ? $query->where('unit_kerja_id', $unitId)
+                : $query->whereRaw('1 = 0');
         }
 
         $items = $query->orderBy('kode_sub_kegiatan')->get();
@@ -102,20 +108,21 @@ class UserManagementApiController extends Controller
             $request->merge(['username' => strtolower(trim((string) $request->input('username')))]);
         }
 
+        $rawUnitId = filter_var($request->input('unit_kerja_id'), FILTER_VALIDATE_INT);
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'username' => ['required', 'string', 'max:60', 'regex:/^[a-zA-Z0-9._-]+$/', 'unique:users,username'],
             'email' => 'nullable|email|max:255|unique:users,email',
             'password' => 'required|string|min:8',
             'role' => ['required', 'string', Rule::in(['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'LURAH', 'KPA', 'INSPEKTORAT', 'SEKMAT'])],
-            'unit_kerja_id' => ['required', Rule::exists('master_unit_kerja', 'id')->where('is_active', true)],
+            'unit_kerja_id' => ['bail', 'required', 'integer', Rule::exists('master_unit_kerja', 'id')->where('is_active', true)],
             'nip' => 'nullable|string|max:50',
             'jabatan' => 'nullable|string|max:100',
             'sub_kegiatan_codes' => 'nullable|array',
             'sub_kegiatan_codes.*' => [
                 'string',
                 Rule::exists('anggaran_rekening', 'kode_sub_kegiatan')
-                    ->where('unit_kerja_id', $request->input('unit_kerja_id')),
+                    ->where('unit_kerja_id', $rawUnitId !== false ? $rawUnitId : -1),
             ],
         ]);
 
@@ -167,20 +174,21 @@ class UserManagementApiController extends Controller
             $request->merge(['username' => strtolower(trim((string) $request->input('username')))]);
         }
 
+        $rawUnitId = filter_var($request->input('unit_kerja_id'), FILTER_VALIDATE_INT);
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'username' => ['required', 'string', 'max:60', 'regex:/^[a-zA-Z0-9._-]+$/', Rule::unique('users', 'username')->ignore($user->id)],
             'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'password' => 'nullable|string|min:8',
             'role' => ['required', 'string', Rule::in(['BPP', 'BP', 'PPTK_KEC', 'PPTK_KEL', 'VERIFIKATOR', 'LURAH', 'KPA', 'INSPEKTORAT', 'SEKMAT'])],
-            'unit_kerja_id' => ['required', Rule::exists('master_unit_kerja', 'id')->where('is_active', true)],
+            'unit_kerja_id' => ['bail', 'required', 'integer', Rule::exists('master_unit_kerja', 'id')->where('is_active', true)],
             'nip' => 'nullable|string|max:50',
             'jabatan' => 'nullable|string|max:100',
             'sub_kegiatan_codes' => 'nullable|array',
             'sub_kegiatan_codes.*' => [
                 'string',
                 Rule::exists('anggaran_rekening', 'kode_sub_kegiatan')
-                    ->where('unit_kerja_id', $request->input('unit_kerja_id')),
+                    ->where('unit_kerja_id', $rawUnitId !== false ? $rawUnitId : -1),
             ],
         ]);
 

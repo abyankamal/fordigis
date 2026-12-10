@@ -153,9 +153,9 @@ class ReceiptApiController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'anggaran_rekening_id' => ['required', 'exists:anggaran_rekening,id'],
+            'anggaran_rekening_id' => ['bail', 'required', 'integer', 'exists:anggaran_rekening,id'],
             'bulan_anggaran' => ['required', 'integer', 'between:1,12'],
-            'nomor_kuitansi' => ['nullable', 'string', 'max:50', 'unique:kuitansi,nomor_kuitansi'],
+            'nomor_kuitansi' => ['nullable', 'string', 'max:50', 'not_regex:/^[0-9]+$/', 'unique:kuitansi,nomor_kuitansi'],
             'nomor_bukti_toko' => ['nullable', 'string', 'max:100'],
             'tanggal_transaksi' => ['required', 'date'],
             'uraian_belanja' => ['nullable', 'string'],
@@ -330,7 +330,7 @@ class ReceiptApiController extends Controller
         $kuitansi = $resolved;
 
         $validated = $request->validate([
-            'anggaran_rekening_id' => ['nullable', 'exists:anggaran_rekening,id'],
+            'anggaran_rekening_id' => ['bail', 'nullable', 'integer', 'exists:anggaran_rekening,id'],
             'bulan_anggaran' => ['nullable', 'integer', 'between:1,12'],
             'nomor_bukti_toko' => ['nullable', 'string', 'max:100'],
             'tanggal_transaksi' => ['nullable', 'date'],

@@ -570,7 +570,10 @@ class SettlementService implements SettlementServiceInterface
                 $query->where('unit_kerja_id', $actor->unit_kerja_id);
             }
         } elseif (! empty($filters['unit_id'])) {
-            $query->where('unit_kerja_id', $filters['unit_id']);
+            $unitId = filter_var($filters['unit_id'], FILTER_VALIDATE_INT);
+            $unitId !== false
+                ? $query->where('unit_kerja_id', $unitId)
+                : $query->whereRaw('1 = 0');
         }
 
         if (! empty($filters['status'])) {
