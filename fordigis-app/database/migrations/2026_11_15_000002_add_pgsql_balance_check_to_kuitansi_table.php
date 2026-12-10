@@ -8,7 +8,13 @@ return new class extends Migration
     public function up(): void
     {
         if (DB::getDriverName() === 'pgsql') {
-            DB::statement('ALTER TABLE kuitansi ADD CONSTRAINT chk_keseimbangan CHECK (nominal_neto = nominal_bruto - total_pajak)');
+            $exists = DB::selectOne(
+                "SELECT 1 FROM pg_constraint WHERE conname = 'chk_keseimbangan' AND conrelid = 'kuitansi'::regclass"
+            );
+
+            if (! $exists) {
+                DB::statement('ALTER TABLE kuitansi ADD CONSTRAINT chk_keseimbangan CHECK (nominal_neto = nominal_bruto - total_pajak)');
+            }
         }
     }
 

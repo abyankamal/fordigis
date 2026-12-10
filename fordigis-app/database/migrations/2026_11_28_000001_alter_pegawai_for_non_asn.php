@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -23,6 +24,12 @@ return new class extends Migration
      */
     public function down(): void
     {
+        foreach (DB::table('pegawai')->whereNull('nip')->pluck('id') as $id) {
+            DB::table('pegawai')
+                ->where('id', $id)
+                ->update(['nip' => "LEGACY-NONASN-{$id}"]);
+        }
+
         Schema::table('pegawai', function (Blueprint $table) {
             $table->dropColumn(['nik', 'status_kepegawaian']);
             $table->string('nip', 30)->nullable(false)->change();

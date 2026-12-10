@@ -73,6 +73,7 @@ return new class extends Migration
         // 5. Sinkronkan ulang Spatie role setiap user sesuai kolom users.role
         User::query()->each(function (User $user) {
             if (! empty($user->role)) {
+                Role::firstOrCreate(['name' => $user->role, 'guard_name' => 'web']);
                 $user->syncRoles([$user->role]);
             }
         });
