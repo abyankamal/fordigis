@@ -289,6 +289,10 @@ class SettlementService implements SettlementServiceInterface
      */
     public function submitForPpk(int|string $bundleId, ?User $actor = null): PengajuanSpj
     {
+        if ($actor && $actor->isReadOnlyRole()) {
+            throw new InvalidArgumentException('Peran monitoring read-only tidak berwenang mengajukan bundel SPJ ke PPK.');
+        }
+
         return DB::transaction(function () use ($bundleId, $actor) {
             $bundle = PengajuanSpj::resolveOrFailByIdOrNumber($bundleId, lockForUpdate: true);
 
@@ -936,19 +940,26 @@ class SettlementService implements SettlementServiceInterface
      */
     private function generateNextNomorBundel(string $prefix): string
     {
-        $lastNomor = PengajuanSpj::query()
-            ->where('nomor_bundel', 'like', "{$prefix}%")
-            ->lockForUpdate()
-            ->orderByDesc('nomor_bundel')
-            ->value('nomor_bundel');
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('SELECT pg_advisory_xact_lock(hashtext(?))', [$prefix]);
+        }
 
-        $nextSeq = 1;
-        if (is_string($lastNomor) && str_starts_with($lastNomor, $prefix)) {
-            $suffix = substr($lastNomor, strlen($prefix));
-            if (ctype_digit($suffix)) {
-                $nextSeq = (int) $suffix + 1;
+        $prefixLen = strlen($prefix);
+        $maxSeq = 0;
+        $existingNumbers = PengajuanSpj::query()
+            ->where('nomor_bundel', 'like', "{$prefix}%")
+            ->pluck('nomor_bundel');
+
+        foreach ($existingNumbers as $nomor) {
+            if (is_string($nomor) && str_starts_with($nomor, $prefix)) {
+                $suffix = substr($nomor, $prefixLen);
+                if (ctype_digit($suffix)) {
+                    $maxSeq = max($maxSeq, (int) $suffix);
+                }
             }
         }
+
+        $nextSeq = $maxSeq + 1;
 
         do {
             $candidate = $prefix.str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);

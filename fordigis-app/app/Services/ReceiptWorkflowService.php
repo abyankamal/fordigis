@@ -179,6 +179,10 @@ class ReceiptWorkflowService
                 throw new InvalidArgumentException('Hanya kuitansi berstatus MENUNGGU_PPTK yang dapat disetujui oleh PPTK.');
             }
 
+            if ($actor !== null && (int) $kuitansi->user_id === (int) $actor->id) {
+                throw new InvalidArgumentException('Pembuat kuitansi tidak diperbolehkan menyetujui kuitansinya sendiri sebagai PPTK.');
+            }
+
             if ($actor !== null && ! $actor->canAccessReceipt($kuitansi)) {
                 throw new InvalidArgumentException('PPTK tidak memiliki hak akses untuk menyetujui kuitansi ini.');
             }
@@ -221,6 +225,10 @@ class ReceiptWorkflowService
 
             if ($kuitansi->status !== 'MENUNGGU_PPTK') {
                 throw new InvalidArgumentException('Hanya kuitansi berstatus MENUNGGU_PPTK yang dapat ditolak oleh PPTK.');
+            }
+
+            if ($actor !== null && (int) $kuitansi->user_id === (int) $actor->id) {
+                throw new InvalidArgumentException('Pembuat kuitansi tidak diperbolehkan menyetujui kuitansinya sendiri sebagai PPTK.');
             }
 
             if ($actor !== null && ! $actor->canAccessReceipt($kuitansi)) {

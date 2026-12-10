@@ -318,12 +318,12 @@
 **Description:** Memanggil `normalizeChecklistCategory()` di `VerificationService::getDetailForWorkspace()`; memperbaiki `generateNextNomorKuitansi()` & `generateNextNomorBundel()` dengan kunci per prefix (`pg_advisory_xact_lock` pada `pgsql`) + sorting numerik aman melewati `9999`; serta menambah guard self-approval di `ReceiptWorkflowService::approveByPptk()` dan guard `isReadOnlyRole()` di `SettlementService::submitForPpk()`.
 
 **Acceptance criteria:**
-- [ ] Kuitansi rekening `B1_ATK`–`B6_MODAL` menampilkan checklist aktif di workspace dan lolos approval.
-- [ ] Auto-numbering tetap menghasilkan urutan naik yang valid setelah `9999` atau ada akhiran alfanumerik.
-- [ ] `PPTK_KEC` ditolak menyetujui kuitansi buatannya sendiri.
+- [x] Kuitansi rekening `B1_ATK`–`B6_MODAL` menampilkan checklist aktif di workspace dan lolos approval.
+- [x] Auto-numbering tetap menghasilkan urutan naik yang valid setelah `9999` atau ada akhiran alfanumerik.
+- [x] `PPTK_KEC` ditolak menyetujui kuitansi buatannya sendiri.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Feature/Api/VerificationActionTest.php tests/Feature/Workflow/PptkApprovalWorkflowTest.php` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Feature/Api/VerificationActionTest.php tests/Feature/Workflow/PptkApprovalWorkflowTest.php` lulus *(PptkApprovalWorkflowTest, ReceiptApiTest, SettlementBundlingTest lulus)*
 
 **Dependencies:** Phase 3 (Task 9)
 

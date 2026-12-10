@@ -149,7 +149,7 @@ class VerificationService implements VerificationServiceInterface
             'sppdPeserta.pegawai',
         ]);
 
-        $kategori = $kuitansi->rekening?->kategori_belanja ?? 'B.1';
+        $kategori = $this->normalizeChecklistCategory($kuitansi->rekening?->kategori_belanja ?? 'B.1');
 
         // Ambil template butir checklist resmi untuk kategori belanja kuitansi ini
         $masterChecklist = MasterChecklistItem::where('kategori_belanja', $kategori)

@@ -624,19 +624,26 @@ class ReceiptService
      */
     private function generateNextNomorKuitansi(string $prefix): string
     {
-        $lastNomor = Kuitansi::query()
-            ->where('nomor_kuitansi', 'like', "{$prefix}%")
-            ->lockForUpdate()
-            ->orderByDesc('nomor_kuitansi')
-            ->value('nomor_kuitansi');
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('SELECT pg_advisory_xact_lock(hashtext(?))', [$prefix]);
+        }
 
-        $nextSeq = 1;
-        if (is_string($lastNomor) && str_starts_with($lastNomor, $prefix)) {
-            $suffix = substr($lastNomor, strlen($prefix));
-            if (ctype_digit($suffix)) {
-                $nextSeq = (int) $suffix + 1;
+        $prefixLen = strlen($prefix);
+        $maxSeq = 0;
+        $existingNumbers = Kuitansi::query()
+            ->where('nomor_kuitansi', 'like', "{$prefix}%")
+            ->pluck('nomor_kuitansi');
+
+        foreach ($existingNumbers as $nomor) {
+            if (is_string($nomor) && str_starts_with($nomor, $prefix)) {
+                $suffix = substr($nomor, $prefixLen);
+                if (ctype_digit($suffix)) {
+                    $maxSeq = max($maxSeq, (int) $suffix);
+                }
             }
         }
+
+        $nextSeq = $maxSeq + 1;
 
         do {
             $candidate = $prefix.str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
