@@ -381,12 +381,18 @@ class RekapBelanjaOperasiReportService
             return $query->whereBetween('tanggal_transaksi', [$period['tanggal_dari'], $period['tanggal_sampai']]);
         }
 
+        $isPgsql = $query->getConnection()->getDriverName() === 'pgsql';
+
         if ($period['tanggal_dari'] !== null) {
-            return $query->whereDate('tanggal_transaksi', '>=', $period['tanggal_dari']);
+            return $isPgsql
+                ? $query->where('tanggal_transaksi', '>=', $period['tanggal_dari'])
+                : $query->whereDate('tanggal_transaksi', '>=', $period['tanggal_dari']);
         }
 
         if ($period['tanggal_sampai'] !== null) {
-            return $query->whereDate('tanggal_transaksi', '<=', $period['tanggal_sampai']);
+            return $isPgsql
+                ? $query->where('tanggal_transaksi', '<=', $period['tanggal_sampai'])
+                : $query->whereDate('tanggal_transaksi', '<=', $period['tanggal_sampai']);
         }
 
         return $query->whereBetween('bulan_anggaran', [$period['bulan_dari'], $period['bulan_sampai']]);

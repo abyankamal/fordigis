@@ -29,12 +29,18 @@ class SppdReportService
 
         $this->applyRoleScoping($query, $user);
 
+        $isPgsql = $query->getConnection()->getDriverName() === 'pgsql';
+
         // Filter Rentang Tanggal (semantik overlap terhadap tanggal berangkat - pulang)
         if (! empty($filters['tanggal_dari'])) {
-            $query->whereDate('tanggal_pulang', '>=', $filters['tanggal_dari']);
+            $isPgsql
+                ? $query->where('tanggal_pulang', '>=', $filters['tanggal_dari'])
+                : $query->whereDate('tanggal_pulang', '>=', $filters['tanggal_dari']);
         }
         if (! empty($filters['tanggal_sampai'])) {
-            $query->whereDate('tanggal_berangkat', '<=', $filters['tanggal_sampai']);
+            $isPgsql
+                ? $query->where('tanggal_berangkat', '<=', $filters['tanggal_sampai'])
+                : $query->whereDate('tanggal_berangkat', '<=', $filters['tanggal_sampai']);
         }
 
         // Filter Pegawai

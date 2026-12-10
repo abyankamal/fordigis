@@ -39,11 +39,11 @@
 **Description:** Mengganti `whereDate()` pada kolom bertipe `DATE` di service SPPD & Rekap Belanja Operasi dengan perbandingan langsung `where(col, '<=' / '>=', $ymd)` khusus driver `pgsql` (mempertahankan `whereDate()` pada `sqlite` agar format `YYYY-MM-DD 00:00:00` tidak gagal).
 
 **Acceptance criteria:**
-- [ ] Pada `pgsql`, query jadwal SPPD & laporan tidak melakukan cast `::date` yang mematikan indeks B-Tree.
-- [ ] Pada `sqlite`, seluruh test tanggal batas SPPD dan Rekap tetap lulus.
+- [x] Pada `pgsql`, query jadwal SPPD & laporan tidak melakukan cast `::date` yang mematikan indeks B-Tree.
+- [x] Pada `sqlite`, seluruh test tanggal batas SPPD dan Rekap tetap lulus.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Feature/Sppd/` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Feature/Sppd/` lulus
 
 **Dependencies:** Task 1
 
