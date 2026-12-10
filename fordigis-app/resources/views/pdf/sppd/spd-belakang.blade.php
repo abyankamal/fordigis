@@ -16,7 +16,7 @@
                     <tr><td style="border: 0; padding: 0;"></td><td style="border: 0; padding: 0;">Ke</td><td style="border: 0; padding: 0;">:</td><td style="border: 0; padding: 0;">{{ $assignment->tempat_tujuan }}</td></tr>
                     <tr><td style="border: 0; padding: 0;"></td><td style="border: 0; padding: 0;">Pada Tanggal</td><td style="border: 0; padding: 0;">:</td><td style="border: 0; padding: 0;">{{ $tglBerangkat }}</td></tr>
                 </table>
-                <div style="margin-top: 4px;">Pengguna Anggaran,</div>
+                <div style="margin-top: 4px;">{{ $assignment->pemberi_perintah_jabatan ?: 'Pengguna Anggaran' }},</div>
                 <div style="height: 36px;"></div>
                 <div class="font-bold underline">{{ $paNama }}</div>
                 @if ($paNip)<div>NIP. {{ $paNip }}</div>@endif
@@ -85,7 +85,7 @@
                 </div>
             </td>
             <td>
-                <div>Pengguna Anggaran,</div>
+                <div>{{ $assignment->pemberi_perintah_jabatan ?: 'Pengguna Anggaran' }},</div>
                 <div style="height: 42px;"></div>
                 <div class="font-bold underline">{{ $paNama }}</div>
                 @if ($paNip)<div>NIP. {{ $paNip }}</div>@endif

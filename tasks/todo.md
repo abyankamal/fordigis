@@ -290,12 +290,12 @@
 **Description:** Memperbaiki penentuan nama/NIP Bendahara dan jabatan PA pada cetakan SPPD lintas unit (`kwitansi`, `daftar-nominatif`, `rincian-biaya`, `spd-belakang`), mengganti `$sisa !== 0.0` menjadi `abs($sisa) >= 0.01`, menampilkan rentang `s/d` pada perjalanan multi-hari (`surat-tugas`, `kwitansi`), mengganti `NIP:` → `NIP/NIK:` di `rekap-sppd`, serta menggunakan `Carbon::locale('id')->translatedFormat('d F Y')` dan `file_exists()` untuk logo di `lembar-kendali` & `rekap-kuitansi`.
 
 **Acceptance criteria:**
-- [ ] Kwitansi SPPD lintas unit menampilkan Bendahara pemilik rekening pembayar dan jabatan pemberi perintah yang tepat.
-- [ ] SPD Rampung dengan selisih float kecil mencetak `-`, bukan `0`.
-- [ ] Lembar Kendali mencetak nama bulan Bahasa Indonesia.
+- [x] Kwitansi SPPD lintas unit menampilkan Bendahara pemilik rekening pembayar dan jabatan pemberi perintah yang tepat.
+- [x] SPD Rampung dengan selisih float kecil mencetak `-`, bukan `0`.
+- [x] Lembar Kendali mencetak nama bulan Bahasa Indonesia.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Feature/SppdPdfGenerationTest.php tests/Feature/Pdf/ControlSheetPdfTest.php` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Feature/SppdPdfGenerationTest.php tests/Feature/Pdf/ControlSheetPdfTest.php` lulus
 
 **Dependencies:** Task 11
 

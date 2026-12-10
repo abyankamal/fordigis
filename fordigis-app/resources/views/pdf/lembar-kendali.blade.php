@@ -205,7 +205,9 @@
     <table class="header-table">
         <tr>
             <td style="width: 70px; text-align: center;">
-                <img src="{{ public_path('Lambang_Kabupaten_Garut.jpg') }}" alt="Lambang Kabupaten Garut" style="width: 55px; height: 55px; object-fit: contain;" />
+                @if (file_exists(public_path('Lambang_Kabupaten_Garut.jpg')))
+                    <img src="{{ public_path('Lambang_Kabupaten_Garut.jpg') }}" alt="Lambang Kabupaten Garut" style="width: 55px; height: 55px; object-fit: contain;" />
+                @endif
             </td>
             <td class="header-title">
                 <h1>Pemerintah Kabupaten Garut</h1>
@@ -250,7 +252,7 @@
         <tr>
             <td class="label">Tanggal Transaksi</td>
             <td class="sep">:</td>
-            <td class="value">{{ $tanggal_transaksi ? date('d F Y', strtotime($tanggal_transaksi)) : '-' }}</td>
+            <td class="value">{{ $tanggal_transaksi ? \Carbon\Carbon::parse($tanggal_transaksi)->locale('id')->translatedFormat('d F Y') : '-' }}</td>
         </tr>
         <tr>
             <td class="label">Uraian Pengeluaran</td>

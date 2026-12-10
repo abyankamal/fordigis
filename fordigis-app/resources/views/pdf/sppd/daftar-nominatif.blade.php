@@ -64,7 +64,7 @@
         <tr>
             <td style="width: 50%; vertical-align: top;">
                 <div>Mengetahui/Menyetujui:</div>
-                <div class="font-bold">Pengguna Anggaran,</div>
+                <div class="font-bold">{{ $assignment->pemberi_perintah_jabatan ?: 'Pengguna Anggaran' }},</div>
                 <div style="height: 50px;"></div>
                 <div class="font-bold underline">{{ $paNama }}</div>
                 @if ($paNip)<div>NIP. {{ $paNip }}</div>@endif

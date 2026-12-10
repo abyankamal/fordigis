@@ -6,10 +6,16 @@
     $dibayarSemula = (float) ($peserta->dibayar_semula ?? 0);
     $sisa = $totalPeserta - $dibayarSemula;
 
+    $rekening = $assignment->kuitansi?->rekening ?? $assignment->rekening;
+    $payingUnit = ($rekening && (int) $rekening->unit_kerja_id !== (int) $assignment->unit_kerja_id)
+        ? ($rekening->unitKerja ?? $unit)
+        : $unit;
+
     $paNama = $assignment->pemberi_perintah_nama ?: $unit?->pejabat_nama;
     $paNip = $assignment->pemberi_perintah_nip ?: $unit?->pejabat_nip;
-    $bendaharaNama = $unit?->bendahara_nama ?: '-';
-    $bendaharaNip = $unit?->bendahara_nip;
+    $paJabatan = $assignment->pemberi_perintah_jabatan ?: 'Pengguna Anggaran';
+    $bendaharaNama = $payingUnit?->bendahara_nama ?: '-';
+    $bendaharaNip = $payingUnit?->bendahara_nip;
     $tglTransaksi = ($assignment->kuitansi?->tanggal_transaksi ?? $assignment->tanggal_kembali ?? $assignment->tanggal_berangkat)?->locale('id')->translatedFormat('d F Y') ?? '-';
 @endphp
 <div class="doc-page">
@@ -112,7 +118,7 @@
             <tr>
                 <td>Sisa kurang / lebih</td>
                 <td>: Rp.</td>
-                <td class="text-right font-bold">{{ $sisa !== 0.0 ? number_format($sisa, 0, ',', '.') : '-' }}</td>
+                <td class="text-right font-bold">{{ abs($sisa) >= 0.01 ? number_format($sisa, 0, ',', '.') : '-' }}</td>
                 <td></td>
             </tr>
         </table>
@@ -121,7 +127,7 @@
             <tr>
                 <td style="width: 55%;"></td>
                 <td style="width: 45%;">
-                    <div class="font-bold">Pengguna Anggaran,</div>
+                    <div class="font-bold">{{ $paJabatan }},</div>
                     <div style="height: 46px;"></div>
                     <div class="font-bold underline">{{ $paNama }}</div>
                     @if ($paNip)<div>NIP. {{ $paNip }}</div>@endif

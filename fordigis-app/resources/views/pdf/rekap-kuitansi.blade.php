@@ -134,7 +134,9 @@
     <table class="header-table">
         <tr>
             <td style="width: 65px; text-align: center;">
-                <img src="{{ public_path('Lambang_Kabupaten_Garut.jpg') }}" alt="Lambang Kabupaten Garut" style="width: 48px; height: 48px; object-fit: contain;" />
+                @if (file_exists(public_path('Lambang_Kabupaten_Garut.jpg')))
+                    <img src="{{ public_path('Lambang_Kabupaten_Garut.jpg') }}" alt="Lambang Kabupaten Garut" style="width: 48px; height: 48px; object-fit: contain;" />
+                @endif
             </td>
             <td class="header-title">
                 <h1>Pemerintah Kabupaten Garut</h1>

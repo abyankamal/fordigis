@@ -58,7 +58,12 @@
             <td style="width: 24px;"></td>
             <td style="width: 140px;">Hari</td>
             <td style="width: 12px;">:</td>
-            <td>{{ $assignment->tanggal_berangkat?->locale('id')->translatedFormat('l') ?? '-' }}</td>
+            <td>
+                {{ $assignment->tanggal_berangkat?->locale('id')->translatedFormat('l') ?? '-' }}
+                @if ($assignment->tanggal_kembali && ! $assignment->tanggal_kembali->isSameDay($assignment->tanggal_berangkat))
+                    s/d {{ $assignment->tanggal_kembali->locale('id')->translatedFormat('l') }}
+                @endif
+            </td>
         </tr>
         <tr>
             <td></td>

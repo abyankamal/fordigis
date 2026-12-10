@@ -173,7 +173,7 @@
                     <td class="text-center">{{ $row[3] }} hr</td>
                     <td>
                         <strong>{{ $row[5] }}</strong><br>
-                        <span class="mono">NIP: {{ $row[4] }}</span>
+                        <span class="mono">NIP/NIK: {{ $row[4] }}</span>
                     </td>
                     <td>{{ $row[6] }}<br><span style="color: #475569;">Gol: {{ $row[7] }}</span></td>
                     <td>{{ $row[8] }}</td>

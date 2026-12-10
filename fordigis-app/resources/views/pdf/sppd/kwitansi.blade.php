@@ -10,12 +10,17 @@
         $totalBiaya = (float) $assignment->kuitansi->nominal_bruto;
     }
 
+    $rekening = $assignment->kuitansi?->rekening ?? $assignment->rekening;
+    $payingUnit = ($rekening && (int) $rekening->unit_kerja_id !== (int) $assignment->unit_kerja_id)
+        ? ($rekening->unitKerja ?? $unit)
+        : $unit;
+
     $paNama = $assignment->pemberi_perintah_nama ?: $unit?->pejabat_nama;
     $paNip = $assignment->pemberi_perintah_nip ?: $unit?->pejabat_nip;
-    $bendaharaNama = $unit?->bendahara_nama ?: '-';
-    $bendaharaNip = $unit?->bendahara_nip;
+    $paJabatan = $assignment->pemberi_perintah_jabatan ?: 'Pengguna Anggaran';
+    $bendaharaNama = $payingUnit?->bendahara_nama ?: '-';
+    $bendaharaNip = $payingUnit?->bendahara_nip;
     $tglTransaksi = ($assignment->kuitansi?->tanggal_transaksi ?? $assignment->tanggal_kembali ?? $assignment->tanggal_berangkat)?->locale('id')->translatedFormat('d F Y') ?? '-';
-    $rekening = $assignment->kuitansi?->rekening ?? $assignment->rekening;
     $kodeRekening = $rekening?->kode_rekening ?? '-';
     $bendaharaSumber = ($rekening && (int) $rekening->unit_kerja_id !== (int) $assignment->unit_kerja_id)
         ? ($rekening->unitKerja?->nama_unit ?? 'Kecamatan Tarogong Kidul') . ' (qq. ' . ($unit?->nama_unit ?? '-') . ')'
@@ -65,7 +70,7 @@
             <td style="padding: 4px 0; vertical-align: top; font-weight: bold;">YAITU UNTUK</td>
             <td style="padding: 4px 0; vertical-align: top;">:</td>
             <td style="padding: 4px 0;">
-                Pembayaran biaya perjalanan dinas ke {{ $assignment->tempat_tujuan }} pada {{ $assignment->tanggal_berangkat?->locale('id')->translatedFormat('d F Y') }}
+                Pembayaran biaya perjalanan dinas ke {{ $assignment->tempat_tujuan }} pada {{ $assignment->tanggal_berangkat?->locale('id')->translatedFormat('d F Y') }}@if ($assignment->tanggal_kembali && ! $assignment->tanggal_kembali->isSameDay($assignment->tanggal_berangkat)) s/d {{ $assignment->tanggal_kembali->locale('id')->translatedFormat('d F Y') }}@endif
                 ({{ $assignment->maksud_perjalanan }})
             </td>
         </tr>
@@ -75,7 +80,7 @@
         <tr>
             <td style="width: 34%; vertical-align: top;">
                 <div>Mengetahui/Menyetujui:</div>
-                <div class="font-bold">Pengguna Anggaran,</div>
+                <div class="font-bold">{{ $paJabatan }},</div>
                 <div style="height: 52px;"></div>
                 <div class="font-bold underline">{{ $paNama }}</div>
                 @if ($paNip)<div>NIP. {{ $paNip }}</div>@endif
