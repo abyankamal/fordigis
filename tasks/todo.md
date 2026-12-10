@@ -381,11 +381,11 @@
 **Description:** Memperbarui modal **"Sahkan Bundel (PPK)"** di `Bundles/Index.vue` agar menampilkan checklist Bagian A dan mengirim `checklist_bagian_a` lewat `settlementService.approvePpk()`; menyembunyikan tombol **"Input NTPN"** pada bundel `DISETUJUI_PPK`; menyembunyikan tombol mutasi SPPD Kelurahan untuk `BP` di `SppdAssignments/Index.vue` & `Show.vue`; dan menyembunyikan kartu nominal/detail pada `Public/VerifyReceipt.vue` saat `!verification.is_valid`.
 
 **Acceptance criteria:**
-- [ ] PPK dapat mengesahkan bundel `MENUNGGU_PPK` melalui UI tanpa 422.
-- [ ] `Public/VerifyReceipt.vue` tidak menampilkan `Rp 0` saat status QR tidak valid.
+- [x] PPK dapat mengesahkan bundel `MENUNGGU_PPK` melalui UI tanpa 422.
+- [x] `Public/VerifyReceipt.vue` tidak menampilkan `Rp 0` saat status QR tidak valid.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app npm run build` berhasil
+- [x] `docker compose exec sitaliti.app npm run build` berhasil
 
 **Dependencies:** Phase 4 & Phase 5 (Tasks 12 & 15)
 

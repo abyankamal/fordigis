@@ -19,6 +19,14 @@ const page = usePage();
 const currentUser = computed(() => page.props.auth?.user || {});
 const isReadOnly = computed(() => Boolean(currentUser.value?.is_read_only) || ['LURAH', 'KPA', 'PPTK_KEL'].includes(currentUser.value?.role));
 
+const canMutateAssignment = computed(() => {
+  if (isReadOnly.value) return false;
+  if (currentUser.value?.role === 'BP' && assignment.value?.unit_kerja_id && Number(assignment.value.unit_kerja_id) !== Number(currentUser.value?.unit_kerja_id)) {
+    return false;
+  }
+  return true;
+});
+
 const toast = useToast();
 const loading = ref(true);
 const assignment = ref(null);
@@ -93,7 +101,7 @@ async function handleConvert() {
     convertDialogRef.value?.close();
     toast.success('Berhasil dikonversi menjadi Kuitansi SPJ.');
   } catch (err) {
-    const msg = err.response?.data?.error?.message || 'Gagal mengonversi ke Kuitansi SPJ.';
+    const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal mengonversi ke Kuitansi SPJ.';
     toast.error(msg);
   } finally {
     converting.value = false;
@@ -132,10 +140,10 @@ onMounted(fetchDetail);
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <Link v-if="!isReadOnly && !isLocked" :href="route('sppd-assignments.edit', assignment.id)">
+          <Link v-if="canMutateAssignment && !isLocked" :href="route('sppd-assignments.edit', assignment.id)">
             <GovButton size="sm" variant="secondary"><Pencil class="w-3.5 h-3.5 mr-1" /> Edit</GovButton>
           </Link>
-          <GovButton v-if="!isReadOnly && !assignment.kuitansi_id" size="sm" @click="openConvertModal">
+          <GovButton v-if="canMutateAssignment && !assignment.kuitansi_id" size="sm" @click="openConvertModal">
             <FileCheck2 class="w-3.5 h-3.5 mr-1" /> Jadikan Kuitansi SPJ
           </GovButton>
         </div>

@@ -319,18 +319,45 @@ async function confirmSoftWarningSubmit() {
     }
 }
 
-async function openApprovePpkModal(bundle) {
-    await confirm({
-        title: 'Sahkan Bundel (PPK)',
-        message: `Sahkan bundel ${bundle.nomor_spp || bundle.nomor_bundel} sebagai PPK? Setelah disahkan, Bendahara dapat mencatat SP2D SIPD-RI.`,
-        variant: 'primary',
-        confirmText: 'Sahkan Bundel',
-        onConfirm: async () => {
-            const res = await settlementService.approvePpk(bundle.id);
-            toast.success('Disahkan PPK', res.message || 'Bundel berhasil disahkan PPK.');
-            await loadBundles();
-        },
-    });
+const showApprovePpkModal = ref(false);
+const selectedBundleForPpk = ref(null);
+const ppkChecklistItems = ref([]);
+const isSubmittingApprovePpk = ref(false);
+
+function openApprovePpkModal(bundle) {
+    selectedBundleForPpk.value = bundle;
+    ppkChecklistItems.value = (bundle.checklist_bagian_a || []).map((doc) => ({
+        id: doc.id,
+        name: doc.name,
+        required: Boolean(doc.required),
+        has_upload: Boolean(doc.uploaded_file),
+        checked: Boolean(doc.checked || doc.uploaded_file),
+    }));
+    showApprovePpkModal.value = true;
+}
+
+function closeApprovePpkModal() {
+    showApprovePpkModal.value = false;
+    selectedBundleForPpk.value = null;
+    ppkChecklistItems.value = [];
+}
+
+async function handleApprovePpk() {
+    if (!selectedBundleForPpk.value) return;
+    isSubmittingApprovePpk.value = true;
+    try {
+        const res = await settlementService.approvePpk(
+            selectedBundleForPpk.value.id,
+            ppkChecklistItems.value.map((d) => ({ id: d.id, checked: Boolean(d.checked) })),
+        );
+        toast.success('Disahkan PPK', res.message || 'Bundel berhasil disahkan PPK.');
+        closeApprovePpkModal();
+        await loadBundles();
+    } catch (err) {
+        toast.error('Gagal Mengesahkan', formatApiError(err, 'Gagal mengesahkan bundel sebagai PPK.'));
+    } finally {
+        isSubmittingApprovePpk.value = false;
+    }
 }
 
 async function openRejectPpkModal(bundle) {
@@ -648,7 +675,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0">
                                     <button
-                                        v-if="hasTaxableRows(kw) && bundle.status !== 'SYNCED_SIPD' && !isReadOnly"
+                                        v-if="hasTaxableRows(kw) && !['DISETUJUI_PPK', 'SYNCED_SIPD'].includes(bundle.status || bundle.status_bundel) && !isReadOnly"
                                         type="button"
                                         @click="openTaxModal(kw)"
                                         class="px-2 py-1 rounded text-xs font-semibold border border-accent-border bg-accent-soft text-accent hover:bg-accent-soft transition-colors"
@@ -909,6 +936,54 @@ async function handleDeleteBundleDoc(bundle, doc) {
                     @click="handleRecordSp2d"
                 >
                     Konfirmasi Pembukuan SP2D
+                </GovButton>
+            </template>
+        </GovModal>
+
+        <!-- Modal Pengesahan Bundel PPK (Checklist Bagian A) -->
+        <GovModal
+            :show="showApprovePpkModal"
+            :title="`Pengesahan PPK — ${selectedBundleForPpk?.nomor_spp || selectedBundleForPpk?.nomor_bundel || ''}`"
+            max-width="xl"
+            @close="closeApprovePpkModal"
+        >
+            <div class="space-y-3 text-xs">
+                <p class="text-ink-secondary">
+                    Verifikasi kelengkapan dokumen Bagian A sebelum mengesahkan bundel ini untuk pencatatan SP2D SIPD-RI.
+                </p>
+                <div class="max-h-72 overflow-y-auto divide-y divide-hairline border border-hairline rounded-lg bg-raised">
+                    <label
+                        v-for="doc in ppkChecklistItems"
+                        :key="doc.id"
+                        class="flex items-start gap-2.5 p-2.5 cursor-pointer hover:bg-surface"
+                    >
+                        <input
+                            v-model="doc.checked"
+                            type="checkbox"
+                            class="mt-0.5 rounded border-hairline text-accent focus:ring-accent"
+                        />
+                        <div class="flex-1 min-w-0">
+                            <div class="font-semibold text-ink">
+                                {{ doc.name }}
+                                <span v-if="doc.required" class="text-semantic-danger">*</span>
+                            </div>
+                            <div class="text-ink-muted">
+                                {{ doc.has_upload ? 'Berkas/tautan tersedia' : 'Belum diunggah' }}
+                            </div>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <template #footer>
+                <GovButton variant="secondary" size="sm" @click="closeApprovePpkModal">Batal</GovButton>
+                <GovButton
+                    variant="primary"
+                    size="sm"
+                    :loading="isSubmittingApprovePpk"
+                    @click="handleApprovePpk"
+                >
+                    Sahkan Bundel
                 </GovButton>
             </template>
         </GovModal>

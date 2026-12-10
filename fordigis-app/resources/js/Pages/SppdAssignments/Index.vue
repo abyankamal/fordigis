@@ -15,6 +15,14 @@ const page = usePage();
 const currentUser = computed(() => page.props.auth?.user || {});
 const isReadOnly = computed(() => Boolean(currentUser.value?.is_read_only) || ['LURAH', 'KPA', 'PPTK_KEL'].includes(currentUser.value?.role));
 
+function canMutateAssignment(item) {
+  if (isReadOnly.value) return false;
+  if (currentUser.value?.role === 'BP' && item?.unit_kerja_id && Number(item.unit_kerja_id) !== Number(currentUser.value?.unit_kerja_id)) {
+    return false;
+  }
+  return true;
+}
+
 const items = ref([]);
 const pagination = ref({ current_page: 1, last_page: 1, from: 0, to: 0, total: 0, per_page: 15 });
 const errorMsg = ref('');
@@ -263,7 +271,7 @@ onMounted(() => executeQuery({ replace: true }));
                       <Eye class="w-3.5 h-3.5" />
                     </Link>
                     <button
-                      v-if="!isReadOnly && !item.kuitansi_id"
+                      v-if="canMutateAssignment(item) && !item.kuitansi_id"
                       type="button"
                       aria-label="Hapus penugasan SPPD"
                       class="p-1.5 rounded-md text-ink-secondary hover:text-semantic-danger hover:bg-semantic-danger-soft inline-flex items-center justify-center"

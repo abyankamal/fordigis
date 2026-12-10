@@ -47,8 +47,10 @@ export const settlementService = {
     /**
      * Pengesahan bundel oleh PPK (Verifikator) sebelum pencatatan SP2D
      */
-    async approvePpk(bundleId) {
-        const response = await axios.post(`${API_BASE}/${bundleId}/approve-ppk`);
+    async approvePpk(bundleId, checklistBagianA = []) {
+        const response = await axios.post(`${API_BASE}/${bundleId}/approve-ppk`, {
+            checklist_bagian_a: checklistBagianA,
+        });
         return response.data;
     },
 

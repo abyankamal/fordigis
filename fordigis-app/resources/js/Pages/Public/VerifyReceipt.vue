@@ -66,6 +66,7 @@ const props = defineProps({
 
                 <!-- Detail Verifikasi -->
                 <div class="p-6 space-y-5 text-xs">
+                    <template v-if="verification.is_valid">
                     <!-- Unit & Subkegiatan -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-hairline">
                         <div>
@@ -123,6 +124,7 @@ const props = defineProps({
                             </div>
                         </div>
                     </div>
+                    </template>
 
                     <!-- Tanda Tangan & Pemeriksa -->
                     <div
