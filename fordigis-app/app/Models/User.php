@@ -273,6 +273,10 @@ class User extends Authenticatable
      */
     public function isKelurahanScoped(): bool
     {
+        if ($this->isSkpdWide()) {
+            return false;
+        }
+
         if ($this->role === 'LURAH') {
             return true;
         }

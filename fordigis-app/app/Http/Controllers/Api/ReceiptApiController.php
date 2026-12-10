@@ -8,9 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponseTrait;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
-use App\Models\KuitansiPajak;
 use App\Models\Pegawai;
-use App\Services\AuditTrailService;
 use App\Services\ReceiptExportService;
 use App\Services\ReceiptQueryService;
 use App\Services\ReceiptService;
@@ -19,8 +17,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -652,122 +648,29 @@ class ReceiptApiController extends Controller
             'bukti_setor' => $request->file('bukti_setor'),
         ]];
 
-        $requestedIds = collect($items)->pluck('kuitansi_pajak_id')->map(fn ($v) => (int) $v)->all();
-        $newlyStoredPaths = [];
-        $replacedOldPaths = [];
-
-        try {
-            $earlyError = DB::transaction(function () use ($items, $requestedIds, $request, $kuitansi, $user, $allowedStatuses, &$newlyStoredPaths, &$replacedOldPaths): ?JsonResponse {
-                $lockedKuitansi = Kuitansi::whereKey($kuitansi->id)->lockForUpdate()->firstOrFail();
-                if ($lockedKuitansi->status === 'SELESAI_SP2D') {
-                    return $this->errorResponse('RECEIPT_SETTLED_LOCKED', 'Kuitansi yang telah selesai SP2D tidak dapat diubah data setoran pajaknya.', null, 422);
-                }
-
-                if (! in_array($lockedKuitansi->status, $allowedStatuses, true)) {
-                    return $this->errorResponse('INVALID_RECEIPT_STATE', 'Setoran pajak (Billing/NTPN) hanya dapat dicatat pada kuitansi aktif yang sedang diproses.', null, 422);
-                }
-
-                $activeBundleStatus = $lockedKuitansi->activeSpjItem()
-                    ->with('pengajuanSpj:id,status_bundel')
-                    ->first()
-                    ?->pengajuanSpj
-                    ?->status_bundel;
-
-                if (in_array($activeBundleStatus, ['DISETUJUI_PPK', 'SYNCED_SIPD'], true)) {
-                    return $this->errorResponse(
-                        'BUNDLE_PPK_LOCKED',
-                        'Data setoran pajak tidak dapat diubah karena bundel SPJ sudah disetujui PPK atau selesai SP2D.',
-                        null,
-                        422
-                    );
-                }
-
-                $taxRows = KuitansiPajak::where('kuitansi_id', $lockedKuitansi->id)
-                    ->whereIn('id', $requestedIds)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('id');
-
-                foreach ($requestedIds as $pajakId) {
-                    if (! $taxRows->has($pajakId)) {
-                        return $this->errorResponse(
-                            'TAX_ROW_NOT_FOUND',
-                            "Baris pajak ID {$pajakId} tidak ditemukan pada kuitansi ini.",
-                            null,
-                            422
-                        );
-                    }
-
-                    if ($taxRows->get($pajakId)->kode_pajak === 'BEA_METERAI') {
-                        return $this->errorResponse(
-                            'INVALID_TAX_TYPE',
-                            'Bea Meterai adalah pajak dokumen fisik dan tidak memiliki Kode Billing / NTPN.',
-                            null,
-                            422
-                        );
-                    }
-                }
-
-                foreach ($items as $idx => $entry) {
-                    $pajak = $taxRows->get((int) $entry['kuitansi_pajak_id']);
-                    $file = $entry['bukti_setor'] ?? $request->file("settlements.{$idx}.bukti_setor");
-                    $buktiPath = $pajak->bukti_setor_path;
-
-                    if ($file instanceof UploadedFile) {
-                        $newPath = $file->store("tax-settlements/{$lockedKuitansi->id}", 'local');
-                        $newlyStoredPaths[] = $newPath;
-                        if ($buktiPath && $buktiPath !== $newPath) {
-                            $replacedOldPaths[] = $buktiPath;
-                        }
-                        $buktiPath = $newPath;
-                    }
-
-                    $pajak->update([
-                        'kode_billing' => $entry['kode_billing'] ?? null,
-                        'ntpn' => trim((string) $entry['ntpn']),
-                        'tanggal_setor' => $entry['tanggal_setor'] ?? now()->toDateString(),
-                        'bukti_setor_path' => $buktiPath,
-                        'ntpn_updated_by' => $user->id,
-                        'ntpn_updated_at' => now(),
-                    ]);
-                }
-
-                app(AuditTrailService::class)->log(
-                    $lockedKuitansi,
-                    'TAX_SETTLEMENT_UPDATED',
-                    $lockedKuitansi->status,
-                    $lockedKuitansi->status,
-                    'Pembaruan Kode Billing / NTPN setoran pajak',
-                    $user,
-                    ['pajak_ids' => $requestedIds]
-                );
-
-                if ($replacedOldPaths !== []) {
-                    $pathsToDelete = array_values(array_unique($replacedOldPaths));
-                    DB::afterCommit(function () use ($pathsToDelete): void {
-                        foreach ($pathsToDelete as $path) {
-                            Storage::disk('local')->delete($path);
-                        }
-                    });
-                }
-
-                return null;
-            });
-
-            if ($earlyError instanceof JsonResponse) {
-                return $earlyError;
+        foreach ($items as $idx => &$entry) {
+            if (! isset($validated['settlements']) && ! $request->has('kode_billing')) {
+                unset($entry['kode_billing']);
             }
-        } catch (Throwable $e) {
-            foreach ($newlyStoredPaths as $path) {
-                Storage::disk('local')->delete($path);
+            if (($entry['bukti_setor'] ?? null) === null && isset($validated['settlements'])) {
+                $entry['bukti_setor'] = $request->file("settlements.{$idx}.bukti_setor");
             }
+        }
+        unset($entry);
 
-            throw $e;
+        $result = $this->receiptService->recordTaxSettlement($kuitansi, $items, $user, $allowedStatuses);
+
+        if (isset($result['error'])) {
+            return $this->errorResponse(
+                $result['error']['code'],
+                $result['error']['message'],
+                null,
+                $result['error']['status']
+            );
         }
 
         return $this->successResponse(
-            $kuitansi->pajak()->orderBy('id')->get(),
+            $result['pajak'],
             'Data setoran pajak (Kode Billing / NTPN) berhasil disimpan.'
         );
     }

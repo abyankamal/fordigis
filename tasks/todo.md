@@ -340,11 +340,11 @@
 **Description:** Mengembalikan `false` pada `User::isKelurahanScoped()` saat `isSkpdWide()`; membatasi `createBundle()` lintas unit hanya untuk `isSkpdWide()` dan memisahkan guard mutasi bundel agar `BP` tidak bisa memodifikasi `LPJ_BPP` Kelurahan; memindahkan logika transaksi `taxSettlement()` ke `ReceiptService` dengan `lockForUpdate()` pada `PengajuanSpj` aktif sebelum `kuitansi` serta mempertahankan `kode_billing`/`tanggal_setor` pada update parsial; dan mengunci baris `kuitansi` + validasi `DIBUNDEL` di `SettlementService::recordSipdSp2d()`.
 
 **Acceptance criteria:**
-- [ ] `BPP` Kecamatan ditolak membundel kuitansi Kelurahan; `BP` ditolak memodifikasi/unbundle `LPJ_BPP` Kelurahan.
-- [ ] `taxSettlement()` mengunci `PengajuanSpj` sebelum `kuitansi` di dalam `ReceiptService` dan tidak menghapus `kode_billing` jika tidak dikirim ulang.
+- [x] `BPP` Kecamatan ditolak membundel kuitansi Kelurahan; `BP` ditolak memodifikasi/unbundle `LPJ_BPP` Kelurahan.
+- [x] `taxSettlement()` mengunci `PengajuanSpj` sebelum `kuitansi` di dalam `ReceiptService` dan tidak menghapus `kode_billing` jika tidak dikirim ulang.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Feature/Settlement/SettlementBundlingTest.php tests/Feature/Settlement/KelurahanLpjBppTest.php tests/Feature/BundleNtpnGateTest.php` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Feature/Settlement/SettlementBundlingTest.php tests/Feature/Settlement/KelurahanLpjBppTest.php tests/Feature/BundleNtpnGateTest.php` lulus
 
 **Dependencies:** Task 13
 
