@@ -212,13 +212,13 @@
 **Description:** Menonaktifkan `'serve' => false` di `config/filesystems.php`, menonaktifkan `enable_javascript` & mempersempit `chroot`/`allowed_protocols` di `config/dompdf.php`, menurunkan default `session.secure` dari `APP_URL`, menambah middleware HTTP security headers, dan menambah healthcheck `fordigis.app` di `docker-compose.prod.yml`.
 
 **Acceptance criteria:**
-- [ ] `local` disk memiliki `'serve' => false`.
-- [ ] DomPDF memiliki `enable_javascript => false` dan `chroot` terbatas ke `public_path()` & `storage_path('fonts')`.
-- [ ] Respons web menyertakan `X-Frame-Options`, `X-Content-Type-Options: nosniff`, dan `Referrer-Policy`.
+- [x] `local` disk memiliki `'serve' => false`.
+- [x] DomPDF memiliki `enable_javascript => false` dan `chroot` terbatas ke `public_path()` & `storage_path('fonts')`.
+- [x] Respons web menyertakan `X-Frame-Options`, `X-Content-Type-Options: nosniff`, dan `Referrer-Policy`.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Feature/Pdf/ControlSheetPdfTest.php` lulus
-- [ ] `docker compose exec sitaliti.app ./vendor/bin/pint --test` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Feature/Pdf/ControlSheetPdfTest.php` lulus
+- [x] `docker compose exec sitaliti.app ./vendor/bin/pint --test` lulus
 
 **Dependencies:** Task 8
 

@@ -78,7 +78,10 @@ return [
          * direct class use like:
          * $dompdf = new DOMPDF();  $dompdf->load_html($htmldata); $dompdf->render(); $pdfdata = $dompdf->output();
          */
-        'chroot' => realpath(base_path()),
+        'chroot' => array_values(array_filter([
+            realpath(public_path()),
+            realpath(storage_path('fonts')),
+        ])),
 
         /**
          * Protocol whitelist
@@ -93,8 +96,6 @@ return [
         'allowed_protocols' => [
             'data://' => ['rules' => []],
             'file://' => ['rules' => []],
-            'http://' => ['rules' => []],
-            'https://' => ['rules' => []],
         ],
 
         /**
@@ -245,7 +246,7 @@ return [
          *
          * @var bool
          */
-        'enable_javascript' => true,
+        'enable_javascript' => false,
 
         /**
          * Enable remote file access
