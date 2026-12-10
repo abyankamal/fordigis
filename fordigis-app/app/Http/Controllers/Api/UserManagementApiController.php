@@ -21,6 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -227,6 +228,10 @@ class UserManagementApiController extends Controller
                 }
             }
 
+            $shouldInvalidateSessions = ! empty($validated['password'])
+                || $validated['role'] !== $lockedUser->role
+                || (int) $validated['unit_kerja_id'] !== (int) $lockedUser->unit_kerja_id;
+
             $updateData = [
                 'name' => $validated['name'],
                 'username' => $validated['username'],
@@ -241,7 +246,15 @@ class UserManagementApiController extends Controller
                 $updateData['password'] = Hash::make($validated['password']);
             }
 
+            if ($shouldInvalidateSessions) {
+                $updateData['remember_token'] = Str::random(60);
+            }
+
             $lockedUser->update($updateData);
+
+            if ($shouldInvalidateSessions) {
+                DB::table('sessions')->where('user_id', $lockedUser->id)->delete();
+            }
 
             if ($lockedUser->isPptkRole()) {
                 PptkSubkegiatanAssignment::where('user_id', $lockedUser->id)->delete();
@@ -287,8 +300,21 @@ class UserManagementApiController extends Controller
             ], 422);
         }
 
-        $deleted = DB::transaction(function () use ($user) {
+        $result = DB::transaction(function () use ($user) {
             $lockedUser = User::where('id', $user->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedUser->isVerifierSkpdRole()) {
+                $remainingAdmins = User::whereIn('role', ['VERIFIKATOR', 'SEKMAT'])
+                    ->where('id', '!=', $lockedUser->id)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->pluck('id')
+                    ->count();
+
+                if ($remainingAdmins === 0) {
+                    return 'LAST_ADMIN';
+                }
+            }
 
             $hasTransactions = Kuitansi::where('user_id', $lockedUser->id)
                 ->orWhere('pptk_user_id', $lockedUser->id)
@@ -308,16 +334,26 @@ class UserManagementApiController extends Controller
                 || MasterDokumenBundel::where('updated_by', $lockedUser->id)->exists();
 
             if ($hasTransactions) {
-                return false;
+                return 'HAS_TRANSACTIONS';
             }
 
             PptkSubkegiatanAssignment::where('user_id', $lockedUser->id)->delete();
+            DB::table('sessions')->where('user_id', $lockedUser->id)->delete();
             $lockedUser->delete();
 
-            return true;
+            return 'DELETED';
         });
 
-        if (! $deleted) {
+        if ($result === 'LAST_ADMIN') {
+            return response()->json([
+                'success' => false,
+                'error' => [
+                    'message' => 'Tidak dapat menghapus administrator terakhir (VERIFIKATOR/SEKMAT).',
+                ],
+            ], 422);
+        }
+
+        if ($result !== 'DELETED') {
             return response()->json([
                 'success' => false,
                 'error' => [

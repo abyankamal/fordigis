@@ -132,7 +132,7 @@ Route::middleware('auth')->group(function () {
     // Routes Laporan & Filterisasi Rekap Belanja Operasi
     Route::get('/rekap-belanja-operasi', function () {
         return Inertia::render('RekapBelanjaOperasi/Index');
-    })->name('rekap-belanja-operasi.index');
+    })->middleware('permission:kuitansi.view')->name('rekap-belanja-operasi.index');
 
     // Profile Routes
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

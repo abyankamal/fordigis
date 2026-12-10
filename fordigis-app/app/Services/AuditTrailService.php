@@ -26,7 +26,7 @@ class AuditTrailService
         ?string $ipAddress = null
     ): KuitansiRiwayat {
         $actor = $user ?? Auth::user();
-        $ip = $ipAddress ?? Request::ip();
+        $ip = $ipAddress ?? (app()->runningInConsole() ? null : Request::ip());
 
         return KuitansiRiwayat::create([
             'kuitansi_id' => $kuitansi->id,

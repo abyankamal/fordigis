@@ -36,11 +36,13 @@ Route::prefix('v1')->group(function () {
         });
 
         // Rekap & Filterisasi Belanja Operasi Endpoints (Scoping RBAC diterapkan di service)
-        Route::prefix('rekap-belanja-operasi')->group(function () {
-            Route::get('/', [RekapBelanjaOperasiReportApiController::class, 'index']);
-            Route::get('drilldown', [RekapBelanjaOperasiReportApiController::class, 'drilldown']);
-            Route::get('export', [RekapBelanjaOperasiReportApiController::class, 'export']);
-        });
+        Route::prefix('rekap-belanja-operasi')
+            ->middleware('permission:kuitansi.view')
+            ->group(function () {
+                Route::get('/', [RekapBelanjaOperasiReportApiController::class, 'index']);
+                Route::get('drilldown', [RekapBelanjaOperasiReportApiController::class, 'drilldown']);
+                Route::get('export', [RekapBelanjaOperasiReportApiController::class, 'export']);
+            });
 
         // Receipts Endpoints
         Route::prefix('receipts')->group(function () {

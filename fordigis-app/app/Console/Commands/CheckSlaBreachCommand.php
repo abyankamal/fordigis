@@ -94,7 +94,8 @@ class CheckSlaBreachCommand extends Command
             $tableRows
         );
 
-        $this->warn("Ditemukan {$breachedList->count()} kuitansi melanggar SLA ({$loggedCount} peringatan baru dicatat ke riwayat audit).");
+        $detectedCount = count($tableRows);
+        $this->warn("Ditemukan {$detectedCount} kuitansi melanggar SLA ({$loggedCount} peringatan baru dicatat ke riwayat audit).");
 
         return self::SUCCESS;
     }

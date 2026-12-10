@@ -23,6 +23,10 @@ class MasterRekapBelanjaOperasiApiController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+            return $forbidden;
+        }
+
         $items = $this->service->list([
             'is_active' => $request->input('is_active'),
             'search' => $request->input('search'),
@@ -36,6 +40,10 @@ class MasterRekapBelanjaOperasiApiController extends Controller
      */
     public function rekeningOptions(Request $request): JsonResponse
     {
+        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+            return $forbidden;
+        }
+
         $excludeId = $request->filled('exclude_master_rekap_id')
             ? (int) $request->input('exclude_master_rekap_id')
             : null;

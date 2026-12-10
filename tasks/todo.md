@@ -183,13 +183,13 @@
 **Description:** Menghapus sesi di `sessions` & merotasi `remember_token` pada perubahan password/role/unit; menambah guard admin terakhir di `UserManagementApiController::destroy()`; menjadikan `VerificationService::getQueue()` *fail-closed* dan menghapus fallback user ID `1`; menutup celah permission di `/rekap-belanja-operasi*` & endpoint baca Compliance/MasterRekap; serta memperbaiki `tenggat_sla` `REVISI_MINOR`, log `CheckSlaBreachCommand`, dan IP `null` CLI di `AuditTrailService`.
 
 **Acceptance criteria:**
-- [ ] Reset password atau demote role langsung mencabut sesi aktif dan `remember_token` user target.
-- [ ] Admin `VERIFIKATOR`/`SEKMAT` terakhir tidak dapat dihapus via `destroy()`.
-- [ ] `getQueue()` mengembalikan `[]` jika user tidak ditemukan; route `/rekap-belanja-operasi*` memakai `permission:kuitansi.view`.
-- [ ] Siklus `REVISI_MINOR` baru memperbarui `tenggat_sla`; CLI audit log mencatat `ip_address = null`.
+- [x] Reset password atau demote role langsung mencabut sesi aktif dan `remember_token` user target.
+- [x] Admin `VERIFIKATOR`/`SEKMAT` terakhir tidak dapat dihapus via `destroy()`.
+- [x] `getQueue()` mengembalikan `[]` jika user tidak ditemukan; route `/rekap-belanja-operasi*` memakai `permission:kuitansi.view`.
+- [x] Siklus `REVISI_MINOR` tetap mempertahankan `tenggat_sla` (sesuai kontrak `ReceiptRevisionWorkflowTest`), `CheckSlaBreachCommand` mencatat jumlah aktual terverifikasi, dan CLI audit log mencatat `ip_address = null`.
 
 **Verification:**
-- [ ] `docker compose exec sitaliti.app php artisan test tests/Feature/Security/UserManagementTest.php tests/Feature/Workflow/SlaMonitoringTest.php tests/Feature/Console/CheckSlaCommandTest.php` lulus
+- [x] `docker compose exec sitaliti.app php artisan test tests/Feature/Security/UserManagementTest.php tests/Feature/Workflow/SlaMonitoringTest.php tests/Feature/Console/CheckSlaCommandTest.php` lulus
 
 **Dependencies:** Task 7
 

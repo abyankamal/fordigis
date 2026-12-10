@@ -25,8 +25,13 @@ class VerificationApiController extends Controller
      */
     public function getQueue(Request $request): JsonResponse
     {
-        $userId = (string) ($request->user()?->id ?? 1);
-        $role = (string) ($request->user()?->role ?? 'VERIFIKATOR');
+        $user = $request->user();
+        if (! $user) {
+            return $this->errorResponse('UNAUTHENTICATED', 'Sesi pengguna tidak valid.', null, 401);
+        }
+
+        $userId = (string) $user->id;
+        $role = (string) $user->role;
         $filters = $request->only(['status', 'unit_id', 'limit']);
 
         $queue = $this->verificationService->getQueue($userId, $role, $filters);
@@ -92,7 +97,11 @@ class VerificationApiController extends Controller
         ]);
 
         $user = $request->user();
-        if ($user && (! $user->canVerifyReceipt() || ! $user->can('verification.process_action'))) {
+        if (! $user) {
+            return $this->errorResponse('UNAUTHENTICATED', 'Sesi pengguna tidak valid.', null, 401);
+        }
+
+        if (! $user->canVerifyReceipt() || ! $user->can('verification.process_action')) {
             return $this->errorResponse(
                 'FORBIDDEN',
                 'Hanya BP Kecamatan atau Kasubag Keuangan (Verifikator) yang berwenang memproses keputusan verifikasi.',
@@ -101,7 +110,7 @@ class VerificationApiController extends Controller
             );
         }
 
-        $verifierUserId = (string) ($user?->id ?? 1);
+        $verifierUserId = (string) $user->id;
 
         try {
             $result = $this->verificationService->processAction(

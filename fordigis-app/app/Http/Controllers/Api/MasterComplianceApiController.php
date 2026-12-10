@@ -20,6 +20,10 @@ class MasterComplianceApiController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+            return $forbidden;
+        }
+
         $tahun = (int) $request->input('tahun_anggaran', date('Y'));
 
         return $this->successResponse([
@@ -135,6 +139,10 @@ class MasterComplianceApiController extends Controller
      */
     public function bundleDocuments(Request $request): JsonResponse
     {
+        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+            return $forbidden;
+        }
+
         $validated = $request->validate([
             'jenis_bundel' => ['nullable', 'string', 'in:SPP_GU,SPP_TU,SPP_LS,LPJ_BPP'],
         ]);

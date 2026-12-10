@@ -92,13 +92,7 @@ class VerificationService implements VerificationServiceInterface
                 }
             }
         } else {
-            // Fallback jika user model tidak ditemukan
-            if (! empty($filters['unit_id'])) {
-                $unitId = filter_var($filters['unit_id'], FILTER_VALIDATE_INT);
-                $unitId !== false
-                    ? $query->where('unit_kerja_id', $unitId)
-                    : $query->whereRaw('1 = 0');
-            }
+            return collect();
         }
 
         $limit = min(max((int) ($filters['limit'] ?? 200), 1), 500);
