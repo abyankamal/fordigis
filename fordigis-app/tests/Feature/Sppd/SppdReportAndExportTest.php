@@ -150,11 +150,14 @@ class SppdReportAndExportTest extends TestCase
 
     public function test_report_scoping_and_filters_work_accurately(): void
     {
-        // Verifikator melihat semua (2 entri)
+        // Verifikator melihat semua (2 entri: Mei 3 hari + Juni 2 hari = 5 hari-orang, 1 belum ada foto)
         $this->actingAs($this->verifikator)
             ->getJson('/api/v1/sppd/report')
             ->assertOk()
-            ->assertJsonPath('data.kpi.total_perjalanan', 2);
+            ->assertJsonPath('data.kpi.total_perjalanan', 2)
+            ->assertJsonPath('data.kpi.total_pegawai_unik', 2)
+            ->assertJsonPath('data.kpi.total_hari_orang', 5)
+            ->assertJsonPath('data.kpi.belum_ada_foto', 1);
 
         // Filter tanggal hanya Mei 2026 -> 1 entri
         $this->actingAs($this->verifikator)

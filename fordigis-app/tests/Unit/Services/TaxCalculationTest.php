@@ -399,4 +399,14 @@ class TaxCalculationTest extends TestCase
         $this->assertEquals(22500.0, $result['pph22'], 'PPh 22 harus aktif sesuai ambang batas dinamis Rp 1 juta');
         $this->assertEquals(1477500.0, $result['nilai_neto']);
     }
+
+    public function test_out_of_range_pph21_custom_rate_throws_invalid_argument_exception(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->service->calculateTax('B3_HONOR', 1000000.0, [
+            'golongan_asn' => 'NON_ASN',
+            'pph21_custom_rate' => 1.5,
+        ]);
+    }
 }

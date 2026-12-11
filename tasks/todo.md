@@ -189,27 +189,26 @@
 - Agregasi `SppdReportService::getSummaryKpi()`
 
 **Acceptance criteria:**
-- [ ] Seluruh test regresi baru ditulis dan lulus.
-- [ ] `./vendor/bin/pint --test` lulus tanpa error, `npm run build` sukses, dan `php artisan test` bebas kegagalan baru di luar 7 baseline pre-existing (`VerificationActionTest` [6] & `DashboardApiTest` [1]).
+- [x] Seluruh test regresi baru ditulis dan lulus.
+- [x] `./vendor/bin/pint --test` lulus tanpa error, `npm run build` sukses, dan `php artisan test` bebas kegagalan baru di luar 7 baseline pre-existing (`VerificationActionTest` [6] & `DashboardApiTest` [1]).
 
 **Verification:**
-- [ ] `cd fordigis-app && docker compose exec -T sitaliti.app ./vendor/bin/pint --test` lulus
-- [ ] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test` selesai tanpa regresi baru
-- [ ] `cd fordigis-app && npm run build` lulus
+- [x] `cd fordigis-app && docker compose exec -T sitaliti.app ./vendor/bin/pint --test` lulus (236 files)
+- [x] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test` selesai tanpa regresi baru (379 passed / 2500 assertions; 7 pre-existing failures di `VerificationActionTest` [6] & `DashboardApiTest` [1])
+- [x] `cd fordigis-app && npm run build` lulus (`✓ built in 1.68s`)
 
 **Dependencies:** Tasks 4, 5, 6, 7
 
 **Files likely touched:**
 - `fordigis-app/tests/Unit/Services/TaxCalculationTest.php`
 - `fordigis-app/tests/Feature/Receipt/ReceiptTaxOptionsPersistenceTest.php`
-- `fordigis-app/tests/Feature/Workflow/ReceiptRevisionWorkflowTest.php`
 - `fordigis-app/tests/Feature/Sppd/SppdScheduleConflictTest.php`
 - `fordigis-app/tests/Feature/Api/ReceiptApiTest.php`
-- `fordigis-app/tests/Feature/Sppd/SppdReportTest.php` (atau file test SPPD report terkait)
+- `fordigis-app/tests/Feature/Sppd/SppdReportAndExportTest.php`
 
 ---
 
 ## Checkpoint 2: Verifikasi Akhir
-- [ ] `cd fordigis-app && docker compose exec -T sitaliti.app ./vendor/bin/pint --test` lulus tanpa error
-- [ ] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test` lulus tanpa regresi baru
-- [ ] `cd fordigis-app && npm run build` berhasil tanpa error
+- [x] `cd fordigis-app && docker compose exec -T sitaliti.app ./vendor/bin/pint --test` lulus tanpa error (236 files)
+- [x] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test` lulus tanpa regresi baru (379 passed / 2500 assertions; 7 pre-existing failures di `VerificationActionTest` [6] & `DashboardApiTest` [1])
+- [x] `cd fordigis-app && npm run build` berhasil tanpa error (`✓ built in 1.68s`)

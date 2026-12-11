@@ -10,6 +10,7 @@ use App\Models\SppdAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
 use App\Services\ReceiptWorkflowService;
+use App\Services\VerificationService;
 use Database\Seeders\UnitKerjaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -569,5 +570,18 @@ class ReceiptApiTest extends TestCase
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['nomor_kuitansi']);
+    }
+
+    public function test_api_responses_include_security_headers_and_verification_get_queue_returns_empty_array_for_missing_user(): void
+    {
+        $response = $this->actingAs($this->user)
+            ->getJson('/api/v1/receipts')
+            ->assertOk();
+
+        $response->assertHeader('X-Content-Type-Options', 'nosniff');
+        $response->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+
+        $queue = app(VerificationService::class)->getQueue(999999999, 'VERIFIKATOR');
+        $this->assertSame([], $queue);
     }
 }

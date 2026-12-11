@@ -7,6 +7,7 @@ use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\UnitKerja;
 use App\Models\User;
+use App\Services\ReceiptService;
 use Database\Seeders\UnitKerjaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -233,5 +234,32 @@ class ReceiptTaxOptionsPersistenceTest extends TestCase
             (float) $previewNoNpwp->json('data.tax_calculation.total_pajak'),
             (float) $storedNoNpwp->json('data.total_pajak')
         );
+    }
+
+    public function test_multipart_string_false_booleans_are_parsed_as_false(): void
+    {
+        $rekB1 = $this->createRekening('5.1.02.01.01.0088', 'B1_ATK');
+
+        $kuitansi = app(ReceiptService::class)->createDraft([
+            'anggaran_rekening_id' => $rekB1->id,
+            'bulan_anggaran' => 4,
+            'tanggal_transaksi' => '2026-04-12',
+            'uraian' => 'ATK Non-PKP String False',
+            'nama_penerima' => 'Toko Non-PKP',
+            'has_npwp' => '1',
+            'npwp_penerima' => '123456789012345',
+            'is_pkp' => 'false',
+            'is_sewa_kendaraan' => 'false',
+            'is_cukup_kuitansi' => 'false',
+            'items' => [
+                ['nama_barang' => 'Kertas', 'volume' => 1, 'satuan' => 'Paket', 'harga_satuan' => 3000000],
+            ],
+        ], [], $this->operator);
+
+        $this->assertFalse((bool) $kuitansi->is_pkp);
+        $this->assertFalse((bool) $kuitansi->is_sewa_kendaraan);
+        $this->assertFalse((bool) $kuitansi->is_cukup_kuitansi);
+        $this->assertEquals(0.0, (float) $kuitansi->ppn);
+        $this->assertEquals(45000.0, (float) $kuitansi->total_pajak);
     }
 }

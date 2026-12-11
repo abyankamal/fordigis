@@ -561,4 +561,61 @@ class SppdScheduleConflictTest extends TestCase
         $this->assertSame(1, KuitansiSppdPeserta::where('kuitansi_id', $receiptId)->count());
         $this->assertNotNull($assignment->id);
     }
+
+    public function test_update_sppd_assignment_allows_existing_inactive_pegawai_and_redacts_cross_unit_write_conflicts(): void
+    {
+        $createRes = $this->actingAs($this->bppA)
+            ->postJson('/api/v1/sppd-assignments', [
+                'maksud_perjalanan' => 'Rapat Koordinasi',
+                'tempat_berangkat' => 'Garut',
+                'tempat_tujuan' => 'Bandung',
+                'tanggal_berangkat' => '2026-09-01',
+                'tanggal_kembali' => '2026-09-02',
+                'pemberi_perintah_nama' => 'Lurah A',
+                'pemberi_perintah_jabatan' => 'Lurah',
+                'peserta' => [
+                    ['pegawai_id' => $this->pegawai1->id],
+                ],
+            ])
+            ->assertCreated();
+
+        $assignmentId = $createRes->json('data.id');
+
+        // Nonaktifkan pegawai1 setelah assignment dibuat
+        $this->pegawai1->update(['is_active' => false]);
+
+        // Edit assignment dengan peserta eksisting yang kini nonaktif harus tetap diizinkan
+        $this->actingAs($this->bppA)
+            ->putJson("/api/v1/sppd-assignments/{$assignmentId}", [
+                'maksud_perjalanan' => 'Rapat Koordinasi (Updated)',
+                'tempat_berangkat' => 'Garut',
+                'tempat_tujuan' => 'Bandung',
+                'tanggal_berangkat' => '2026-09-01',
+                'tanggal_kembali' => '2026-09-02',
+                'pemberi_perintah_nama' => 'Lurah A',
+                'pemberi_perintah_jabatan' => 'Lurah',
+                'peserta' => [
+                    ['pegawai_id' => $this->pegawai1->id],
+                ],
+            ])
+            ->assertOk();
+
+        // Menambahkan peserta BARU yang nonaktif tetap ditolak 422
+        $this->actingAs($this->bppA)
+            ->putJson("/api/v1/sppd-assignments/{$assignmentId}", [
+                'maksud_perjalanan' => 'Tambah Nonaktif Baru',
+                'tempat_berangkat' => 'Garut',
+                'tempat_tujuan' => 'Bandung',
+                'tanggal_berangkat' => '2026-09-01',
+                'tanggal_kembali' => '2026-09-02',
+                'pemberi_perintah_nama' => 'Lurah A',
+                'pemberi_perintah_jabatan' => 'Lurah',
+                'peserta' => [
+                    ['pegawai_id' => $this->pegawai1->id],
+                    ['pegawai_id' => $this->pegawaiInactive->id],
+                ],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['peserta.1.pegawai_id']);
+    }
 }
