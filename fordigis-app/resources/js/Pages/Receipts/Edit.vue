@@ -14,6 +14,7 @@ import DynamicChecklistTable from '@/Modules/Checklist/DynamicChecklistTable.vue
 import SppdParticipantsSection from '@/Components/SppdParticipantsSection.vue';
 import { formatRupiah } from '@/Utils/currency';
 import { getStatusMeta } from '@/Constants/workflowStatus';
+import { normalizeCategoryCode } from '@/Constants/budgetCategories';
 import { receiptService } from '@/Services/receiptService';
 import { applyCukupKuitansiMode, isCukupKuitansiEligible } from '@/Utils/receiptChecklist';
 
@@ -50,16 +51,7 @@ const form = ref({
 
 const isMinorRevision = computed(() => receipt.value?.status === 'REVISI_MINOR');
 const categoryCode = computed(() => receipt.value?.rekening?.kategori_belanja || 'B.1');
-const normalizedCategory = computed(() => {
-    const raw = categoryCode.value;
-    if (raw.startsWith('B1')) return 'B.1';
-    if (raw.startsWith('B2')) return 'B.2';
-    if (raw.startsWith('B3')) return 'B.3';
-    if (raw.startsWith('B4')) return 'B.4';
-    if (raw.startsWith('B5')) return 'B.5';
-    if (raw.startsWith('B6')) return 'B.6';
-    return raw;
-});
+const normalizedCategory = computed(() => normalizeCategoryCode(categoryCode.value));
 
 const isSppdCategory = computed(() => {
     if (normalizedCategory.value === 'B.4') return true;

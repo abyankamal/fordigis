@@ -159,12 +159,12 @@
 4. Import dan gunakan `normalizeCategoryCode` dari `@/Constants/budgetCategories` di `Receipts/Create.vue` dan `Receipts/Edit.vue`.
 
 **Acceptance criteria:**
-- [ ] Request usang yang gagal/terlambat tidak menghapus warning konflik SPPD atau mematikan spinner loading lebih awal.
-- [ ] `Create.vue` dan `Edit.vue` menggunakan `normalizeCategoryCode` bersama.
-- [ ] `npm run build` sukses tanpa error.
+- [x] Request usang yang gagal/terlambat tidak menghapus warning konflik SPPD atau mematikan spinner loading lebih awal.
+- [x] `Create.vue` dan `Edit.vue` menggunakan `normalizeCategoryCode` bersama.
+- [x] `npm run build` sukses tanpa error.
 
 **Verification:**
-- [ ] `cd fordigis-app && npm run build` lulus
+- [x] `cd fordigis-app && npm run build` lulus
 
 **Dependencies:** Task 1
 

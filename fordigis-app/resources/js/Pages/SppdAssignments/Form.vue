@@ -86,7 +86,10 @@ function removeBiayaItem(pesertaIdx, biayaIdx) {
   form.value.peserta[pesertaIdx].biaya_items.splice(biayaIdx, 1);
 }
 
+let conflictSeq = 0;
+
 async function runConflictCheck() {
+  const reqSeq = ++conflictSeq;
   const validPeserta = form.value.peserta
     .filter((p) => p.pegawai_id)
     .map((p) => ({ pegawai_id: Number(p.pegawai_id) }));
@@ -104,8 +107,10 @@ async function runConflictCheck() {
       tanggal_kembali: form.value.tanggal_kembali,
       peserta: validPeserta,
     });
+    if (reqSeq !== conflictSeq) return;
     conflicts.value = res.conflicts ?? [];
   } catch {
+    if (reqSeq !== conflictSeq) return;
     conflicts.value = [];
   }
 }

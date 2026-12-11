@@ -13,6 +13,7 @@ import RAKSelectorModal from '@/Modules/Gatekeeper/RAKSelectorModal.vue';
 import SppdParticipantsSection from '@/Components/SppdParticipantsSection.vue';
 import { formatRupiah } from '@/Utils/currency';
 import { todayLocalIso } from '@/Utils/date';
+import { normalizeCategoryCode } from '@/Constants/budgetCategories';
 import { receiptService } from '@/Services/receiptService';
 import {
     applyCukupKuitansiMode,
@@ -64,16 +65,7 @@ function resetForm() {
     sppdHasConflict.value = false;
 }
 
-const categoryCode = computed(() => {
-    const raw = String(budgetContext.value?.account?.kategori || 'B.1').toUpperCase();
-    if (raw.startsWith('B1')) return 'B.1';
-    if (raw.startsWith('B2')) return 'B.2';
-    if (raw.startsWith('B3')) return 'B.3';
-    if (raw.startsWith('B4')) return 'B.4';
-    if (raw.startsWith('B5')) return 'B.5';
-    if (raw.startsWith('B6')) return 'B.6';
-    return budgetContext.value?.account?.kategori || 'B.1';
-});
+const categoryCode = computed(() => normalizeCategoryCode(budgetContext.value?.account?.kategori || 'B.1'));
 
 const isSppdCategory = computed(() => {
     if (categoryCode.value === 'B.4') return true;

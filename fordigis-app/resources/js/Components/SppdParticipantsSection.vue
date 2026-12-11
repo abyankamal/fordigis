@@ -208,10 +208,13 @@ async function runConflictCheck() {
         conflicts.value = res.conflicts || [];
         emit('conflict-change', Boolean(res.has_conflict));
     } catch {
+        if (reqSeq !== conflictCheckSeq) return;
         conflicts.value = [];
         emit('conflict-change', false);
     } finally {
-        checkingConflict.value = false;
+        if (reqSeq === conflictCheckSeq) {
+            checkingConflict.value = false;
+        }
     }
 }
 

@@ -96,7 +96,9 @@ export function useTableQuery(options = {}) {
                 isLoading.value = true;
             },
             onFinish: () => {
-                isLoading.value = false;
+                if (reqSeq === querySeq) {
+                    isLoading.value = false;
+                }
             },
         });
     }
