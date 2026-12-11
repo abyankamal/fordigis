@@ -135,11 +135,11 @@
 **Description:** Mengganti fetch seluruh baris + loop `Carbon::parse()` di `SppdReportService::getSummaryKpi()` dengan satu query agregasi SQL (`COUNT(*)`, `COUNT(DISTINCT pegawai_id)`, total hari orang driver-aware `pgsql`/`sqlite`, dan `SUM(CASE ...)` untuk `belum_ada_foto`).
 
 **Acceptance criteria:**
-- [ ] `getSummaryKpi()` hanya mengeksekusi satu query agregasi SQL tanpa memuat baris mentah ke memori PHP.
-- [ ] Hasil KPI identik dengan implementasi sebelumnya untuk data multi-hari dan status foto.
+- [x] `getSummaryKpi()` hanya mengeksekusi satu query agregasi SQL tanpa memuat baris mentah ke memori PHP.
+- [x] Hasil KPI identik dengan implementasi sebelumnya untuk data multi-hari dan status foto.
 
 **Verification:**
-- [ ] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test --filter=SppdReport` lulus
+- [x] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test --filter=SppdReport` lulus
 
 **Dependencies:** Checkpoint 1 (dapat paralel dengan Task 5)
 

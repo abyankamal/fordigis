@@ -6,7 +6,6 @@ use App\Models\AnggaranRekening;
 use App\Models\KuitansiSppdPeserta;
 use App\Models\UnitKerja;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -144,40 +143,28 @@ class SppdReportService
     public function getSummaryKpi(User $user, array $filters = []): array
     {
         $baseQuery = $this->buildFilteredQuery($user, $filters)->setEagerLoads([]);
+        $driver = $baseQuery->getConnection()->getDriverName();
 
-        $rows = (clone $baseQuery)
+        $daysExpr = $driver === 'pgsql'
+            ? 'ABS(kuitansi_sppd_peserta.tanggal_pulang::date - kuitansi_sppd_peserta.tanggal_berangkat::date) + 1'
+            : 'CAST(ABS(julianday(kuitansi_sppd_peserta.tanggal_pulang) - julianday(kuitansi_sppd_peserta.tanggal_berangkat)) AS INTEGER) + 1';
+
+        $agg = (clone $baseQuery)
             ->leftJoin('kuitansi as k_kpi', 'k_kpi.id', '=', 'kuitansi_sppd_peserta.kuitansi_id')
             ->toBase()
-            ->get([
-                'kuitansi_sppd_peserta.pegawai_id',
-                'kuitansi_sppd_peserta.tanggal_berangkat',
-                'kuitansi_sppd_peserta.tanggal_pulang',
-                'kuitansi_sppd_peserta.foto_path',
-                'k_kpi.sppd_foto_path as kuitansi_sppd_foto_path',
-            ]);
-
-        $totalPerjalanan = $rows->count();
-        $uniquePegawai = $rows->pluck('pegawai_id')->unique()->count();
-        $totalHariOrang = 0;
-        $belumAdaFoto = 0;
-
-        foreach ($rows as $row) {
-            $days = ($row->tanggal_berangkat && $row->tanggal_pulang)
-                ? (int) Carbon::parse($row->tanggal_berangkat)->diffInDays(Carbon::parse($row->tanggal_pulang)) + 1
-                : 1;
-            $totalHariOrang += $days;
-
-            $hasPhoto = filled($row->foto_path) || filled($row->kuitansi_sppd_foto_path);
-            if (! $hasPhoto) {
-                $belumAdaFoto++;
-            }
-        }
+            ->selectRaw("
+                COUNT(*) as total_perjalanan,
+                COUNT(DISTINCT kuitansi_sppd_peserta.pegawai_id) as total_pegawai_unik,
+                COALESCE(SUM(CASE WHEN kuitansi_sppd_peserta.tanggal_berangkat IS NOT NULL AND kuitansi_sppd_peserta.tanggal_pulang IS NOT NULL THEN {$daysExpr} ELSE 1 END), 0) as total_hari_orang,
+                COALESCE(SUM(CASE WHEN (kuitansi_sppd_peserta.foto_path IS NULL OR TRIM(kuitansi_sppd_peserta.foto_path) = '') AND (k_kpi.sppd_foto_path IS NULL OR TRIM(k_kpi.sppd_foto_path) = '') THEN 1 ELSE 0 END), 0) as belum_ada_foto
+            ")
+            ->first();
 
         return [
-            'total_perjalanan' => $totalPerjalanan,
-            'total_pegawai_unik' => $uniquePegawai,
-            'total_hari_orang' => $totalHariOrang,
-            'belum_ada_foto' => $belumAdaFoto,
+            'total_perjalanan' => (int) ($agg->total_perjalanan ?? 0),
+            'total_pegawai_unik' => (int) ($agg->total_pegawai_unik ?? 0),
+            'total_hari_orang' => (int) ($agg->total_hari_orang ?? 0),
+            'belum_ada_foto' => (int) ($agg->belum_ada_foto ?? 0),
         ];
     }
 
