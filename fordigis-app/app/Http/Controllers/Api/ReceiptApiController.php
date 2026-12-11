@@ -188,6 +188,10 @@ class ReceiptApiController extends Controller
         $validated['is_cukup_kuitansi'] = $request->boolean('is_cukup_kuitansi');
 
         $user = $request->user();
+        $sppdPegawaiIds = array_column($validated['sppd_peserta'] ?? [], 'pegawai_id');
+        if ($user && ! empty($sppdPegawaiIds) && app(SppdScheduleService::class)->hasForeignUnitPegawai($user, $sppdPegawaiIds)) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menugaskan pegawai dari unit kerja lain pada kuitansi SPPD.', null, 403);
+        }
 
         $rekening = AnggaranRekening::find($validated['anggaran_rekening_id']);
         if ($user && $rekening && ! $user->canInputRekening($rekening)) {

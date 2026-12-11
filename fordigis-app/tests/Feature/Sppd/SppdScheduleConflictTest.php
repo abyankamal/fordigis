@@ -617,5 +617,67 @@ class SppdScheduleConflictTest extends TestCase
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['peserta.1.pegawai_id']);
+
+        // 1. POST /api/v1/receipts menolak pegawai unit lain dengan 403
+        $pegawaiUnitB = Pegawai::create([
+            'unit_kerja_id' => $this->unitB->id,
+            'nip' => '198601012010011099',
+            'nama' => 'Pegawai Asing Unit B',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($this->bppA)
+            ->postJson('/api/v1/receipts', $this->baseReceiptPayload($this->rekA1, [
+                [
+                    'pegawai_id' => $pegawaiUnitB->id,
+                    'tanggal_berangkat' => '2026-09-10',
+                    'tanggal_pulang' => '2026-09-11',
+                ],
+            ]))
+            ->assertStatus(403)
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+
+        // 2. Write path SPPD assignment oleh Kelurahan meredaksi nomor/sub-kegiatan kuitansi unit lain
+        $this->pegawai1->update(['is_active' => true]);
+
+        $kuitansiUnitB = Kuitansi::create([
+            'unit_kerja_id' => $this->unitB->id,
+            'anggaran_rekening_id' => $this->rekB1->id,
+            'user_id' => $this->verifikator->id,
+            'nomor_kuitansi' => 'KW-RAHASIA-WRITE-B',
+            'bulan_anggaran' => 9,
+            'tanggal_transaksi' => '2026-09-15',
+            'uraian' => 'SPPD Unit B Rahasia',
+            'nama_penerima' => 'Pelaksana',
+            'nominal_bruto' => 300000,
+            'total_pajak' => 0,
+            'nominal_neto' => 300000,
+            'status' => 'MENUNGGU_VERIFIKASI',
+        ]);
+
+        KuitansiSppdPeserta::create([
+            'kuitansi_id' => $kuitansiUnitB->id,
+            'pegawai_id' => $this->pegawai1->id,
+            'tanggal_berangkat' => '2026-09-15',
+            'tanggal_pulang' => '2026-09-16',
+        ]);
+
+        $conflictRes = $this->actingAs($this->bppA)
+            ->postJson('/api/v1/sppd-assignments', [
+                'maksud_perjalanan' => 'Bentrok Lintas Unit',
+                'tempat_berangkat' => 'Garut',
+                'tempat_tujuan' => 'Bandung',
+                'tanggal_berangkat' => '2026-09-15',
+                'tanggal_kembali' => '2026-09-16',
+                'pemberi_perintah_nama' => 'Lurah A',
+                'pemberi_perintah_jabatan' => 'Lurah',
+                'peserta' => [
+                    ['pegawai_id' => $this->pegawai1->id],
+                ],
+            ])
+            ->assertStatus(422);
+
+        $this->assertStringNotContainsString('KW-RAHASIA-WRITE-B', $conflictRes->getContent());
+        $this->assertStringNotContainsString('Subkeg 7.01.01.2.02.0001', $conflictRes->getContent());
     }
 }
