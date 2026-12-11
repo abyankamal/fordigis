@@ -96,19 +96,40 @@ return new class extends Migration
             DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS uq_pegawai_nik_not_null ON pegawai (nik) WHERE nik IS NOT NULL');
         }
 
-        // 3. Trim nomor_sp2d_sipd & satukan ke unique index LOWER(TRIM(...)) lintas driver
+        // 3. Trim nomor_sp2d_sipd & satukan ke unique index LOWER(TRIM(...)) lintas driver (fail-fast jika ada duplikat case-insensitive)
+        $sp2dSeen = [];
+        $sp2dDuplicates = [];
+
         DB::table('pengajuan_spj')
             ->whereNotNull('nomor_sp2d_sipd')
             ->orderBy('id')
             ->get(['id', 'nomor_sp2d_sipd'])
-            ->each(function ($row) {
+            ->each(function ($row) use (&$sp2dSeen, &$sp2dDuplicates) {
                 $trimmed = trim((string) $row->nomor_sp2d_sipd);
                 if ($trimmed === '') {
                     DB::table('pengajuan_spj')->where('id', $row->id)->update(['nomor_sp2d_sipd' => null]);
-                } elseif ($trimmed !== $row->nomor_sp2d_sipd) {
+
+                    return;
+                }
+
+                if ($trimmed !== $row->nomor_sp2d_sipd) {
                     DB::table('pengajuan_spj')->where('id', $row->id)->update(['nomor_sp2d_sipd' => $trimmed]);
                 }
+
+                $normalized = mb_strtolower($trimmed);
+                if (isset($sp2dSeen[$normalized])) {
+                    $sp2dDuplicates[] = sprintf('"%s" (id=%d bentrok dengan id=%d)', $trimmed, $row->id, $sp2dSeen[$normalized]);
+                } else {
+                    $sp2dSeen[$normalized] = $row->id;
+                }
             });
+
+        if (! empty($sp2dDuplicates)) {
+            throw new RuntimeException(
+                'Migrasi dihentikan: ditemukan duplikat case-insensitive pada pengajuan_spj.nomor_sp2d_sipd. Bersihkan manual terlebih dahulu: '
+                .implode('; ', $sp2dDuplicates)
+            );
+        }
 
         if (in_array($driver, ['pgsql', 'sqlite'], true)) {
             DB::statement('DROP INDEX IF EXISTS uq_pengajuan_spj_nomor_sp2d_sipd_lower');
@@ -188,6 +209,10 @@ return new class extends Migration
         if (in_array($driver, ['pgsql', 'sqlite'], true)) {
             DB::statement('DROP INDEX IF EXISTS uq_pengajuan_spj_nomor_sp2d_sipd_lower');
             DB::statement('DROP INDEX IF EXISTS uq_pegawai_nik_not_null');
+
+            Schema::table('pengajuan_spj', function (Blueprint $table) {
+                $table->unique('nomor_sp2d_sipd', 'pengajuan_spj_nomor_sp2d_sipd_unique');
+            });
         }
 
         Schema::table('users', function (Blueprint $table) {

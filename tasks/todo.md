@@ -116,11 +116,11 @@
    - Di `down()`, pulihkan unique index/constraint `pengajuan_spj_nomor_sp2d_sipd_unique` setelah menghapus `uq_pengajuan_spj_nomor_sp2d_sipd_lower`.
 
 **Acceptance criteria:**
-- [ ] Respons `/api/v1/*` menyertakan header `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, dan `Referrer-Policy`.
-- [ ] `up()` mendeteksi duplikat case-insensitive `nomor_sp2d_sipd` secara fail-fast; `down()` memulihkan unique index `pengajuan_spj_nomor_sp2d_sipd_unique`.
+- [x] Respons `/api/v1/*` menyertakan header `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, dan `Referrer-Policy`.
+- [x] `up()` mendeteksi duplikat case-insensitive `nomor_sp2d_sipd` secara fail-fast; `down()` memulihkan unique index `pengajuan_spj_nomor_sp2d_sipd_unique`.
 
 **Verification:**
-- [ ] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test tests/Feature/BundleNtpnGateTest.php` lulus
+- [x] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test tests/Feature/BundleNtpnGateTest.php` lulus
 
 **Dependencies:** Checkpoint 1
 
