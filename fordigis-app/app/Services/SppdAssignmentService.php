@@ -172,7 +172,7 @@ class SppdAssignmentService
         $participantsPayload = $this->buildSchedulePayload($data['peserta'], $data);
 
         return DB::transaction(function () use ($user, $unitKerja, $data, $participantsPayload): SppdAssignment {
-            $this->scheduleService->assertNoConflictsWithLock($participantsPayload);
+            $this->scheduleService->assertNoConflictsWithLock($participantsPayload, null, null, $user);
 
             $assignment = SppdAssignment::create([
                 'unit_kerja_id' => $unitKerja->id,
@@ -252,7 +252,8 @@ class SppdAssignmentService
             $this->scheduleService->assertNoConflictsWithLock(
                 $participantsPayload,
                 $lockedAssignment->kuitansi_id,
-                $lockedAssignment->id
+                $lockedAssignment->id,
+                $actor
             );
 
             $lockedAssignment->update([
@@ -397,9 +398,15 @@ class SppdAssignmentService
     /**
      * Menautkan penugasan SPPD ke Kuitansi SPJ existing dengan guard integritas lengkap.
      */
-    public function linkExistingKuitansi(SppdAssignment $assignment, int $kuitansiId): SppdAssignment
+    public function linkExistingKuitansi(SppdAssignment $assignment, int $kuitansiId, ?User $viewer = null): SppdAssignment
     {
-        return DB::transaction(function () use ($assignment, $kuitansiId): SppdAssignment {
+        return DB::transaction(function () use ($assignment, $kuitansiId, $viewer): SppdAssignment {
+            // Standarisasi urutan lock: kuitansi dulu, baru sppd_assignments (hindari AB-BA deadlock dengan update/deleteReceipt)
+            $kuitansi = Kuitansi::with('rekening')
+                ->whereKey($kuitansiId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $lockedAssignment = SppdAssignment::with(['peserta.biayaItems'])
                 ->whereKey($assignment->id)
                 ->lockForUpdate()
@@ -410,11 +417,6 @@ class SppdAssignmentService
                     'kuitansi_id' => ['Penugasan SPPD ini sudah terhubung dengan Kuitansi SPJ.'],
                 ]);
             }
-
-            $kuitansi = Kuitansi::with('rekening')
-                ->whereKey($kuitansiId)
-                ->lockForUpdate()
-                ->firstOrFail();
 
             if ((int) $kuitansi->unit_kerja_id !== (int) $lockedAssignment->unit_kerja_id) {
                 throw ValidationException::withMessages([
@@ -454,12 +456,15 @@ class SppdAssignmentService
                 'tujuan' => $lockedAssignment->tempat_tujuan,
             ])->values()->all();
 
+            $outerStoredPaths = [];
             $this->scheduleService->syncParticipantsAndPhotos(
                 $kuitansi,
                 $sppdPesertaPayload,
                 null,
                 false,
-                $lockedAssignment->id
+                $lockedAssignment->id,
+                $outerStoredPaths,
+                $viewer
             );
 
             $lockedAssignment->update([

@@ -455,7 +455,7 @@ class SppdScheduleService
      *
      * @throws InvalidArgumentException|ValidationException
      */
-    public function validateReadyForSubmission(Kuitansi $kuitansi): void
+    public function validateReadyForSubmission(Kuitansi $kuitansi, ?User $viewer = null): void
     {
         $kuitansi->loadMissing('rekening');
         if (! $this->isSppdRekening($kuitansi->rekening)) {
@@ -473,7 +473,7 @@ class SppdScheduleService
             'tanggal_pulang' => $item->tanggal_pulang?->toDateString(),
         ])->all();
 
-        $this->assertNoConflictsWithLock($participantsPayload, $kuitansi->id);
+        $this->assertNoConflictsWithLock($participantsPayload, $kuitansi->id, null, $viewer);
 
         $hasGroupPhoto = filled($kuitansi->sppd_foto_path);
         if (! $hasGroupPhoto) {

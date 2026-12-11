@@ -252,7 +252,7 @@ class SppdAssignmentApiController extends Controller
         }
 
         try {
-            $linked = $this->assignmentService->linkExistingKuitansi($assignment, (int) $validated['kuitansi_id']);
+            $linked = $this->assignmentService->linkExistingKuitansi($assignment, (int) $validated['kuitansi_id'], $request->user());
 
             return $this->successResponse($linked, 'Penugasan SPPD berhasil ditautkan ke Kuitansi SPJ');
         } catch (ValidationException $e) {

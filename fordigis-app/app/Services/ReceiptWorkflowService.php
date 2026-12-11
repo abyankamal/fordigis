@@ -40,7 +40,7 @@ class ReceiptWorkflowService
                 throw new InvalidArgumentException('Kuitansi wajib memiliki minimal 1 lampiran bukti sebelum dikirim ulang ke Verifikator.');
             }
 
-            $this->sppdService->validateReadyForSubmission($kuitansi);
+            $this->sppdService->validateReadyForSubmission($kuitansi, $actor);
             $this->validateAmountsBeforeSubmission($kuitansi);
 
             $kuitansi->update([
@@ -80,7 +80,7 @@ class ReceiptWorkflowService
                 throw new InvalidArgumentException('Kuitansi wajib memiliki minimal 1 lampiran bukti sebelum diajukan ke PPTK.');
             }
 
-            $this->sppdService->validateReadyForSubmission($kuitansi);
+            $this->sppdService->validateReadyForSubmission($kuitansi, $actor);
             $this->validateAmountsBeforeSubmission($kuitansi);
 
             $statusLama = $kuitansi->status;

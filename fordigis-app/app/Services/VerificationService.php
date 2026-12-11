@@ -315,7 +315,7 @@ class VerificationService implements VerificationServiceInterface
                     }
 
                     if ($statusLama === 'REVISI_MINOR') {
-                        app(SppdScheduleService::class)->validateReadyForSubmission($kuitansi);
+                        app(SppdScheduleService::class)->validateReadyForSubmission($kuitansi, User::find($verifierUserId));
                     }
 
                     $requiredItemIds = $this->resolveEffectiveRequiredItemIds($kuitansi, $activeItems);

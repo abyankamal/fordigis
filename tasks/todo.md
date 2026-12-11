@@ -63,12 +63,12 @@
 3. Di `UpdateSppdAssignmentRequest::rules()`, izinkan `peserta.*.pegawai_id` yang sudah terikat pada `SppdAssignment` target meskipun `is_active = false`, sambil tetap mewajibkan `is_active = true` untuk peserta baru.
 
 **Acceptance criteria:**
-- [ ] Urutan lock di `linkExistingKuitansi()` adalah `kuitansi` → `sppd_assignments`.
-- [ ] Error konflik SPPD saat create/update/link/submit oleh user Kelurahan menyembunyikan `nomor_kuitansi`, `sub_kegiatan`, dan `nomor_surat_tugas` milik unit lain.
-- [ ] `UpdateSppdAssignmentRequest` menerima peserta eksisting yang `is_active = false` namun menolak peserta baru yang `is_active = false`.
+- [x] Urutan lock di `linkExistingKuitansi()` adalah `kuitansi` → `sppd_assignments`.
+- [x] Error konflik SPPD saat create/update/link/submit oleh user Kelurahan menyembunyikan `nomor_kuitansi`, `sub_kegiatan`, dan `nomor_surat_tugas` milik unit lain.
+- [x] `UpdateSppdAssignmentRequest` menerima peserta eksisting yang `is_active = false` namun menolak peserta baru yang `is_active = false`.
 
 **Verification:**
-- [ ] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test tests/Feature/Sppd/SppdScheduleConflictTest.php` lulus
+- [x] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test tests/Feature/Sppd/SppdScheduleConflictTest.php` lulus
 
 **Dependencies:** Task 2
 
