@@ -208,24 +208,15 @@ class UserManagementApiController extends Controller
         }
 
         return DB::transaction(function () use ($user, $validated, $subKegiatanCodes) {
-            $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            [$lockedUser, $remainingAdmins] = $this->lockTargetAndAdmins((int) $user->id);
 
-            if ($lockedUser->isVerifierSkpdRole() && ! in_array($validated['role'], ['VERIFIKATOR', 'SEKMAT'], true)) {
-                $remainingAdmins = User::whereIn('role', ['VERIFIKATOR', 'SEKMAT'])
-                    ->where('id', '!=', $lockedUser->id)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->pluck('id')
-                    ->count();
-
-                if ($remainingAdmins === 0) {
-                    return response()->json([
-                        'success' => false,
-                        'error' => [
-                            'message' => 'Tidak dapat menurunkan peran administrator terakhir (VERIFIKATOR/SEKMAT).',
-                        ],
-                    ], 422);
-                }
+            if ($lockedUser->isVerifierSkpdRole() && ! in_array($validated['role'], ['VERIFIKATOR', 'SEKMAT'], true) && $remainingAdmins === 0) {
+                return response()->json([
+                    'success' => false,
+                    'error' => [
+                        'message' => 'Tidak dapat menurunkan peran administrator terakhir (VERIFIKATOR/SEKMAT).',
+                    ],
+                ], 422);
             }
 
             $shouldInvalidateSessions = ! empty($validated['password'])
@@ -301,19 +292,10 @@ class UserManagementApiController extends Controller
         }
 
         $result = DB::transaction(function () use ($user) {
-            $lockedUser = User::where('id', $user->id)->lockForUpdate()->firstOrFail();
+            [$lockedUser, $remainingAdmins] = $this->lockTargetAndAdmins((int) $user->id);
 
-            if ($lockedUser->isVerifierSkpdRole()) {
-                $remainingAdmins = User::whereIn('role', ['VERIFIKATOR', 'SEKMAT'])
-                    ->where('id', '!=', $lockedUser->id)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->pluck('id')
-                    ->count();
-
-                if ($remainingAdmins === 0) {
-                    return 'LAST_ADMIN';
-                }
+            if ($lockedUser->isVerifierSkpdRole() && $remainingAdmins === 0) {
+                return 'LAST_ADMIN';
             }
 
             $hasTransactions = Kuitansi::where('user_id', $lockedUser->id)
@@ -419,6 +401,31 @@ class UserManagementApiController extends Controller
             'message' => "Profil pejabat & kop {$unit->nama_unit} berhasil diperbarui.",
             'data' => $unit->fresh(),
         ]);
+    }
+
+    /**
+     * Mengunci target user beserta seluruh administrator SKPD dalam urutan ID deterministik untuk mencegah AB-BA deadlock.
+     *
+     * @return array{0: User, 1: int}
+     */
+    private function lockTargetAndAdmins(int $targetUserId): array
+    {
+        $lockedUsers = User::query()
+            ->where(fn ($q) => $q->whereKey($targetUserId)->orWhereIn('role', ['VERIFIKATOR', 'SEKMAT']))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $lockedUser = $lockedUsers->firstWhere('id', $targetUserId);
+        if (! $lockedUser instanceof User) {
+            abort(404, 'Pengguna tidak ditemukan.');
+        }
+
+        $remainingAdmins = $lockedUsers
+            ->filter(fn (User $u) => (int) $u->id !== (int) $lockedUser->id && $u->isVerifierSkpdRole())
+            ->count();
+
+        return [$lockedUser, $remainingAdmins];
     }
 
     private function ensureSkpdAdmin(Request $request): ?JsonResponse

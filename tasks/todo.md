@@ -86,11 +86,11 @@
 **Description:** Mengganti dua query `lockForUpdate()` terpisah di `UserManagementApiController::update()` dan `destroy()` menjadi satu query `orderBy('id')->lockForUpdate()->get()` yang mengunci target user sekaligus seluruh `VERIFIKATOR`/`SEKMAT`.
 
 **Acceptance criteria:**
-- [ ] Tidak ada lagi lock target user terpisah sebelum mengunci daftar admin `VERIFIKATOR`/`SEKMAT`.
-- [ ] Guard *last admin* dan *self-demotion* tetap bekerja identik.
+- [x] Tidak ada lagi lock target user terpisah sebelum mengunci daftar admin `VERIFIKATOR`/`SEKMAT`.
+- [x] Guard *last admin* dan *self-demotion* tetap bekerja identik.
 
 **Verification:**
-- [ ] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test tests/Feature/Security/UserManagementTest.php` lulus
+- [x] `cd fordigis-app && docker compose exec -T sitaliti.app php artisan test tests/Feature/Security/UserManagementTest.php` lulus
 
 **Dependencies:** Task 3
 
@@ -100,8 +100,8 @@
 ---
 
 ## Checkpoint 1: Verifikasi Backend Core & SPPD
-- [ ] `cd fordigis-app && docker compose exec -T sitaliti.app ./vendor/bin/pint --test` lulus
-- [ ] Test unit & feature terkait (`TaxCalculationTest`, `ReceiptTaxOptionsPersistenceTest`, `ReceiptRevisionWorkflowTest`, `ReceiptApiTest`, `SppdScheduleConflictTest`, `UserManagementTest`) lulus seluruhnya
+- [x] `cd fordigis-app && docker compose exec -T sitaliti.app ./vendor/bin/pint --test` lulus
+- [x] Test unit & feature terkait (`TaxCalculationTest`, `ReceiptTaxOptionsPersistenceTest`, `ReceiptRevisionWorkflowTest`, `ReceiptApiTest`, `SppdScheduleConflictTest`, `UserManagementTest`) lulus seluruhnya
 
 ---
 
