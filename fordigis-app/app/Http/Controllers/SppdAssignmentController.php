@@ -80,10 +80,13 @@ class SppdAssignmentController extends Controller
         $pdf = $this->pdfService->generateBundle($assignment, $scope);
         $filename = "sppd-{$assignment->id}-{$scope}.pdf";
 
-        if ($request->boolean('download')) {
-            return $pdf->download($filename);
-        }
+        $response = $request->boolean('download')
+            ? $pdf->download($filename)
+            : $pdf->stream($filename);
 
-        return $pdf->stream($filename);
+        return $response->withHeaders([
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Pragma' => 'no-cache',
+        ]);
     }
 }

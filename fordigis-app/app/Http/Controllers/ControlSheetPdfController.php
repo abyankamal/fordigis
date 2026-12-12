@@ -64,6 +64,9 @@ class ControlSheetPdfController extends Controller
         $cleanId = preg_replace('/[^A-Za-z0-9_-]/', '-', (string) $id);
         $filename = "Lembar-Kendali-{$cleanId}.pdf";
 
-        return $pdf->download($filename);
+        return $pdf->download($filename)->withHeaders([
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Pragma' => 'no-cache',
+        ]);
     }
 }

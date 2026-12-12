@@ -160,11 +160,11 @@
 4. Perbarui `docker/prod/Dockerfile` menjadi multi-stage build (buat `storage/fonts` sebelum cache, tanpa `git`/`composer`/`nodejs` di final stage) dan perbarui `docker-compose.prod.yml` agar menggunakan **shared named volume** `fordigis-storage:/var/www/html/storage/app` pada `fordigis.app`, `fordigis.scheduler`, dan `fordigis.queue` tanpa bind-mount `.:/var/www/html` read-write.
 
 **Acceptance criteria:**
-- [ ] Header `Cache-Control: private, no-store` hadir di unduhan PDF Lembar Kendali & SPPD.
-- [ ] Konfigurasi `docker-compose.prod.yml` membagi volume persisten `storage/app` antar ketiga container produksi.
+- [x] Header `Cache-Control: private, no-store` hadir di unduhan PDF Lembar Kendali & SPPD.
+- [x] Konfigurasi `docker-compose.prod.yml` membagi volume persisten `storage/app` antar ketiga container produksi.
 
 **Verification:**
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Pdf/ tests/Feature/SppdPdfGenerationTest.php`
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Pdf/ tests/Feature/SppdPdfGenerationTest.php`
 
 **Dependencies:** Checkpoint 1 (paralel dengan Task 5)  
 **Files likely touched:**
@@ -177,8 +177,8 @@
 ---
 
 ## Checkpoint 2: Verifikasi Phase 2
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan migrate:fresh --env=testing` lulus
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan migrate:fresh --env=testing` lulus
 
 ---
 
