@@ -80,7 +80,7 @@ class Kuitansi extends Model
             'is_sewa_kendaraan' => 'boolean',
             'is_pkp' => 'boolean',
             'is_cukup_kuitansi' => 'boolean',
-            'tanggal_transaksi' => 'date',
+            'tanggal_transaksi' => 'date:Y-m-d',
             'nominal_bruto' => 'decimal:2',
             'total_pajak' => 'decimal:2',
             'nominal_neto' => 'decimal:2',

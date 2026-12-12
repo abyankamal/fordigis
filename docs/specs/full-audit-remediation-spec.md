@@ -52,9 +52,9 @@ Menutup seluruh bug fungsional, celah otorisasi lintas unit, *race condition*, r
   - `app/Http/Controllers/Api/PegawaiApiController.php`: Gunakan `$user->canInputCrossUnit()` (bukan `isSkpdWide()`) untuk aksi tulis (`store`, `update`, `destroy`) sehingga `BP` tidak dapat mengubah/menghapus pegawai Kelurahan.
   - `app/Http/Controllers/Api/SppdAssignmentApiController.php`: Tambahkan pengecekan `hasForeignUnitPegawai()` di `convertToKuitansi()` dan `linkKuitansi()`. Pada `checkConflicts()`, nol-kan `exclude_sppd_assignment_id` / `exclude_kuitansi_id` jika gagal `canAccess()`.
   - `app/Http/Controllers/Api/SppdReportApiController.php`: Pada `checkConflict()`, nol-kan `exclude_kuitansi_id` jika gagal `canAccessReceipt()`.
-  - `app/Http/Requests/UpdateSppdAssignmentRequest.php`: Jalankan pengecekan `canMutate()` di `authorize()` sebelum `rules()` berjalan agar tidak membocorkan status `pegawai_id` lintas unit.
+  - `app/Http/Requests/UpdateSppdAssignmentRequest.php`: Jalankan pengecekan `canMutate()` di `authorize()` sebelum `rules()` berjalan agar tidak membocorkan status `pegawai_id` lintas unit (kembalikan `true` bila record `null` agar controller tetap mengembalikan **404**, bukan **403**).
   - `app/Http/Controllers/Api/UserManagementApiController.php`: Sinkronkan `PptkSubkegiatanAssignment` hanya jika `$request->has('sub_kegiatan_codes')` atau `unit_kerja_id` berubah.
-  - `routes/web.php` & `routes/api.php`: Selaraskan middleware permission `edit`/`delete` (`kuitansi.edit` untuk update, `kuitansi.delete` untuk destroy) serta cek `canInputCrossUnit()` pada `/budget-management`.
+  - `routes/web.php` & `routes/api.php`: Selaraskan middleware permission `edit`/`delete` (`kuitansi.edit` untuk update, `kuitansi.delete` untuk destroy); pertahankan `isSkpdWide()` pada `/budget-management` agar akun `BP` (yang punya `budget.manage`) tidak terblokir saat `unit_kerja_id === null`.
 
 ### 1.5 Perbaikan HTTP Status, Race Condition & Validasi Backend (`#4`, `#5`, `#9`, `M1`–`M6`)
 - **Target & Perubahan:**
@@ -63,7 +63,7 @@ Menutup seluruh bug fungsional, celah otorisasi lintas unit, *race condition*, r
   - `PegawaiApiController`: Bungkus `destroy()` dalam `DB::transaction()` + `lockForUpdate()`; perbaiki `is_active` agar `null` tidak dianggap `false` (`$request->input('is_active') !== null`).
   - `MasterComplianceApiController::storeBundleDocument()`: Normalisasi `strtoupper(trim(...))` sebelum validasi; bungkus dengan `DB::transaction()` + lock/retry `UniqueConstraintViolationException`.
   - **M1:** Gunakan `filled()` (bukan default arg `input($key, $default)`) untuk `?tahun_anggaran=` dan `?month=` di `MasterComplianceApiController` & `BudgetApiController`.
-  - **M2:** Batasi `whereNumber` maksimal 18 digit (`[0-9]{1,18}`) di `routes/api.php` & `routes/web.php` agar angka >64-bit mengembalikan 404, bukan HTTP 500; dukung lookup `nomor_bundel` yang mengandung `/` atau gunakan ID numerik konsisten.
+  - **M2:** Ganti `->whereNumber(...)` dengan `->where('...', '[0-9]{1,18}')` di `routes/api.php` & `routes/web.php` agar angka >64-bit mengembalikan 404, bukan HTTP 500; untuk `bundles/{id}`, gunakan ID numerik atau batasi pola `nomor_bundel` agar tidak menelan rute `bundles/{id}/documents/...`.
   - **M3:** Tangkap `InvalidArgumentException` di `SppdAssignmentApiController::store()` (HTTP 422) dan pisahkan kode error `VALIDATION_ERROR` vs `SPPD_SCHEDULE_CONFLICT`.
   - **M4:** Perluas `try/catch` cleanup `$newlyStoredPaths` di `ReceiptService::updateReceipt()` hingga akhir transaksi (termasuk `auditTrailService->log()`).
   - **M5:** Ganti deteksi 403 berbasis `str_contains($e->getMessage(), 'tidak berwenang')` di `SettlementApiController` & `ReceiptWorkflowApiController::recall()` dengan exception khusus atau pengecekan eksplisit agar tidak salah mengembalikan 422/403.
@@ -90,7 +90,7 @@ Menutup seluruh bug fungsional, celah otorisasi lintas unit, *race condition*, r
   - `Receipts/Edit.vue`: Perbaiki `doc.fileName` -> `doc.file_name = null`.
 - **Utilitas (`M12`, `M13`):**
   - `Utils/currency.js`: Cegah `-0` pada `formatRupiah(-0.1)` dan amankan `parseRupiah()` terhadap string desimal (`"1000.00"`).
-  - `Utils/date.js`: Paksa `timeZone: 'Asia/Jakarta'` pada `todayLocalIso()` & `formatTanggalIndo()`.
+  - `Utils/date.js`: Paksa `timeZone: 'Asia/Jakarta'` pada `todayLocalIso()` & `formatTanggalIndo()`, dan konstruksi tanggal murni `YYYY-MM-DD` sebagai `new Date(Date.UTC(y, m - 1, day, 12, 0, 0))` agar browser di WITA/WIT tidak mengalami pergeseran `-1 hari`.
   - `Utils/receiptChecklist.js`: Normalisasi kode kategori (`B1_ATK` -> `B.1`) dan samakan fallback `applyCukupKuitansiMode()` dengan `VerificationService::resolveEffectiveRequiredItemIds()`.
 - **Filter & Label Hardcode (`#18`):** Tambahkan `SELESAI_SP2D` di `Pages/Sppd/Index.vue`; pakai `dashboardData.meta.fiscal_year` di `Dashboard.vue`, tahun dinamis di `Create.vue` & `VerifyReceipt.vue`.
 
@@ -116,11 +116,11 @@ Menutup seluruh bug fungsional, celah otorisasi lintas unit, *race condition*, r
 
 ## Workstream 4: Database Migrations & Indexes (`#13`, `M15`)
 
-- Buat migrasi baru (jangan edit migrasi historis yang sudah jalan di prod) untuk:
-  1. Menambah index yang hilang: `kuitansi(status, tenggat_sla)`, `kuitansi_riwayat(kuitansi_id, action, created_at)`, `kuitansi_sppd_peserta(tanggal_berangkat, tanggal_pulang)`, `kuitansi(anggaran_rekening_id, status, tanggal_transaksi)`, dan `anggaran_rekening.kode_rekening` dengan `varchar_pattern_ops` di PostgreSQL.
-  2. Menjalankan `VALIDATE CONSTRAINT` pada 4 constraint `NOT VALID` dari `2026_12_10_000001` (setelah memastikan data bersih).
+- Buat migrasi baru (jangan ubah `up()` migrasi historis yang sudah jalan di prod) untuk:
+  1. Menambah index yang hilang: `kuitansi(status, tenggat_sla)`, `kuitansi_riwayat(kuitansi_id, action, created_at)`, `kuitansi_sppd_peserta(tanggal_berangkat, tanggal_pulang)`, `kuitansi(anggaran_rekening_id, status, tanggal_transaksi)`, dan `anggaran_rekening.kode_rekening` dengan `varchar_pattern_ops` (khusus `DB::getDriverName() === 'pgsql'`).
+  2. Menjalankan `VALIDATE CONSTRAINT` khusus `pgsql` pada 4 constraint `NOT VALID` dari `2026_12_10_000001` **hanya** setelah query pra-cek memastikan 0 baris melanggar (jika ada baris kotor, log/laporkan dan lewati validasi constraint tersebut agar deploy prod tidak abort).
   3. Mengubah FK `anggaran_audit_logs.anggaran_rekening_id` dari `CASCADE` ke `RESTRICT` di PostgreSQL agar jejak audit tidak ikut terhapus.
-- Perbaiki fungsi `down()` pada migrasi yang rusak di SQLite (`2026_11_25_000002`, `2026_11_28_000001`, `2026_01_01_000021`, `2026_12_10_000001`) serta truncate 60 karakter pada migrasi `2026_11_17_000001`.
+- Perbaiki **hanya blok `down()`** pada migrasi yang rusak saat rollback di SQLite (`2026_11_25_000002`, `2026_11_28_000001`, `2026_01_01_000021`, `2026_12_10_000001`) serta truncate 60 karakter pada `2026_11_17_000001` (untuk fresh/test).
 
 ---
 
@@ -131,7 +131,7 @@ Menutup seluruh bug fungsional, celah otorisasi lintas unit, *race condition*, r
 - **Docker & Config (`#10`, `#16`):**
   - Tambahkan contoh `TRUSTED_PROXIES` subnet Docker di `.env.production.example`.
   - Ubah `Schedule::command('sitaliti:check-sla')->hourly()->withoutOverlapping(10);` di `routes/console.php`.
-  - Pastikan `storage/fonts` ada sebelum `config:cache` (tambahkan di image atau entrypoint sebelum cache) pada `docker/prod/Dockerfile` & `docker-compose.prod.yml`; gunakan multi-stage build agar image produksi tidak berisi `git`/`composer`/`nodejs` dan tidak me-mount `.git`/`.env` secara *read-write*.
+  - Pastikan `storage/fonts` ada sebelum `config:cache` (tambahkan di image atau entrypoint sebelum cache) pada `docker/prod/Dockerfile` & `docker-compose.prod.yml`; gunakan multi-stage build agar image produksi tidak berisi `git`/`composer`/`nodejs`, tidak me-mount `.git`/`.env` secara *read-write*, dan pasang **shared named volume** `fordigis-storage:/var/www/html/storage/app` di `fordigis.app`, `fordigis.scheduler`, serta `fordigis.queue` agar file upload tidak hilang antar container/rebuild.
 
 ---
 
@@ -140,7 +140,7 @@ Menutup seluruh bug fungsional, celah otorisasi lintas unit, *race condition*, r
 - **Backend:**
   - Ekstrak trait/helper untuk: `ensureVerifierSkpd` (1 tempat), streaming file privat + security headers (1 helper/controller concern), `sanitizeSpreadsheetCell()` & `formatFilterSummary()`, dan driver `ilike`/`like` helper.
   - Hapus lookup duplikat di `ReceiptWorkflowApiController::submit()`, gunakan `paginateFromRequest()` atau hapus macro tak terpakai di `AppServiceProvider`, bersihkan sisa status `MENUNGGU_LURAH`/`TERVERIFIKASI` (bila sudah tidak dipakai di test), hapus `inspire` di `routes/console.php`, `app/Services/.gitkeep`, dan `laravel/breeze` dari `composer.json` (`require-dev`).
-  - *(Sesuai keputusan `#17`)* Hapus 2 DTO sekali pakai (`BudgetContextData`, `TaxCalculationResult`) dan 4 interface selain `BudgetReservationServiceInterface` & `TaxCalculationServiceInterface`.
+  - *(Sesuai keputusan `#17`)* Hapus 2 DTO sekali pakai (`BudgetContextData`, `TaxCalculationResult`) dan 4 interface selain `BudgetReservationServiceInterface` & `TaxCalculationServiceInterface`, sekaligus migrasi seluruh 13 pemanggilnya (`AppServiceProvider`, `ImportRakCommand`, `SettlementApiController`, `VerificationApiController`, `ControlSheetPdfController`, `QrVerificationPublicController`, dan 7 file test terkait) ke kelas service konkret.
 - **Frontend:**
   - Ekstrak logika pajak + SPPD `FormData` yang kembar antara `Receipts/Create.vue` dan `Receipts/Edit.vue` ke composable `useReceiptForm.js`.
   - Ekstrak `formatApiError` ke `Utils/apiError.js` dan helper filter rekening B.4 ke `Utils/rekening.js`.

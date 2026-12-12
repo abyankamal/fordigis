@@ -43,8 +43,8 @@ class KuitansiSppdPeserta extends Model
         return [
             'kuitansi_id' => 'integer',
             'pegawai_id' => 'integer',
-            'tanggal_berangkat' => 'date',
-            'tanggal_pulang' => 'date',
+            'tanggal_berangkat' => 'date:Y-m-d',
+            'tanggal_pulang' => 'date:Y-m-d',
             'foto_size' => 'integer',
         ];
     }

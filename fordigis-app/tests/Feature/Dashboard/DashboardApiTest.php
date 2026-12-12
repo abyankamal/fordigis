@@ -127,12 +127,17 @@ class DashboardApiTest extends TestCase
         $this->assertEquals(0, $resInitial->json('data.pending_verification_count'));
         $this->assertEquals(0, $resInitial->json('data.active_revisions_count'));
 
+        $creator = User::factory()->create([
+            'unit_kerja_id' => $this->unit1->id,
+            'role' => 'BPP',
+        ]);
+
         // 1. Kuitansi berstatus MENUNGGU_VERIFIKASI dibuat
         $kuitansi = Kuitansi::create([
             'nomor_kuitansi' => 'KW-DASH-TEST-001',
             'unit_kerja_id' => $this->unit1->id,
             'anggaran_rekening_id' => $this->rekening1->id,
-            'user_id' => $this->user->id,
+            'user_id' => $creator->id,
             'bulan_anggaran' => 2,
             'tanggal_transaksi' => '2026-02-15',
             'uraian' => 'Pengadaan ATK Rapat Koordinasi',

@@ -47,9 +47,9 @@ class SppdAssignment extends Model
             'user_id' => 'integer',
             'anggaran_rekening_id' => 'integer',
             'kuitansi_id' => 'integer',
-            'tanggal_berangkat' => 'date',
-            'tanggal_kembali' => 'date',
-            'tanggal_penetapan' => 'date',
+            'tanggal_berangkat' => 'date:Y-m-d',
+            'tanggal_kembali' => 'date:Y-m-d',
+            'tanggal_penetapan' => 'date:Y-m-d',
         ];
     }
 

@@ -23,6 +23,8 @@ class VerificationActionTest extends TestCase
 
     private User $verifier;
 
+    private User $creator;
+
     private UnitKerja $unit;
 
     private AnggaranRekening $rekening;
@@ -39,6 +41,11 @@ class VerificationActionTest extends TestCase
         $this->verifier = User::factory()->create([
             'unit_kerja_id' => $this->unit->id,
             'role' => 'VERIFIKATOR',
+        ]);
+
+        $this->creator = User::factory()->create([
+            'unit_kerja_id' => $this->unit->id,
+            'role' => 'BPP',
         ]);
 
         $this->rekening = AnggaranRekening::create([
@@ -73,7 +80,7 @@ class VerificationActionTest extends TestCase
             'nomor_kuitansi' => 'KW-VERIF-001',
             'unit_kerja_id' => $this->unit->id,
             'anggaran_rekening_id' => $this->rekening->id,
-            'user_id' => $this->verifier->id,
+            'user_id' => $this->creator->id,
             'bulan_anggaran' => 3,
             'tanggal_transaksi' => '2026-03-10',
             'uraian' => 'Kuitansi antrean verifikasi 1',
@@ -88,7 +95,7 @@ class VerificationActionTest extends TestCase
             'nomor_kuitansi' => 'KW-VERIF-002',
             'unit_kerja_id' => $this->unit->id,
             'anggaran_rekening_id' => $this->rekening->id,
-            'user_id' => $this->verifier->id,
+            'user_id' => $this->creator->id,
             'bulan_anggaran' => 3,
             'tanggal_transaksi' => '2026-03-11',
             'uraian' => 'Kuitansi sudah lolos',
@@ -122,7 +129,7 @@ class VerificationActionTest extends TestCase
             'nomor_kuitansi' => 'KW-DETAIL-001',
             'unit_kerja_id' => $this->unit->id,
             'anggaran_rekening_id' => $this->rekening->id,
-            'user_id' => $this->verifier->id,
+            'user_id' => $this->creator->id,
             'bulan_anggaran' => 3,
             'tanggal_transaksi' => '2026-03-10',
             'uraian' => 'Belanja ATK Rapat Evaluasi',
@@ -161,7 +168,7 @@ class VerificationActionTest extends TestCase
             'nomor_kuitansi' => 'KW-ACTION-001',
             'unit_kerja_id' => $this->unit->id,
             'anggaran_rekening_id' => $this->rekening->id,
-            'user_id' => $this->verifier->id,
+            'user_id' => $this->creator->id,
             'bulan_anggaran' => 3,
             'tanggal_transaksi' => '2026-03-10',
             'uraian' => 'Pengadaan Map Arsip',
@@ -238,7 +245,7 @@ class VerificationActionTest extends TestCase
             'nomor_kuitansi' => 'KW-SLA-001',
             'unit_kerja_id' => $this->unit->id,
             'anggaran_rekening_id' => $this->rekening->id,
-            'user_id' => $this->verifier->id,
+            'user_id' => $this->creator->id,
             'bulan_anggaran' => 5,
             'tanggal_transaksi' => '2026-05-05',
             'uraian' => 'Kuitansi perlu revisi minor',
@@ -299,7 +306,7 @@ class VerificationActionTest extends TestCase
             'nomor_kuitansi' => 'KW-MAJOR-001',
             'unit_kerja_id' => $this->unit->id,
             'anggaran_rekening_id' => $this->rekening->id,
-            'user_id' => $this->verifier->id,
+            'user_id' => $this->creator->id,
             'bulan_anggaran' => $bulan,
             'tanggal_transaksi' => '2026-04-10',
             'uraian' => 'Kuitansi dengan salah kodifikasi rekening belanja',
@@ -341,7 +348,7 @@ class VerificationActionTest extends TestCase
         $kuitansiPptk = Kuitansi::create([
             'unit_kerja_id' => $this->unit->id,
             'anggaran_rekening_id' => $this->rekening->id,
-            'user_id' => $this->verifier->id,
+            'user_id' => $this->creator->id,
             'nomor_kuitansi' => 'KW-ANTI-BYPASS-01',
             'bulan_anggaran' => 3,
             'tanggal_transaksi' => '2026-03-01',
@@ -384,7 +391,7 @@ class VerificationActionTest extends TestCase
             'nomor_kuitansi' => 'KW-NO-ATT-001',
             'unit_kerja_id' => $this->unit->id,
             'anggaran_rekening_id' => $this->rekening->id,
-            'user_id' => $this->verifier->id,
+            'user_id' => $this->creator->id,
             'bulan_anggaran' => 3,
             'tanggal_transaksi' => '2026-03-10',
             'uraian' => 'Kuitansi tanpa lampiran',
@@ -412,7 +419,7 @@ class VerificationActionTest extends TestCase
             'nomor_kuitansi' => 'KW-CHK-INC-001',
             'unit_kerja_id' => $this->unit->id,
             'anggaran_rekening_id' => $this->rekening->id,
-            'user_id' => $this->verifier->id,
+            'user_id' => $this->creator->id,
             'bulan_anggaran' => 3,
             'tanggal_transaksi' => '2026-03-10',
             'uraian' => 'Kuitansi checklist belum lengkap',
@@ -459,7 +466,7 @@ class VerificationActionTest extends TestCase
             'nomor_kuitansi' => 'KW-DOUBLE-001',
             'unit_kerja_id' => $this->unit->id,
             'anggaran_rekening_id' => $this->rekening->id,
-            'user_id' => $this->verifier->id,
+            'user_id' => $this->creator->id,
             'bulan_anggaran' => 4,
             'tanggal_transaksi' => '2026-04-10',
             'uraian' => 'Sudah revisi mayor',
@@ -487,7 +494,7 @@ class VerificationActionTest extends TestCase
             'nomor_kuitansi' => 'KW-SLA-BREACH-001',
             'unit_kerja_id' => $this->unit->id,
             'anggaran_rekening_id' => $this->rekening->id,
-            'user_id' => $this->verifier->id,
+            'user_id' => $this->creator->id,
             'bulan_anggaran' => 4,
             'tanggal_transaksi' => '2026-04-10',
             'uraian' => 'SLA sudah lewat dan pagu masih terkunci',
@@ -520,7 +527,7 @@ class VerificationActionTest extends TestCase
             'nomor_kuitansi' => 'KW-CUKUP-001',
             'unit_kerja_id' => $this->unit->id,
             'anggaran_rekening_id' => $this->rekening->id,
-            'user_id' => $this->verifier->id,
+            'user_id' => $this->creator->id,
             'bulan_anggaran' => 4,
             'tanggal_transaksi' => '2026-04-12',
             'uraian' => 'Pembelian Pelumas Kendaraan Dinas',
@@ -574,5 +581,38 @@ class VerificationActionTest extends TestCase
 
         $controlData = app(ControlSheetGeneratorServiceInterface::class)->generateData((string) $kuitansi->id);
         $this->assertTrue($controlData['is_cukup_kuitansi']);
+    }
+
+    public function test_process_action_rejects_self_verification(): void
+    {
+        $kuitansi = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-SELF-VERIF-001',
+            'unit_kerja_id' => $this->unit->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'user_id' => $this->verifier->id,
+            'bulan_anggaran' => 3,
+            'tanggal_transaksi' => '2026-03-10',
+            'uraian' => 'Kuitansi milik verifikator sendiri',
+            'nama_penerima' => 'Toko Mitra',
+            'nominal_bruto' => 500000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 500000.00,
+            'status' => 'MENUNGGU_VERIFIKASI',
+        ]);
+
+        $response = $this->actingAs($this->verifier)
+            ->postJson("/api/v1/verification/{$kuitansi->id}/action", [
+                'action' => 'VERIFIED',
+                'notes' => 'Mencoba verifikasi kuitansi sendiri',
+            ]);
+
+        $response->assertStatus(422)
+            ->assertJson([
+                'success' => false,
+                'error' => [
+                    'code' => 'INVALID_ACTION',
+                    'message' => 'Pembuat kuitansi tidak diperbolehkan memverifikasi kuitansinya sendiri.',
+                ],
+            ]);
     }
 }

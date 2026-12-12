@@ -40,7 +40,7 @@ class KuitansiPajak extends Model
             'tarif' => 'decimal:4',
             'dpp' => 'decimal:2',
             'nominal' => 'decimal:2',
-            'tanggal_setor' => 'date',
+            'tanggal_setor' => 'date:Y-m-d',
             'ntpn_updated_at' => 'datetime',
         ];
     }

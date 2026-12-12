@@ -46,7 +46,7 @@ class PengajuanSpj extends Model
             'total_bruto' => 'decimal:2',
             'total_pajak' => 'decimal:2',
             'total_neto' => 'decimal:2',
-            'tanggal_sp2d' => 'date',
+            'tanggal_sp2d' => 'date:Y-m-d',
             'checklist_bagian_a' => 'array',
         ];
     }
