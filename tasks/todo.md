@@ -193,11 +193,11 @@
 4. Di `RekapBelanjaOperasiReportService` & controller-nya, validasi `master_rekap_id` / `pos_key` secara ketat (`ctype_digit`/422 bila non-numerik) dan tampilkan 2 desimal pada PDF/Excel Rekap Belanja Operasi saat nilai memiliki pecahan sen.
 
 **Acceptance criteria:**
-- [ ] Daftar Nominatif SPPD Kelurahan yang memakai rekening Kecamatan menampilkan nama & NIP Bendahara Kecamatan.
-- [ ] Tidak ada crash `TerbilangService` atau perbedaan angka total vs baris pada Rekap Belanja Operasi.
+- [x] Daftar Nominatif SPPD Kelurahan yang memakai rekening Kecamatan menampilkan nama & NIP Bendahara Kecamatan.
+- [x] Tidak ada crash `TerbilangService` atau perbedaan angka total vs baris pada Rekap Belanja Operasi.
 
 **Verification:**
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/SppdPdfGenerationTest.php tests/Feature/Pdf/ tests/Feature/Budget/RekapBelanjaOperasiReportAndExportTest.php tests/Feature/Sppd/SppdReportAndExportTest.php`
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/SppdPdfGenerationTest.php tests/Feature/Pdf/ tests/Feature/Budget/RekapBelanjaOperasiReportAndExportTest.php tests/Feature/Sppd/SppdReportAndExportTest.php`
 
 **Dependencies:** Checkpoint 2  
 **Files likely touched:**

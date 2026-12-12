@@ -95,10 +95,10 @@
                     <td class="mono">{{ $row['kode'] }}</td>
                     <td>{{ $row['nama'] }}</td>
                     <td class="center">{{ $row['jumlah_rekening'] }}</td>
-                    <td class="num">{{ number_format($row['pagu_tahunan'], 0, ',', '.') }}</td>
-                    <td class="num">{{ number_format($row['target_rak_periode'], 0, ',', '.') }}</td>
-                    <td class="num">{{ number_format($row['realisasi_sp2d'], 0, ',', '.') }}</td>
-                    <td class="num">{{ number_format($row['sisa_anggaran'], 0, ',', '.') }}</td>
+                    <td class="num">{{ number_format($row['pagu_tahunan'], 2, ',', '.') }}</td>
+                    <td class="num">{{ number_format($row['target_rak_periode'], 2, ',', '.') }}</td>
+                    <td class="num">{{ number_format($row['realisasi_sp2d'], 2, ',', '.') }}</td>
+                    <td class="num">{{ number_format($row['sisa_anggaran'], 2, ',', '.') }}</td>
                     <td class="num">{{ number_format($row['persentase_realisasi'], 2, ',', '.') }}%</td>
                 </tr>
             @empty
@@ -111,10 +111,10 @@
             <tr>
                 <td colspan="3">TOTAL BELANJA OPERASI</td>
                 <td class="center">{{ array_sum(array_column($rows, 'jumlah_rekening')) }}</td>
-                <td class="num">{{ number_format($summary['total_pagu_tahunan'], 0, ',', '.') }}</td>
-                <td class="num">{{ number_format($summary['total_target_rak_periode'], 0, ',', '.') }}</td>
-                <td class="num">{{ number_format($summary['total_realisasi_sp2d'], 0, ',', '.') }}</td>
-                <td class="num">{{ number_format($summary['total_sisa_anggaran'], 0, ',', '.') }}</td>
+                <td class="num">{{ number_format($summary['total_pagu_tahunan'], 2, ',', '.') }}</td>
+                <td class="num">{{ number_format($summary['total_target_rak_periode'], 2, ',', '.') }}</td>
+                <td class="num">{{ number_format($summary['total_realisasi_sp2d'], 2, ',', '.') }}</td>
+                <td class="num">{{ number_format($summary['total_sisa_anggaran'], 2, ',', '.') }}</td>
                 <td class="num">{{ number_format($summary['persentase_realisasi'], 2, ',', '.') }}%</td>
             </tr>
         </tfoot>

@@ -28,7 +28,7 @@ class SppdPdfService
         ]);
 
         $lamaHari = ($assignment->tanggal_berangkat && $assignment->tanggal_kembali)
-            ? (int) $assignment->tanggal_berangkat->diffInDays($assignment->tanggal_kembali) + 1
+            ? (int) $assignment->tanggal_berangkat->diffInDays($assignment->tanggal_kembali, true) + 1
             : 1;
 
         $logoDataUri = $this->resolveLogoDataUri();

@@ -211,9 +211,9 @@
             </td>
             <td class="header-title">
                 <h1>Pemerintah Kabupaten Garut</h1>
-                <h2>Kecamatan Tarogong Kidul</h2>
-                <p>Jalan Simpang No. 1, Tarogong Kidul, Garut, Jawa Barat 44151</p>
-                <p>Website: tarogongkidul.garutkab.go.id &bull; Surel: kec.tarogongkidul@garutkab.go.id</p>
+                <h2>{{ $unit_kerja?->nama_unit ?: 'Kecamatan Tarogong Kidul' }}</h2>
+                <p>{{ $unit_kerja?->alamat ?: 'Jalan RSU dr. Slamet No. 8, Tarogong Kidul, Garut, Jawa Barat 44150' }}</p>
+                <p>Website: tarogongkidul.garutkab.go.id &bull; Surel: {{ $unit_kerja?->email ?: 'tarogongkidul.kecamatan@gmail.com' }}</p>
             </td>
         </tr>
     </table>
@@ -360,7 +360,7 @@
                     </p>
                     <div style="margin-top: 8px; font-size: 7.5pt; color: #64748b;">
                         Status Berkas: <strong>{{ str_replace('_', ' ', $status) }}</strong><br>
-                        Waktu Verifikasi: {{ $tanggal_verifikasi ? date('d/m/Y H:i:s', strtotime($tanggal_verifikasi)).' WIB' : '-' }}
+                        Waktu Verifikasi: {{ $tanggal_verifikasi ? \Illuminate\Support\Carbon::parse($tanggal_verifikasi)->timezone(config('app.timezone', 'Asia/Jakarta'))->format('d/m/Y H:i:s').' WIB' : '-' }}
                     </div>
                 </div>
             </td>

@@ -1,9 +1,13 @@
 @php
     $unit = $assignment->unitKerja;
+    $rekening = $assignment->kuitansi?->rekening ?? $assignment->rekening;
+    $payingUnit = ($rekening && (int) $rekening->unit_kerja_id !== (int) $assignment->unit_kerja_id)
+        ? ($rekening->unitKerja ?? $unit)
+        : $unit;
     $paNama = $assignment->pemberi_perintah_nama ?: $unit?->pejabat_nama;
     $paNip = $assignment->pemberi_perintah_nip ?: $unit?->pejabat_nip;
-    $bendaharaNama = $unit?->bendahara_nama ?: '-';
-    $bendaharaNip = $unit?->bendahara_nip;
+    $bendaharaNama = $payingUnit?->bendahara_nama ?: '-';
+    $bendaharaNip = $payingUnit?->bendahara_nip;
     $grandTotal = (float) $assignment->peserta->sum(fn ($p) => $p->totalBiaya());
     $tglTransaksi = ($assignment->kuitansi?->tanggal_transaksi ?? $assignment->tanggal_kembali ?? $assignment->tanggal_berangkat)?->locale('id')->translatedFormat('d F Y') ?? '-';
 @endphp

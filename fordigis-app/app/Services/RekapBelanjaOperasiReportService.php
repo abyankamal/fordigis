@@ -290,8 +290,10 @@ class RekapBelanjaOperasiReportService
         if (isset($filters['master_rekap_id']) && $filters['master_rekap_id'] !== '') {
             if ($filters['master_rekap_id'] === 'unmapped') {
                 $query->whereNull('mrbo.id');
-            } else {
+            } elseif (ctype_digit((string) $filters['master_rekap_id'])) {
                 $query->where('mrbo.id', (int) $filters['master_rekap_id']);
+            } else {
+                throw new \InvalidArgumentException('Parameter pos rekap (master_rekap_id / pos_key) tidak valid.');
             }
         }
 

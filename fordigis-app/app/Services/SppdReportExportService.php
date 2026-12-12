@@ -271,7 +271,7 @@ class SppdReportExportService
     public function extractReportRow(KuitansiSppdPeserta $item, int $no): array
     {
         $durasi = ($item->tanggal_berangkat && $item->tanggal_pulang)
-            ? (int) $item->tanggal_berangkat->diffInDays($item->tanggal_pulang) + 1
+            ? (int) $item->tanggal_berangkat->diffInDays($item->tanggal_pulang, true) + 1
             : 1;
 
         $fotoStatus = filled($item->foto_path)

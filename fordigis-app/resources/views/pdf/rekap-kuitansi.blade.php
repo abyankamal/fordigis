@@ -141,8 +141,8 @@
             <td class="header-title">
                 <h1>Pemerintah Kabupaten Garut</h1>
                 <h2>Kecamatan Tarogong Kidul</h2>
-                <p>Jalan Simpang No. 1, Tarogong Kidul, Garut, Jawa Barat 44151</p>
-                <p>Website: tarogongkidul.garutkab.go.id &bull; Surel: kec.tarogongkidul@garutkab.go.id</p>
+                <p>Jalan RSU dr. Slamet No. 8, Tarogong Kidul, Garut, Jawa Barat 44150</p>
+                <p>Website: tarogongkidul.garutkab.go.id &bull; Surel: tarogongkidul.kecamatan@gmail.com</p>
             </td>
             <td style="width: 65px;"></td>
         </tr>

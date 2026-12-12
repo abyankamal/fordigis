@@ -106,7 +106,7 @@ class SppdReportService
 
         $paginator->getCollection()->transform(function (KuitansiSppdPeserta $item) {
             $durasi = ($item->tanggal_berangkat && $item->tanggal_pulang)
-                ? (int) $item->tanggal_berangkat->diffInDays($item->tanggal_pulang) + 1
+                ? (int) $item->tanggal_berangkat->diffInDays($item->tanggal_pulang, true) + 1
                 : 1;
 
             return [
