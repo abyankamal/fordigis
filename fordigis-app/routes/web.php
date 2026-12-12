@@ -36,7 +36,7 @@ Route::middleware('auth')->group(function () {
     })->middleware('permission:kuitansi.create')->name('receipts.create');
 
     Route::get('/receipts/{id}/edit', [ReceiptWebController::class, 'edit'])
-        ->middleware('permission:kuitansi.create|kuitansi.edit')
+        ->middleware('permission:kuitansi.edit')
         ->name('receipts.edit');
 
     // Routes Verifikasi & Workspace
@@ -83,7 +83,7 @@ Route::middleware('auth')->group(function () {
         ->name('sppd-assignments.show');
     Route::get('/sppd-assignments/{id}/edit', [SppdAssignmentController::class, 'edit'])
         ->whereNumber('id')
-        ->middleware('permission:kuitansi.create|kuitansi.edit')
+        ->middleware('permission:kuitansi.edit')
         ->name('sppd-assignments.edit');
     Route::get('/sppd-assignments/{id}/pdf', [SppdAssignmentController::class, 'pdf'])
         ->whereNumber('id')

@@ -120,7 +120,7 @@ class PegawaiApiController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $unitKerjaId = $user->isSkpdWide()
+        $unitKerjaId = $user->canInputCrossUnit()
             ? ($validated['unit_kerja_id'] ?? null)
             : $user->unit_kerja_id;
 
@@ -157,7 +157,7 @@ class PegawaiApiController extends Controller
             return $this->errorResponse('PEGAWAI_NOT_FOUND', 'Data pegawai tidak ditemukan.', null, 404);
         }
 
-        if (! $user->isSkpdWide() && (int) $pegawai->unit_kerja_id !== (int) $user->unit_kerja_id) {
+        if (! $user->canInputCrossUnit() && (int) $pegawai->unit_kerja_id !== (int) $user->unit_kerja_id) {
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang mengubah data pegawai unit kerja lain.', null, 403);
         }
 
@@ -191,7 +191,7 @@ class PegawaiApiController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $unitKerjaId = $user->isSkpdWide()
+        $unitKerjaId = $user->canInputCrossUnit()
             ? (array_key_exists('unit_kerja_id', $validated) ? $validated['unit_kerja_id'] : $pegawai->unit_kerja_id)
             : $user->unit_kerja_id;
 
@@ -233,7 +233,7 @@ class PegawaiApiController extends Controller
             return $this->errorResponse('PEGAWAI_NOT_FOUND', 'Data pegawai tidak ditemukan.', null, 404);
         }
 
-        if (! $user->isSkpdWide() && (int) $pegawai->unit_kerja_id !== (int) $user->unit_kerja_id) {
+        if (! $user->canInputCrossUnit() && (int) $pegawai->unit_kerja_id !== (int) $user->unit_kerja_id) {
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menghapus data pegawai unit kerja lain.', null, 403);
         }
 

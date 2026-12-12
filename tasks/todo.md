@@ -69,14 +69,14 @@
 6. Selaraskan middleware permission edit/delete di `routes/web.php` (`/receipts/{id}/edit` -> `kuitansi.edit`, `sppd-assignments/{id}/edit` -> `kuitansi.edit`) dan `routes/api.php` (`PUT sppd-assignments/{id}` -> `kuitansi.edit`, `DELETE sppd-assignments/{id}` -> `kuitansi.delete`); pertahankan `isSkpdWide()` di `/budget-management`.
 
 **Acceptance criteria:**
-- [ ] `BP` ditolak HTTP 403 saat mencoba create/edit/delete pegawai Kelurahan.
-- [ ] `convertToKuitansi()` & `linkKuitansi()` menolak pegawai lintas unit dengan HTTP 403.
-- [ ] Probing `exclude_*` milik unit lain di endpoint cek konflik tidak mengubah hasil `has_conflicts`.
-- [ ] `UpdateSppdAssignmentRequest` memblokir unit lain (403) sebelum validasi pegawai, dan tetap 404 jika ID tidak ada.
-- [ ] `PUT /api/v1/users/{id}` tanpa `sub_kegiatan_codes` mempertahankan assignment PPTK eksisting.
+- [x] `BP` ditolak HTTP 403 saat mencoba create/edit/delete pegawai Kelurahan.
+- [x] `convertToKuitansi()` & `linkKuitansi()` menolak pegawai lintas unit dengan HTTP 403.
+- [x] Probing `exclude_*` milik unit lain di endpoint cek konflik tidak mengubah hasil `has_conflicts`.
+- [x] `UpdateSppdAssignmentRequest` memblokir unit lain (403) sebelum validasi pegawai, dan tetap 404 jika ID tidak ada.
+- [x] `PUT /api/v1/users/{id}` tanpa `sub_kegiatan_codes` mempertahankan assignment PPTK eksisting.
 
 **Verification:**
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Security/ tests/Feature/Sppd/PegawaiCrudTest.php tests/Feature/Sppd/SppdScheduleConflictTest.php tests/Feature/SppdAssignmentTest.php`
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Security/ tests/Feature/Sppd/PegawaiCrudTest.php tests/Feature/Sppd/SppdScheduleConflictTest.php tests/Feature/SppdAssignmentTest.php`
 
 **Dependencies:** Tidak ada  
 **Files likely touched:**

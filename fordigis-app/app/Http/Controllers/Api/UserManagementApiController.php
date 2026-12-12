@@ -128,6 +128,7 @@ class UserManagementApiController extends Controller
         ]);
 
         $this->validateRoleUnitCompatibility($validated['role'], (int) $validated['unit_kerja_id']);
+        $hasSubKegiatanCodes = $request->exists('sub_kegiatan_codes');
         $subKegiatanCodes = array_values(array_unique($validated['sub_kegiatan_codes'] ?? []));
 
         return DB::transaction(function () use ($validated, $subKegiatanCodes) {
@@ -194,6 +195,7 @@ class UserManagementApiController extends Controller
         ]);
 
         $this->validateRoleUnitCompatibility($validated['role'], (int) $validated['unit_kerja_id']);
+        $hasSubKegiatanCodes = $request->exists('sub_kegiatan_codes');
         $subKegiatanCodes = array_values(array_unique($validated['sub_kegiatan_codes'] ?? []));
 
         if ($user->id === $request->user()->id
@@ -207,7 +209,7 @@ class UserManagementApiController extends Controller
             ], 422);
         }
 
-        return DB::transaction(function () use ($user, $validated, $subKegiatanCodes) {
+        return DB::transaction(function () use ($user, $validated, $subKegiatanCodes, $hasSubKegiatanCodes) {
             [$lockedUser, $remainingAdmins] = $this->lockTargetAndAdmins((int) $user->id);
 
             if ($lockedUser->isVerifierSkpdRole() && ! in_array($validated['role'], ['VERIFIKATOR', 'SEKMAT'], true) && $remainingAdmins === 0) {
@@ -219,9 +221,10 @@ class UserManagementApiController extends Controller
                 ], 422);
             }
 
+            $unitChanged = (int) $validated['unit_kerja_id'] !== (int) $lockedUser->unit_kerja_id;
             $shouldInvalidateSessions = ! empty($validated['password'])
                 || $validated['role'] !== $lockedUser->role
-                || (int) $validated['unit_kerja_id'] !== (int) $lockedUser->unit_kerja_id;
+                || $unitChanged;
 
             $updateData = [
                 'name' => $validated['name'],
@@ -245,15 +248,17 @@ class UserManagementApiController extends Controller
             }
 
             if ($lockedUser->isPptkRole()) {
-                PptkSubkegiatanAssignment::where('user_id', $lockedUser->id)->delete();
+                if ($hasSubKegiatanCodes || $unitChanged) {
+                    PptkSubkegiatanAssignment::where('user_id', $lockedUser->id)->delete();
 
-                if (! empty($subKegiatanCodes)) {
-                    foreach ($subKegiatanCodes as $code) {
-                        PptkSubkegiatanAssignment::create([
-                            'user_id' => $lockedUser->id,
-                            'unit_kerja_id' => $lockedUser->unit_kerja_id,
-                            'kode_sub_kegiatan' => $code,
-                        ]);
+                    if (! empty($subKegiatanCodes)) {
+                        foreach ($subKegiatanCodes as $code) {
+                            PptkSubkegiatanAssignment::create([
+                                'user_id' => $lockedUser->id,
+                                'unit_kerja_id' => $lockedUser->unit_kerja_id,
+                                'kode_sub_kegiatan' => $code,
+                            ]);
+                        }
                     }
                 }
             } else {

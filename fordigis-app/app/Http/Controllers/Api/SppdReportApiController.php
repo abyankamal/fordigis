@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponseTrait;
+use App\Models\Kuitansi;
 use App\Services\SppdReportExportService;
 use App\Services\SppdReportService;
 use App\Services\SppdScheduleService;
@@ -105,9 +106,17 @@ class SppdReportApiController extends Controller
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memeriksa jadwal pegawai unit kerja lain.', null, 403);
         }
 
+        $excludeKuitansiId = isset($validated['exclude_kuitansi_id']) ? (int) $validated['exclude_kuitansi_id'] : null;
+        if ($excludeKuitansiId !== null) {
+            $excludedKuitansi = Kuitansi::find($excludeKuitansiId);
+            if (! $excludedKuitansi || ! $user->canAccessReceipt($excludedKuitansi)) {
+                $excludeKuitansiId = null;
+            }
+        }
+
         $conflicts = $this->sppdService->findConflicts(
             $peserta,
-            isset($validated['exclude_kuitansi_id']) ? (int) $validated['exclude_kuitansi_id'] : null,
+            $excludeKuitansiId,
             null,
             $user
         );

@@ -169,10 +169,10 @@ Route::prefix('v1')->group(function () {
                 ->middleware('permission:kuitansi.view');
             Route::put('{id}', [SppdAssignmentApiController::class, 'update'])
                 ->whereNumber('id')
-                ->middleware('permission:kuitansi.create|kuitansi.edit');
+                ->middleware('permission:kuitansi.edit');
             Route::delete('{id}', [SppdAssignmentApiController::class, 'destroy'])
                 ->whereNumber('id')
-                ->middleware('permission:kuitansi.create|kuitansi.edit');
+                ->middleware('permission:kuitansi.delete');
             Route::post('{id}/convert-kuitansi', [SppdAssignmentApiController::class, 'convertToKuitansi'])
                 ->whereNumber('id')
                 ->middleware('permission:kuitansi.create|kuitansi.edit');

@@ -2,11 +2,25 @@
 
 namespace App\Http\Requests;
 
+use App\Models\SppdAssignment;
 use App\Models\SppdPeserta;
+use App\Services\SppdAssignmentService;
 use Illuminate\Validation\Rule;
 
 class UpdateSppdAssignmentRequest extends StoreSppdAssignmentRequest
 {
+    public function authorize(): bool
+    {
+        $assignmentId = (int) $this->route('id');
+        $assignment = $assignmentId > 0 ? SppdAssignment::find($assignmentId) : null;
+
+        if (! $assignment) {
+            return true;
+        }
+
+        return app(SppdAssignmentService::class)->canMutate($this->user(), $assignment);
+    }
+
     /**
      * @return array<string, mixed>
      */
