@@ -217,12 +217,12 @@
 5. Optimalkan `User::canDeleteReceipt()` agar memanfaatkan relasi yang sudah di-load (`relationLoaded('pajak')`/`relationLoaded('riwayat')`), dan konsolidasikan subquery `EXISTS` di `SppdReportService::buildFilteredQuery()`.
 
 **Acceptance criteria:**
-- [ ] `RakImporterService` mengimpor `.xlsx` dengan sel `inlineStr`, sheet non-`sheet1.xml`, dan angka berformat tanpa korupsi data.
-- [ ] `CheckSlaBreachCommand` tidak membuat entri `SLA_BREACHED` ganda pada revisi minor berulang dan memakai bahasa Indonesia + `user_id = null`.
-- [ ] Filter rentang tanggal di SQLite menyertakan transaksi pada hari `tanggal_sampai`.
+- [x] `RakImporterService` mengimpor `.xlsx` dengan sel `inlineStr`, sheet non-`sheet1.xml`, dan angka berformat tanpa korupsi data.
+- [x] `CheckSlaBreachCommand` tidak membuat entri `SLA_BREACHED` ganda pada revisi minor berulang dan memakai bahasa Indonesia + `user_id = null`.
+- [x] Filter rentang tanggal di SQLite menyertakan transaksi pada hari `tanggal_sampai`.
 
 **Verification:**
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Export/ tests/Feature/Console/ tests/Feature/RakImportTest.php tests/Feature/Receipt/ReceiptQueryTest.php tests/Feature/Workflow/SlaMonitoringTest.php`
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Export/ tests/Feature/Console/ tests/Feature/RakImportTest.php tests/Feature/Receipt/ReceiptQueryTest.php tests/Feature/Workflow/SlaMonitoringTest.php`
 
 **Dependencies:** Checkpoint 2 (paralel dengan Task 7)  
 **Files likely touched:**
@@ -233,8 +233,8 @@
 ---
 
 ## Checkpoint 3: Verifikasi Phase 3
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus
-- [ ] Seluruh test Phase 3 lulus tanpa regresi
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus
+- [x] Seluruh test Phase 3 lulus tanpa regresi
 
 ---
 

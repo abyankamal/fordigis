@@ -56,21 +56,21 @@ class CheckSlaBreachCommand extends Command
                     return;
                 }
 
+                $deadlineIso = $kuitansi->tenggat_sla?->toIso8601String();
                 $alreadyLogged = $kuitansi->riwayat()
                     ->where('action', 'SLA_BREACHED')
-                    ->when($kuitansi->tanggal_verifikasi, fn ($q, $ts) => $q->where('created_at', '>=', $ts))
-                    ->exists();
+                    ->get(['id', 'metadata'])
+                    ->contains(fn ($r): bool => ($r->metadata['tenggat_sla'] ?? null) === $deadlineIso);
 
                 if (! $alreadyLogged) {
-                    $auditTrail->log(
+                    $auditTrail->logSystem(
                         kuitansi: $kuitansi,
                         action: 'SLA_BREACHED',
                         statusLama: $kuitansi->status,
                         statusBaru: $kuitansi->status,
                         catatan: 'Peringatan SLA: Kuitansi telah melampaui tenggat batas revisi 2 hari kerja.',
-                        user: null,
                         metadata: [
-                            'tenggat_sla' => $kuitansi->tenggat_sla?->toIso8601String(),
+                            'tenggat_sla' => $deadlineIso,
                             'overdue_hours' => abs((float) $kuitansi->sla_remaining_hours),
                             'detected_by' => 'artisan:sitaliti:check-sla',
                         ]
@@ -82,7 +82,7 @@ class CheckSlaBreachCommand extends Command
                     $kuitansi->id,
                     $kuitansi->nomor_kuitansi,
                     $kuitansi->unitKerja?->nama_unit ?? '-',
-                    $kuitansi->tenggat_sla?->translatedFormat('d M Y H:i') ?? '-',
+                    $kuitansi->tenggat_sla?->locale('id')->translatedFormat('d M Y H:i') ?? '-',
                     abs((float) $kuitansi->sla_remaining_hours).' jam',
                     $alreadyLogged ? 'Tercatat Sebelumnya' : 'Baru Dicatat',
                 ];

@@ -106,12 +106,17 @@ class ReceiptQueryService
             });
         }
 
-        // 6. Filter Rentang Waktu (tanggal_transaksi langsung agar index kolom DATE terpakai)
+        // 6. Filter Rentang Waktu (tanggal_transaksi langsung di pgsql, whereDate di non-pgsql seperti SQLite)
+        $isPgsql = $query->getConnection()->getDriverName() === 'pgsql';
         if (! empty($filters['tanggal_dari'])) {
-            $query->where('tanggal_transaksi', '>=', $filters['tanggal_dari']);
+            $isPgsql
+                ? $query->where('tanggal_transaksi', '>=', $filters['tanggal_dari'])
+                : $query->whereDate('tanggal_transaksi', '>=', $filters['tanggal_dari']);
         }
         if (! empty($filters['tanggal_sampai'])) {
-            $query->where('tanggal_transaksi', '<=', $filters['tanggal_sampai']);
+            $isPgsql
+                ? $query->where('tanggal_transaksi', '<=', $filters['tanggal_sampai'])
+                : $query->whereDate('tanggal_transaksi', '<=', $filters['tanggal_sampai']);
         }
 
         // 6. Pencarian Teks (Nomor Kuitansi / Uraian / Nama Rekanan)

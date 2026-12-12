@@ -8,6 +8,7 @@ use App\Models\AnggaranRekening;
 use App\Models\UnitKerja;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use RuntimeException;
 use ZipArchive;
 
@@ -231,42 +232,20 @@ class RakImporterService implements RakImporterServiceInterface
      */
     private function parseXlsxFile(string $filePath): array
     {
-        $zip = new ZipArchive;
-        if ($zip->open($filePath) !== true) {
-            throw new RuntimeException("Gagal membuka file zip XLSX: {$filePath}");
+        try {
+            $reader = IOFactory::createReaderForFile($filePath);
+            $reader->setReadDataOnly(true);
+            $spreadsheet = $reader->load($filePath);
+            $sheet = $spreadsheet->getSheet(0);
+        } catch (\Throwable $e) {
+            throw new RuntimeException("Gagal membaca file XLSX RAK: {$filePath}", 0, $e);
         }
 
-        // 1. Ekstrak shared strings jika ada
-        $sharedStrings = [];
-        $stringsXml = $zip->getFromName('xl/sharedStrings.xml');
-        if ($stringsXml !== false) {
-            $sxml = simplexml_load_string($stringsXml);
-            if ($sxml) {
-                foreach ($sxml->si as $si) {
-                    $text = '';
-                    if (isset($si->t)) {
-                        $text = (string) $si->t;
-                    } elseif (isset($si->r)) {
-                        foreach ($si->r as $r) {
-                            $text .= (string) $r->t;
-                        }
-                    }
-                    $sharedStrings[] = $text;
-                }
-            }
-        }
+        $highestRow = $sheet->getHighestDataRow();
+        if ($highestRow < 4) {
+            $spreadsheet->disconnectWorksheets();
 
-        // 2. Baca sheet1.xml
-        $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
-        $zip->close();
-
-        if ($sheetXml === false) {
-            throw new RuntimeException("Sheet1 tidak ditemukan dalam file XLSX: {$filePath}");
-        }
-
-        $sheet = simplexml_load_string($sheetXml);
-        if (! $sheet || ! isset($sheet->sheetData->row)) {
-            throw new RuntimeException("Format lembar kerja RAK tidak valid: {$filePath}");
+            throw new RuntimeException("Format lembar kerja RAK tidak valid atau kosong: {$filePath}");
         }
 
         $units = [];
@@ -281,33 +260,13 @@ class RakImporterService implements RakImporterServiceInterface
             'M' => 9, 'N' => 10, 'O' => 11, 'P' => 12,
         ];
 
-        foreach ($sheet->sheetData->row as $row) {
-            $rowNum = (int) $row['r'];
-            if ($rowNum < 4) {
-                continue; // Lewati header rows 1-3
-            }
-
-            $cells = [];
-            foreach ($row->c as $c) {
-                $ref = (string) $c['r'];
-                preg_match('/([A-Z]+)/', $ref, $matches);
-                $col = $matches[1] ?? '';
-                $type = (string) $c['t'];
-                $val = isset($c->v) ? (string) $c->v : '';
-
-                if ($type === 's' && $val !== '' && isset($sharedStrings[(int) $val])) {
-                    $val = $sharedStrings[(int) $val];
-                }
-
-                $cells[$col] = trim($val);
-            }
-
-            $kode = $cells['A'] ?? '';
-            $uraian = $cells['B'] ?? '';
-            $anggaran = (float) ($cells['C'] ?? 0);
+        for ($rowNum = 4; $rowNum <= $highestRow; $rowNum++) {
+            $kode = trim((string) ($sheet->getCell("A{$rowNum}")->getValue() ?? ''));
+            $uraian = trim((string) ($sheet->getCell("B{$rowNum}")->getValue() ?? ''));
+            $anggaran = $this->parseSpreadsheetNumber($sheet->getCell("C{$rowNum}")->getValue());
 
             // Deteksi Unit Kerja (7.01.0.00.0.00.41.xxxx)
-            if (str_starts_with($kode, '7.01.0.00.0.00.41.') && ! empty($uraian)) {
+            if (str_starts_with($kode, '7.01.0.00.0.00.41.') && $uraian !== '') {
                 $currentUnitKode = $kode;
                 $currentUnitNama = $uraian;
                 $currentSubkegKode = null;
@@ -354,7 +313,7 @@ class RakImporterService implements RakImporterServiceInterface
 
                 $months = [];
                 foreach ($monthColMap as $colLetter => $mNum) {
-                    $months[$mNum] = (float) ($cells[$colLetter] ?? 0);
+                    $months[$mNum] = $this->parseSpreadsheetNumber($sheet->getCell("{$colLetter}{$rowNum}")->getValue());
                 }
 
                 $units[$currentUnitKode]['subkegiatan'][$currentSubkegKode]['accounts'][] = [
@@ -366,7 +325,36 @@ class RakImporterService implements RakImporterServiceInterface
             }
         }
 
+        $spreadsheet->disconnectWorksheets();
+
         return $units;
+    }
+
+    private function parseSpreadsheetNumber(mixed $raw): float
+    {
+        if (is_int($raw) || is_float($raw)) {
+            return (float) $raw;
+        }
+
+        $str = trim((string) ($raw ?? ''));
+        if ($str === '') {
+            return 0.0;
+        }
+
+        if (is_numeric($str)) {
+            return (float) $str;
+        }
+
+        // Tangani format angka Indonesia "1.250.000,50" atau "1.250.000"
+        $normalized = str_replace(['Rp', 'rp', ' '], '', $str);
+        if (preg_match('/^\d{1,3}(\.\d{3})+(,\d+)?$/', $normalized) === 1) {
+            $normalized = str_replace('.', '', $normalized);
+            $normalized = str_replace(',', '.', $normalized);
+        } elseif (preg_match('/^\d{1,3}(,\d{3})+(\.\d+)?$/', $normalized) === 1) {
+            $normalized = str_replace(',', '', $normalized);
+        }
+
+        return is_numeric($normalized) ? (float) $normalized : 0.0;
     }
 
     /**

@@ -47,27 +47,21 @@ class SppdReportService
             $query->where('pegawai_id', (int) $filters['pegawai_id']);
         }
 
-        // Filter Unit Kerja (hanya berlaku untuk user SKPD-wide)
-        if ($user->isSkpdWide() && ! empty($filters['unit_kerja_id'])) {
-            $unitId = (int) $filters['unit_kerja_id'];
-            $query->whereHas('kuitansi', function (Builder $q) use ($unitId) {
-                $q->where('unit_kerja_id', $unitId);
-            });
-        }
+        $filterUnitId = ($user->isSkpdWide() && ! empty($filters['unit_kerja_id'])) ? (int) $filters['unit_kerja_id'] : null;
+        $filterKodeSub = ! empty($filters['kode_sub_kegiatan']) ? (string) $filters['kode_sub_kegiatan'] : null;
+        $filterStatus = ! empty($filters['status']) ? (string) $filters['status'] : null;
 
-        // Filter Sub Kegiatan
-        if (! empty($filters['kode_sub_kegiatan'])) {
-            $kodeSub = (string) $filters['kode_sub_kegiatan'];
-            $query->whereHas('kuitansi.rekening', function (Builder $q) use ($kodeSub) {
-                $q->where('kode_sub_kegiatan', $kodeSub);
-            });
-        }
-
-        // Filter Status Kuitansi
-        if (! empty($filters['status'])) {
-            $status = (string) $filters['status'];
-            $query->whereHas('kuitansi', function (Builder $q) use ($status) {
-                $q->where('status', $status);
+        if ($filterUnitId !== null || $filterKodeSub !== null || $filterStatus !== null) {
+            $query->whereHas('kuitansi', function (Builder $q) use ($filterUnitId, $filterKodeSub, $filterStatus) {
+                if ($filterUnitId !== null) {
+                    $q->where('unit_kerja_id', $filterUnitId);
+                }
+                if ($filterStatus !== null) {
+                    $q->where('status', $filterStatus);
+                }
+                if ($filterKodeSub !== null) {
+                    $q->whereHas('rekening', fn (Builder $rq) => $rq->where('kode_sub_kegiatan', $filterKodeSub));
+                }
             });
         }
 

@@ -392,11 +392,14 @@ class RekapBelanjaOperasiReportService
      */
     private function applyKuitansiPeriodFilter(Builder $query, array $period): Builder
     {
-        if ($period['tanggal_dari'] !== null && $period['tanggal_sampai'] !== null) {
-            return $query->whereBetween('tanggal_transaksi', [$period['tanggal_dari'], $period['tanggal_sampai']]);
-        }
-
         $isPgsql = $query->getConnection()->getDriverName() === 'pgsql';
+
+        if ($period['tanggal_dari'] !== null && $period['tanggal_sampai'] !== null) {
+            return $isPgsql
+                ? $query->whereBetween('tanggal_transaksi', [$period['tanggal_dari'], $period['tanggal_sampai']])
+                : $query->whereDate('tanggal_transaksi', '>=', $period['tanggal_dari'])
+                    ->whereDate('tanggal_transaksi', '<=', $period['tanggal_sampai']);
+        }
 
         if ($period['tanggal_dari'] !== null) {
             return $isPgsql

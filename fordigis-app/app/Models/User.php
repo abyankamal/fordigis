@@ -385,6 +385,16 @@ class User extends Authenticatable
             return false;
         }
 
+        $hasTaxSettlement = $kuitansi->relationLoaded('pajak')
+            ? $kuitansi->pajak->contains(fn ($p): bool => $p->ntpn !== null || $p->bukti_setor_path !== null)
+            : $kuitansi->pajak()->where(function ($q) {
+                $q->whereNotNull('ntpn')->orWhereNotNull('bukti_setor_path');
+            })->exists();
+
+        $hasWorkflowHistory = $kuitansi->relationLoaded('riwayat')
+            ? $kuitansi->riwayat->contains(fn ($r): bool => ! in_array($r->action, ['DRAFT_CREATED', 'RECEIPT_UPDATED', 'ATTACHMENT_DELETED'], true))
+            : $kuitansi->riwayat()->whereNotIn('action', ['DRAFT_CREATED', 'RECEIPT_UPDATED', 'ATTACHMENT_DELETED'])->exists();
+
         if (
             $kuitansi->pptk_user_id !== null
             || $kuitansi->lurah_user_id !== null
@@ -393,10 +403,8 @@ class User extends Authenticatable
             || $kuitansi->tenggat_sla !== null
             || $kuitansi->spjItems()->exists()
             || $kuitansi->checklistVerifikasi()->exists()
-            || $kuitansi->pajak()->where(function ($q) {
-                $q->whereNotNull('ntpn')->orWhereNotNull('bukti_setor_path');
-            })->exists()
-            || $kuitansi->riwayat()->whereNotIn('action', ['DRAFT_CREATED', 'RECEIPT_UPDATED', 'ATTACHMENT_DELETED'])->exists()
+            || $hasTaxSettlement
+            || $hasWorkflowHistory
         ) {
             return false;
         }

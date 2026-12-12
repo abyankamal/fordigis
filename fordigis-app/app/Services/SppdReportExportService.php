@@ -47,6 +47,8 @@ class SppdReportExportService
 
     private const PDF_MAX_ROWS = 250;
 
+    private const EXCEL_MAX_ROWS = 5000;
+
     public function __construct(
         protected SppdReportService $reportService
     ) {}
@@ -103,6 +105,15 @@ class SppdReportExportService
     {
         $filename = 'rekap-sppd-'.date('Ymd-His').'.xlsx';
         $query = $this->buildExportQuery($user, $filters);
+
+        $totalRows = (clone $query)->count();
+        if ($totalRows > self::EXCEL_MAX_ROWS) {
+            throw ValidationException::withMessages([
+                'export' => [
+                    'Jumlah data ('.number_format($totalRows, 0, ',', '.').' baris) melebihi batas ekspor Excel ('.number_format(self::EXCEL_MAX_ROWS, 0, ',', '.').' baris). Silakan gunakan format CSV atau persempit filter.',
+                ],
+            ]);
+        }
 
         $headers = [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
