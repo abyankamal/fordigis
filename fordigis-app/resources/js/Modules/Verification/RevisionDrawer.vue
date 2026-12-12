@@ -49,7 +49,9 @@ watch(
 
 function handleNativeCancel(event) {
     event.preventDefault();
-    emit('close');
+    if (!props.loading) {
+        emit('close');
+    }
 }
 
 function handlePointerDown(event) {
@@ -57,7 +59,7 @@ function handlePointerDown(event) {
 }
 
 function handleBackdropClick(event) {
-    if (pointerStartedOnBackdrop.value && event.target === dialogRef.value) {
+    if (!props.loading && pointerStartedOnBackdrop.value && event.target === dialogRef.value) {
         emit('close');
     }
     pointerStartedOnBackdrop.value = false;
@@ -100,8 +102,9 @@ function handleConfirm() {
                 </div>
                 <button
                     type="button"
-                    @click="$emit('close')"
-                    class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 inline-flex items-center justify-center text-white/85 hover:text-white p-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    :disabled="loading"
+                    @click="!loading && $emit('close')"
+                    class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 inline-flex items-center justify-center text-white/85 hover:text-white p-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50"
                     aria-label="Tutup"
                 >
                     <X class="w-4 h-4" :stroke-width="1.5" />
@@ -138,7 +141,7 @@ function handleConfirm() {
 
             <!-- Footer -->
             <div class="px-5 py-3.5 bg-raised border-t border-hairline flex items-center justify-end gap-2.5">
-                <GovButton variant="secondary" size="sm" @click="$emit('close')">
+                <GovButton variant="secondary" size="sm" :disabled="loading" @click="!loading && $emit('close')">
                     Batal
                 </GovButton>
                 <GovButton

@@ -70,7 +70,11 @@ async function fetchUnits() {
     }
 }
 
+let rekeningsFetchSeq = 0;
+let subActivitiesFetchSeq = 0;
+
 async function fetchRekenings(page = 1) {
+    const reqSeq = ++rekeningsFetchSeq;
     loading.value = true;
     listError.value = '';
     try {
@@ -79,6 +83,7 @@ async function fetchRekenings(page = 1) {
         if (searchQuery.value.trim()) params.q = searchQuery.value.trim();
 
         const res = await window.axios.get('/api/v1/budget-management/rekening', { params });
+        if (reqSeq !== rekeningsFetchSeq) return;
         const payload = res.data?.data;
         rekenings.value = payload?.data ?? [];
         pagination.value = {
@@ -87,14 +92,18 @@ async function fetchRekenings(page = 1) {
             total: payload?.total ?? 0,
         };
     } catch {
+        if (reqSeq !== rekeningsFetchSeq) return;
         listError.value = 'Gagal memuat daftar rekening anggaran.';
         toast.error(listError.value);
     } finally {
-        loading.value = false;
+        if (reqSeq === rekeningsFetchSeq) {
+            loading.value = false;
+        }
     }
 }
 
 async function fetchSubActivities(unitId) {
+    const reqSeq = ++subActivitiesFetchSeq;
     if (!unitId) {
         subActivities.value = [];
         return;
@@ -104,11 +113,15 @@ async function fetchSubActivities(unitId) {
         const res = await window.axios.get('/api/v1/budget-management/sub-activities', {
             params: { unit_kerja_id: unitId },
         });
+        if (reqSeq !== subActivitiesFetchSeq) return;
         subActivities.value = res.data?.data ?? [];
     } catch {
+        if (reqSeq !== subActivitiesFetchSeq) return;
         subActivities.value = [];
     } finally {
-        loadingSubActivities.value = false;
+        if (reqSeq === subActivitiesFetchSeq) {
+            loadingSubActivities.value = false;
+        }
     }
 }
 

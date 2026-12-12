@@ -1,4 +1,4 @@
-import { reactive, ref, watch, onBeforeUnmount } from 'vue';
+import { reactive, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { router } from '@inertiajs/vue3';
 
 /**
@@ -169,6 +169,41 @@ export function useTableQuery(options = {}) {
         });
         executeQuery({ replace: true });
     }
+
+    function syncStateFromUrl() {
+        if (typeof window === 'undefined') return;
+        const urlParams = new URLSearchParams(window.location.search);
+        suppressWatch = true;
+        state.search = urlParams.get('search') ?? '';
+        state.page = Math.max(1, Number(urlParams.get('page') ?? 1) || 1);
+        state.per_page = Math.max(1, Number(urlParams.get('per_page') ?? initialPerPage) || initialPerPage);
+        filterKeys.forEach((key) => {
+            state.filters[key] = urlParams.get(key) ?? initialFilters[key] ?? '';
+        });
+        Promise.resolve().then(() => {
+            suppressWatch = false;
+        });
+    }
+
+    function handlePopState() {
+        if (typeof onFetch === 'function') {
+            syncStateFromUrl();
+            executeQuery({ replace: true });
+        }
+    }
+
+    onMounted(() => {
+        if (typeof window !== 'undefined' && typeof onFetch === 'function') {
+            window.addEventListener('popstate', handlePopState);
+        }
+    });
+
+    onBeforeUnmount(() => {
+        if (typeof window !== 'undefined' && typeof onFetch === 'function') {
+            window.removeEventListener('popstate', handlePopState);
+        }
+        if (searchTimer) clearTimeout(searchTimer);
+    });
 
     return {
         state,

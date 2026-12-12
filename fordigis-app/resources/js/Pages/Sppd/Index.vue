@@ -89,12 +89,16 @@ function validateDateRange() {
   return true;
 }
 
+let sppdFetchSeq = 0;
+
 async function fetchReport(pageNumber = 1) {
   if (!validateDateRange()) return;
 
+  const reqSeq = ++sppdFetchSeq;
   loading.value = true;
   try {
     const res = await sppdService.getSppdReport(buildActiveParams({ page: pageNumber, per_page: 15 }));
+    if (reqSeq !== sppdFetchSeq) return;
     const report = res.report || {};
     rows.value = report.data ?? [];
     pagination.value = {
@@ -105,9 +109,12 @@ async function fetchReport(pageNumber = 1) {
     kpi.value = res.kpi || kpi.value;
     subKegiatanOptions.value = res.sub_kegiatan_options || [];
   } catch (err) {
+    if (reqSeq !== sppdFetchSeq) return;
     filterError.value = err.response?.data?.message || 'Gagal memuat laporan rekap SPPD.';
   } finally {
-    loading.value = false;
+    if (reqSeq === sppdFetchSeq) {
+      loading.value = false;
+    }
   }
 }
 

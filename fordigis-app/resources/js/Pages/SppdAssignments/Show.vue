@@ -33,6 +33,7 @@ const assignment = ref(null);
 const convertDialogRef = ref(null);
 const sppdRekeningOptions = ref([]);
 const converting = ref(false);
+const openingConvertModal = ref(false);
 const convertForm = ref({
   anggaran_rekening_id: '',
   bulan_anggaran: new Date().getMonth() + 1,
@@ -64,6 +65,8 @@ async function fetchDetail() {
 }
 
 async function openConvertModal() {
+  if (openingConvertModal.value) return;
+  openingConvertModal.value = true;
   try {
     const subs = await budgetService.getSubActivitiesByUnit(assignment.value.unit_kerja_id, {
       include_kecamatan_sppd: 1,
@@ -87,9 +90,13 @@ async function openConvertModal() {
     } else if (allRek.length > 0) {
       convertForm.value.anggaran_rekening_id = allRek[0].id;
     }
-    convertDialogRef.value?.showModal();
+    if (!convertDialogRef.value?.open) {
+      convertDialogRef.value?.showModal();
+    }
   } catch {
     toast.error('Gagal memuat daftar rekening SPPD.');
+  } finally {
+    openingConvertModal.value = false;
   }
 }
 
@@ -143,7 +150,7 @@ onMounted(fetchDetail);
           <Link v-if="canMutateAssignment && !isLocked" :href="route('sppd-assignments.edit', assignment.id)">
             <GovButton size="sm" variant="secondary"><Pencil class="w-3.5 h-3.5 mr-1" /> Edit</GovButton>
           </Link>
-          <GovButton v-if="canMutateAssignment && !assignment.kuitansi_id" size="sm" @click="openConvertModal">
+          <GovButton v-if="canMutateAssignment && !assignment.kuitansi_id" size="sm" :loading="openingConvertModal" :disabled="openingConvertModal" @click="openConvertModal">
             <FileCheck2 class="w-3.5 h-3.5 mr-1" /> Jadikan Kuitansi SPJ
           </GovButton>
         </div>

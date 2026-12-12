@@ -385,7 +385,7 @@ async function handleSaveChanges(andResubmit = false) {
         // Hapus file baru dari state checklist agar retry submit tidak memicu duplikasi SHA-256
         checklistItems.value.forEach((doc) => {
             doc.file = null;
-            doc.fileName = '';
+            doc.file_name = null;
         });
 
         if (andResubmit) {

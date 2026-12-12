@@ -31,7 +31,8 @@ watch(
         } else if (el.open) {
             el.close();
         }
-    }
+    },
+    { immediate: true }
 );
 
 function handleNativeCancel(event) {
@@ -70,11 +71,15 @@ const loadingContext = ref(false);
 const activeMonth = computed(() => Number(rakContext.value?.active_system_month || currentMonthFallback));
 
 onMounted(async () => {
-    units.value = await budgetService.getUnits();
-    if (isUnitScoped.value && currentUser.value?.unit_kerja_id) {
-        selectedUnitId.value = currentUser.value.unit_kerja_id;
-    } else if (units.value.length === 1) {
-        selectedUnitId.value = units.value[0].id;
+    try {
+        units.value = await budgetService.getUnits();
+        if (isUnitScoped.value && currentUser.value?.unit_kerja_id) {
+            selectedUnitId.value = currentUser.value.unit_kerja_id;
+        } else if (units.value.length === 1) {
+            selectedUnitId.value = units.value[0].id;
+        }
+    } catch {
+        units.value = [];
     }
 });
 
@@ -88,14 +93,19 @@ watch(selectedUnitId, async (newVal) => {
     rakContext.value = null;
 
     if (newVal) {
-        const subs = await budgetService.getSubActivitiesByUnit(newVal, {
-            for_input: 1,
-            include_kecamatan_sppd: 1,
-        });
-        if (reqId !== unitReqSeq) return;
-        subActivities.value = subs;
-        if (subActivities.value.length === 1) {
-            selectedSubActivityId.value = subActivities.value[0].id;
+        try {
+            const subs = await budgetService.getSubActivitiesByUnit(newVal, {
+                for_input: 1,
+                include_kecamatan_sppd: 1,
+            });
+            if (reqId !== unitReqSeq) return;
+            subActivities.value = subs;
+            if (subActivities.value.length === 1) {
+                selectedSubActivityId.value = subActivities.value[0].id;
+            }
+        } catch {
+            if (reqId !== unitReqSeq) return;
+            subActivities.value = [];
         }
     } else {
         subActivities.value = [];
@@ -108,7 +118,7 @@ watch(selectedSubActivityId, (newVal) => {
     rakContext.value = null;
 
     if (newVal) {
-        const found = subActivities.value.find(s => String(s.id) === String(newVal) || s.code === newVal);
+        const found = subActivities.value.find(s => String(s.id) === String(newVal));
         accounts.value = found ? (found.rekening || []) : [];
     } else {
         accounts.value = [];

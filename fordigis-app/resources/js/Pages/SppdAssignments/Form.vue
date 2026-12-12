@@ -115,6 +115,8 @@ async function runConflictCheck() {
   }
 }
 
+let conflictDebounceTimer = null;
+
 watch(
   () => [
     form.value.tanggal_berangkat,
@@ -122,7 +124,10 @@ watch(
     form.value.peserta.map((p) => p.pegawai_id).join(','),
   ],
   () => {
-    runConflictCheck();
+    if (conflictDebounceTimer) clearTimeout(conflictDebounceTimer);
+    conflictDebounceTimer = setTimeout(() => {
+      runConflictCheck();
+    }, 300);
   }
 );
 
@@ -363,7 +368,7 @@ onMounted(loadInitialData);
             </div>
             <div>
               <label for="sppd-tgl-kembali" class="block text-xs font-medium text-ink-secondary mb-1">Tanggal Kembali <span class="text-semantic-danger">*</span></label>
-              <input id="sppd-tgl-kembali" v-model="form.tanggal_kembali" type="date" required :disabled="isLockedByKuitansi" class="w-full h-9 px-3 text-xs font-mono bg-canvas border border-hairline rounded-lg text-ink" />
+              <input id="sppd-tgl-kembali" v-model="form.tanggal_kembali" type="date" :min="form.tanggal_berangkat || undefined" required :disabled="isLockedByKuitansi" class="w-full h-9 px-3 text-xs font-mono bg-canvas border border-hairline rounded-lg text-ink" />
               <p v-if="formErrors.tanggal_kembali" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.tanggal_kembali[0] || formErrors.tanggal_kembali }}</p>
             </div>
           </div>

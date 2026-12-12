@@ -67,6 +67,21 @@ const formattedPegawaiOptions = computed(() =>
     }))
 );
 
+function optionsForRow(row) {
+    const base = formattedPegawaiOptions.value;
+    if (!row?.pegawai_id) return base;
+    if (base.some((o) => String(o.id) === String(row.pegawai_id))) return base;
+    const selected = pegawaiOptions.value.find((p) => String(p.id) === String(row.pegawai_id));
+    if (!selected) return base;
+    return [
+        {
+            id: selected.id,
+            label: `${selected.nama} (${selected.nip || (selected.status_kepegawaian === 'NON_ASN' ? 'Non-ASN' : '-')})`,
+        },
+        ...base,
+    ];
+}
+
 const filteredPegawaiOptions = computed(() => {
     const q = pegawaiSearch.value.trim().toLowerCase();
     if (!q) return pegawaiOptions.value;
@@ -77,6 +92,16 @@ const filteredPegawaiOptions = computed(() => {
             (p.jabatan && p.jabatan.toLowerCase().includes(q))
     );
 });
+
+watch(
+    () => props.groupPhoto,
+    (newPhoto) => {
+        if (!newPhoto && groupPhotoPreviewUrl.value) {
+            URL.revokeObjectURL(groupPhotoPreviewUrl.value);
+            groupPhotoPreviewUrl.value = null;
+        }
+    }
+);
 
 const activeGroupPhotoPreview = computed(() => {
     if (groupPhotoPreviewUrl.value) return groupPhotoPreviewUrl.value;
@@ -315,7 +340,7 @@ onBeforeUnmount(() => {
                             class="w-full h-8 px-2.5 text-xs bg-surface border border-hairline rounded-lg text-ink focus:ring-2 focus:ring-accent focus:border-accent"
                         >
                             <option value="">{{ loadingPegawai ? 'Memuat...' : '-- Pilih Pegawai --' }}</option>
-                            <option v-for="p in formattedPegawaiOptions" :key="p.id" :value="p.id">
+                            <option v-for="p in optionsForRow(row)" :key="p.id" :value="p.id">
                                 {{ p.label }}
                             </option>
                         </select>

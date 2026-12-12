@@ -36,10 +36,14 @@ const statusVariant = (status) => {
   return 'neutral';
 };
 
+let fetchAssignmentsSeq = 0;
+
 async function fetchAssignments(params) {
+  const reqSeq = ++fetchAssignmentsSeq;
   errorMsg.value = '';
   try {
     const res = await sppdAssignmentService.list(params);
+    if (reqSeq !== fetchAssignmentsSeq) return;
     const total = res.total ?? 0;
     const lastPage = res.last_page ?? 1;
     const currentPage = res.current_page ?? 1;
@@ -60,6 +64,7 @@ async function fetchAssignments(params) {
       per_page: res.per_page ?? params.per_page ?? 15,
     };
   } catch {
+    if (reqSeq !== fetchAssignmentsSeq) return;
     errorMsg.value = 'Gagal memuat daftar penugasan SPPD.';
     toast.error(errorMsg.value);
   }

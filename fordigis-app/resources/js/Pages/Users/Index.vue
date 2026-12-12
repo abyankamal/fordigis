@@ -81,7 +81,11 @@ async function fetchUnits() {
     }
 }
 
+let usersFetchSeq = 0;
+let subActivitiesFetchSeq = 0;
+
 async function fetchUsers() {
+    const reqSeq = ++usersFetchSeq;
     loading.value = true;
     try {
         const params = {};
@@ -90,15 +94,20 @@ async function fetchUsers() {
         if (filterRole.value) params.role = filterRole.value;
 
         const res = await window.axios.get('/api/v1/users', { params });
+        if (reqSeq !== usersFetchSeq) return;
         users.value = res.data?.data ?? [];
     } catch {
+        if (reqSeq !== usersFetchSeq) return;
         toast.error('Gagal memuat daftar pengguna.');
     } finally {
-        loading.value = false;
+        if (reqSeq === usersFetchSeq) {
+            loading.value = false;
+        }
     }
 }
 
 async function fetchSubActivities(unitId) {
+    const reqSeq = ++subActivitiesFetchSeq;
     if (!unitId) {
         subActivities.value = [];
         return;
@@ -108,14 +117,18 @@ async function fetchSubActivities(unitId) {
         const res = await window.axios.get('/api/v1/users/sub-activities-options', {
             params: { unit_kerja_id: unitId },
         });
+        if (reqSeq !== subActivitiesFetchSeq) return;
         const items = res.data?.data ?? [];
         subActivities.value = items;
         const validCodes = new Set(items.map((item) => item.kode_sub_kegiatan));
         form.value.sub_kegiatan_codes = (form.value.sub_kegiatan_codes || []).filter((code) => validCodes.has(code));
     } catch {
+        if (reqSeq !== subActivitiesFetchSeq) return;
         subActivities.value = [];
     } finally {
-        loadingSubActivities.value = false;
+        if (reqSeq === subActivitiesFetchSeq) {
+            loadingSubActivities.value = false;
+        }
     }
 }
 

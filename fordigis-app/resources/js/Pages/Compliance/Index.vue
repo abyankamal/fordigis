@@ -63,21 +63,28 @@ const sbmForm = ref({
 });
 const isSavingSbm = ref(false);
 
+let loadDataSeq = 0;
+
 async function loadData() {
+    const reqSeq = ++loadDataSeq;
     loading.value = true;
     try {
         const [data, docs] = await Promise.all([
             complianceService.getOverview(tahunAnggaran.value),
             complianceService.getBundleDocuments(),
         ]);
+        if (reqSeq !== loadDataSeq) return;
         settings.value = data.settings || [];
         taxRates.value = data.tax_rates || [];
         sbmItems.value = data.sbm_items || [];
         bundleDocs.value = docs || [];
     } catch (err) {
+        if (reqSeq !== loadDataSeq) return;
         toast.error('Gagal Memuat Data', err.response?.data?.message || 'Tidak dapat memuat pengaturan kepatuhan.');
     } finally {
-        loading.value = false;
+        if (reqSeq === loadDataSeq) {
+            loading.value = false;
+        }
     }
 }
 
@@ -198,8 +205,11 @@ async function handleCreateBundleDoc() {
     }
 }
 
+const busyBundleDocId = ref(null);
+
 async function handleToggleBundleDocField(doc, field) {
-    if (!isPpk.value) return;
+    if (!isPpk.value || busyBundleDocId.value === doc.id) return;
+    busyBundleDocId.value = doc.id;
     try {
         const res = await complianceService.updateBundleDocument(doc.id, {
             [field]: !doc[field],
@@ -212,6 +222,8 @@ async function handleToggleBundleDocField(doc, field) {
         toast.success('Diperbarui', 'Aturan dokumen bundel berhasil diperbarui.');
     } catch (err) {
         toast.error('Gagal', err?.response?.data?.message || 'Gagal memperbarui aturan dokumen.');
+    } finally {
+        busyBundleDocId.value = null;
     }
 }
 
@@ -221,10 +233,12 @@ function startEditDocName(doc) {
 }
 
 async function saveEditDocName(doc) {
+    if (busyBundleDocId.value === doc.id) return;
     if (!editingDocName.value?.trim()) {
         toast.error('Validasi', 'Nama dokumen tidak boleh kosong.');
         return;
     }
+    busyBundleDocId.value = doc.id;
     try {
         const res = await complianceService.updateBundleDocument(doc.id, {
             nama_dokumen: editingDocName.value.trim(),
@@ -238,6 +252,8 @@ async function saveEditDocName(doc) {
         toast.success('Diperbarui', 'Nama dokumen berhasil diperbarui.');
     } catch (err) {
         toast.error('Gagal', err?.response?.data?.message || 'Gagal memperbarui nama dokumen.');
+    } finally {
+        busyBundleDocId.value = null;
     }
 }
 

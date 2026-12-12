@@ -294,6 +294,7 @@ async function handleSubmitDraft(andSubmit = true) {
         const validItems = (form.value.items || []).filter(
             (item) => String(item.nama_barang || '').trim() !== '' && Number(item.volume || 0) * Number(item.harga_satuan || 0) > 0,
         );
+        const itemsToPersist = validItems.length > 0 ? validItems : form.value.items;
         const result = await receiptService.validateDraft({
             anggaran_rekening_id: budgetContext.value.account.id,
             bulan_anggaran: budgetContext.value.month,
@@ -304,7 +305,7 @@ async function handleSubmitDraft(andSubmit = true) {
             golongan_asn: categoryCode.value === 'B.3' ? form.value.golongan_asn : null,
             is_sewa_kendaraan: categoryCode.value === 'B.4' ? form.value.is_sewa_kendaraan : false,
             is_pkp: ['B.1', 'B.5', 'B.6'].includes(categoryCode.value) ? form.value.is_pkp : true,
-            items: validItems.length > 0 ? validItems : form.value.items,
+            items: itemsToPersist,
         });
         validationResult.value = result;
 
@@ -333,7 +334,7 @@ async function handleSubmitDraft(andSubmit = true) {
         );
         formData.append('uraian_belanja', form.value.uraian_belanja || 'Belanja Kuitansi');
 
-        form.value.items.forEach((item, index) => {
+        itemsToPersist.forEach((item, index) => {
             formData.append(`items[${index}][nama_barang]`, item.nama_barang || 'Barang Belanja');
             formData.append(`items[${index}][volume]`, item.volume || 1);
             formData.append(`items[${index}][satuan]`, item.satuan || 'Pcs');

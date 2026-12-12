@@ -48,30 +48,45 @@ const filteredRekeningOptions = computed(() => {
   );
 });
 
+let masterListFetchSeq = 0;
+let rekeningOptionsFetchSeq = 0;
+
 async function fetchMasterList() {
+  const reqSeq = ++masterListFetchSeq;
   loading.value = true;
   try {
     const params = {};
     if (searchQuery.value.trim()) params.search = searchQuery.value.trim();
     if (filterStatus.value !== '') params.is_active = filterStatus.value;
-    posList.value = await rekapBelanjaOperasiService.getMasterList(params);
+    const data = await rekapBelanjaOperasiService.getMasterList(params);
+    if (reqSeq !== masterListFetchSeq) return;
+    posList.value = data;
   } catch {
+    if (reqSeq !== masterListFetchSeq) return;
     toast.error('Gagal memuat daftar Master Rekap Belanja Operasi.');
   } finally {
-    loading.value = false;
+    if (reqSeq === masterListFetchSeq) {
+      loading.value = false;
+    }
   }
 }
 
 async function fetchRekeningOptions(excludeId = null) {
+  const reqSeq = ++rekeningOptionsFetchSeq;
   loadingOptions.value = true;
   try {
     const params = {};
     if (excludeId) params.exclude_master_rekap_id = excludeId;
-    rekeningOptions.value = await rekapBelanjaOperasiService.getRekeningOptions(params);
+    const data = await rekapBelanjaOperasiService.getRekeningOptions(params);
+    if (reqSeq !== rekeningOptionsFetchSeq) return;
+    rekeningOptions.value = data;
   } catch {
+    if (reqSeq !== rekeningOptionsFetchSeq) return;
     rekeningOptions.value = [];
   } finally {
-    loadingOptions.value = false;
+    if (reqSeq === rekeningOptionsFetchSeq) {
+      loadingOptions.value = false;
+    }
   }
 }
 

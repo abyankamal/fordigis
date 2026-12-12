@@ -169,6 +169,8 @@ async function loadBundles() {
 }
 
 async function openCreateModal() {
+    newBundleForm.value.selected_kuitansi_ids = [];
+    newBundleForm.value.nomor_spp_sipd = '';
     if (isKelurahanBpp.value) {
         newBundleForm.value.jenis_bundel = 'LPJ_BPP';
     } else {
@@ -208,6 +210,7 @@ async function handleCreateBundle() {
         });
         showCreateModal.value = false;
         newBundleForm.value.selected_kuitansi_ids = [];
+        newBundleForm.value.nomor_spp_sipd = '';
         await loadBundles();
         toast.success('Bundel Dibuat', res.message || 'Bundel berhasil dibuat.');
     } catch (err) {
@@ -270,14 +273,24 @@ const showSoftWarningModal = ref(false);
 const softWarningBundle = ref(null);
 const softWarningMissingDocs = ref([]);
 const isSubmittingSoftWarning = ref(false);
+const loadingSubmitPpkId = ref(null);
+
+function safeExternalUrl(url) {
+    const s = String(url || '').trim();
+    return /^https:\/\//i.test(s) ? s : '#';
+}
 
 async function openSubmitPpkModal(bundle) {
+    if (loadingSubmitPpkId.value === bundle.id) return;
+    loadingSubmitPpkId.value = bundle.id;
     let targetBundle = bundle;
     try {
         const fresh = await settlementService.getBundleDetail(bundle.id);
         if (fresh) targetBundle = fresh;
     } catch {
         // Fallback ke state lokal jika fetch detail gagal
+    } finally {
+        loadingSubmitPpkId.value = null;
     }
 
     const checklist = targetBundle.checklist_bagian_a || [];
@@ -550,8 +563,8 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                 {{ bundle.jenis || bundle.jenis_bundel }}
                             </span>
                             <h2 class="text-sm font-bold text-ink">{{ bundle.nomor_spp || bundle.nomor_bundel }}</h2>
-                            <GovBadge :variant="BUNDLE_STATUS_VARIANTS[bundle.status || bundle.status_bundel]">
-                                {{ BUNDLE_STATUS_LABELS[bundle.status || bundle.status_bundel] }}
+                            <GovBadge :variant="BUNDLE_STATUS_VARIANTS[bundle.status || bundle.status_bundel] || 'neutral'">
+                                {{ BUNDLE_STATUS_LABELS[bundle.status || bundle.status_bundel] || (bundle.status || bundle.status_bundel || '-') }}
                             </GovBadge>
                         </div>
                         <p class="text-xs text-ink-muted mt-1">
@@ -599,7 +612,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                                 LINK EKSTERNAL
                                             </span>
                                             <a
-                                                :href="doc.uploaded_file.source_type === 'LINK' ? doc.uploaded_file.external_url : doc.uploaded_file.preview_url"
+                                                :href="doc.uploaded_file.source_type === 'LINK' ? safeExternalUrl(doc.uploaded_file.external_url) : doc.uploaded_file.preview_url"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="text-xs font-semibold text-accent hover:underline truncate max-w-[150px]"
@@ -721,6 +734,8 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                 v-if="canCreateBundle"
                                 variant="primary"
                                 size="sm"
+                                :loading="loadingSubmitPpkId === bundle.id"
+                                :disabled="loadingSubmitPpkId === bundle.id"
                                 @click="openSubmitPpkModal(bundle)"
                             >
                                 Ajukan ke PPK

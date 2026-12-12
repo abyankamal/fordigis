@@ -71,21 +71,27 @@ watch(
     }
 );
 
+let detailReqSeq = 0;
+
 async function fetchReceiptDetail(id) {
+    const reqSeq = ++detailReqSeq;
     isLoading.value = true;
     errorMessage.value = '';
     try {
         const res = await receiptService.getReceipt(id);
+        if (reqSeq !== detailReqSeq || !props.show) return;
         if (res?.success) {
             receipt.value = res.data;
         } else {
             errorMessage.value = res?.message || 'Gagal mengambil detail kuitansi.';
         }
     } catch (err) {
-        console.error('Fetch receipt detail error:', err);
+        if (reqSeq !== detailReqSeq || !props.show) return;
         errorMessage.value = err.response?.data?.error?.message || err.response?.data?.message || 'Terjadi kesalahan jaringan.';
     } finally {
-        isLoading.value = false;
+        if (reqSeq === detailReqSeq) {
+            isLoading.value = false;
+        }
     }
 }
 
@@ -93,9 +99,9 @@ function closeDrawer() {
     emit('close');
 }
 
-// Penanganan tombol ESC untuk menutup drawer
+// Penanganan tombol ESC untuk menutup drawer (abaikan jika ada dialog konfirmasi terbuka di atasnya)
 function handleKeyDown(e) {
-    if (e.key === 'Escape' && props.show) {
+    if (e.key === 'Escape' && props.show && !document.querySelector('dialog[open]')) {
         closeDrawer();
     }
 }

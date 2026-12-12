@@ -91,22 +91,31 @@ function buildFilterParams() {
   return params;
 }
 
+let reportFetchSeq = 0;
+let drilldownFetchSeq = 0;
+
 async function fetchReport() {
+  const reqSeq = ++reportFetchSeq;
   loading.value = true;
   try {
     const data = await rekapBelanjaOperasiService.getReport(buildFilterParams());
+    if (reqSeq !== reportFetchSeq) return;
     summary.value = data.summary ?? summary.value;
     rows.value = data.rows ?? [];
     posOptions.value = data.filters?.pos_options ?? [];
     unitOptions.value = data.filters?.unit_options ?? [];
   } catch (err) {
+    if (reqSeq !== reportFetchSeq) return;
     toast.error(err?.response?.data?.message || 'Gagal memuat laporan Rekap Belanja Operasi.');
   } finally {
-    loading.value = false;
+    if (reqSeq === reportFetchSeq) {
+      loading.value = false;
+    }
   }
 }
 
 async function openDrilldown(row) {
+  const reqSeq = ++drilldownFetchSeq;
   selectedPos.value = row;
   drilldownTab.value = 'rekening';
   drilldownLoading.value = true;
@@ -118,11 +127,16 @@ async function openDrilldown(row) {
       ...buildFilterParams(),
       pos_key: row.pos_key,
     };
-    drilldownData.value = await rekapBelanjaOperasiService.getDrilldown(params);
+    const data = await rekapBelanjaOperasiService.getDrilldown(params);
+    if (reqSeq !== drilldownFetchSeq) return;
+    drilldownData.value = data;
   } catch (err) {
+    if (reqSeq !== drilldownFetchSeq) return;
     toast.error(err?.response?.data?.message || 'Gagal memuat rincian pos rekap.');
   } finally {
-    drilldownLoading.value = false;
+    if (reqSeq === drilldownFetchSeq) {
+      drilldownLoading.value = false;
+    }
   }
 }
 

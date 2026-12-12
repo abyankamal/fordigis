@@ -250,12 +250,12 @@
 5. Tambahkan loading/disabled guard & perbaikan dialog: `Bundles/Index.vue` (`Ajukan ke PPK`, reset `selected_kuitansi_ids` & `nomor_spp_sipd`, validasi `https://` pada `external_url`, fallback badge, warning/paginasi >100), `SppdAssignments/Show.vue` (`openConvertModal`), `SppdAssignments/Form.vue` (debounce `runConflictCheck` 300ms + `:min`), `Compliance/Index.vue` & `Pegawai/Index.vue` (toggle/save guard), `ReceiptDetailDrawer.vue` (abaikan `Escape` saat ada `<dialog open>` di atasnya, hapus `console.error`), `RevisionDrawer.vue` (blokir close saat `loading`), dan `Receipts/Edit.vue` (`doc.file_name = null`).
 
 **Acceptance criteria:**
-- [ ] Klik/filter cepat tidak menimpa state tabel atau drawer dengan respons API yang lebih lambat.
-- [ ] Sub-kegiatan dengan kode kembar antara Kelurahan & Kecamatan tetap dapat dipilih di `RAKSelectorModal`.
-- [ ] Seluruh tombol aksi kritis kebal *double-click*.
+- [x] Klik/filter cepat tidak menimpa state tabel atau drawer dengan respons API yang lebih lambat.
+- [x] Sub-kegiatan dengan kode kembar antara Kelurahan & Kecamatan tetap dapat dipilih di `RAKSelectorModal`.
+- [x] Seluruh tombol aksi kritis kebal *double-click*.
 
 **Verification:**
-- [ ] `cd fordigis-app && npm run build`
+- [x] `cd fordigis-app && npm run build`
 
 **Dependencies:** Task 1, Task 4  
 **Files likely touched:**
