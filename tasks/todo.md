@@ -280,12 +280,12 @@
 5. `Utils/receiptChecklist.js`: normalisasi kode kategori (`B1_ATK` -> `B.1`) dan samakan fallback `applyCukupKuitansiMode()` dengan `VerificationService::resolveEffectiveRequiredItemIds()`.
 
 **Acceptance criteria:**
-- [ ] `formatRupiah(-0.1)` menghasilkan `"Rp 0"`, bukan `"Rp -0"`.
-- [ ] `formatTanggalIndo('2026-06-15')` menampilkan `15 Juni 2026` di semua zona waktu browser (WIB/WITA/WIT).
-- [ ] Aturan checklist mode Cukup Kuitansi di frontend 100% sinkron dengan backend.
+- [x] `formatRupiah(-0.1)` menghasilkan `"Rp 0"`, bukan `"Rp -0"`.
+- [x] `formatTanggalIndo('2026-06-15')` menampilkan `15 Juni 2026` di semua zona waktu browser (WIB/WITA/WIT).
+- [x] Aturan checklist mode Cukup Kuitansi di frontend 100% sinkron dengan backend.
 
 **Verification:**
-- [ ] `cd fordigis-app && npm run build`
+- [x] `cd fordigis-app && npm run build`
 
 **Dependencies:** Task 9  
 **Files likely touched:**
@@ -295,7 +295,7 @@
 ---
 
 ## Checkpoint 4: Verifikasi Phase 4
-- [ ] `cd fordigis-app && npm run build` berhasil tanpa error/warning baru
+- [x] `cd fordigis-app && npm run build` berhasil tanpa error/warning baru
 
 ---
 

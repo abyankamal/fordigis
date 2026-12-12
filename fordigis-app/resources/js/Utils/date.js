@@ -3,11 +3,12 @@
  * @returns {string}
  */
 export function todayLocalIso() {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(new Date());
 }
 
 /**
@@ -24,7 +25,7 @@ export function formatTanggalIndo(date, withTime = false) {
         const trimmed = date.trim();
         if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
             const [y, m, day] = trimmed.split('-').map(Number);
-            d = new Date(y, m - 1, day);
+            d = new Date(Date.UTC(y, m - 1, day, 12, 0, 0));
         } else {
             // Normalisasi "YYYY-MM-DD HH:mm:ss" untuk kompatibilitas Safari/WebKit
             const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(trimmed)
@@ -39,6 +40,7 @@ export function formatTanggalIndo(date, withTime = false) {
     if (isNaN(d.getTime())) return '-';
 
     const options = {
+        timeZone: 'Asia/Jakarta',
         day: 'numeric',
         month: 'long',
         year: 'numeric',

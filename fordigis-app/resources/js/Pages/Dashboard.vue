@@ -325,7 +325,7 @@ function handleGatekeeperSelected(context) {
                 <!-- Kolom 1 & 2: Alokasi RAK 12 Bulan -->
                 <div class="xl:col-span-2">
                     <GovCard
-                        title="Distribusi RAK 12 Bulan (Tahun Anggaran 2026)"
+                        :title="`Distribusi RAK 12 Bulan (Tahun Anggaran ${dashboardData.meta?.fiscal_year || new Date().getFullYear()})`"
                         subtitle="Prinsip carry-over: sisa pagu bulan lalu dapat dibawa, pagu bulan depan terkunci"
                         :no-padding="true"
                     >
@@ -424,7 +424,7 @@ function handleGatekeeperSelected(context) {
 
                     <GovCard
                         v-else
-                        title="Pagu Unit Organisasi (6 Unit)"
+                        :title="`Pagu Unit Organisasi (${dashboardData.units?.length || 0} Unit)`"
                         subtitle="Realisasi penyerapan per unit kerja"
                     >
                         <div class="space-y-3">

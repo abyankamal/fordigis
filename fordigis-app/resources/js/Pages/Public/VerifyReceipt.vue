@@ -162,7 +162,7 @@ const props = defineProps({
         <!-- Footer -->
         <footer class="py-4 text-center text-xs text-ink-muted">
             FORDIGIS Kecamatan Tarogong Kidul<br/>
-            Kecamatan Tarogong Kidul &amp; 5 Kelurahan · Kabupaten Garut © 2026
+            Kecamatan Tarogong Kidul &amp; 5 Kelurahan · Kabupaten Garut © {{ new Date().getFullYear() }}
         </footer>
     </div>
 </template>

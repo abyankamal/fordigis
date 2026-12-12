@@ -472,7 +472,7 @@ async function handleSubmitDraft(andSubmit = true) {
                                 {{ budgetContext.unit?.name }}
                             </h2>
                             <span class="text-xs bg-accent-soft text-accent px-2 py-0.5 rounded border border-accent-border font-mono">
-                                Alokasi Bln {{ budgetContext.month }} - {{ budgetContext.monthName }} 2026
+                                Alokasi Bln {{ budgetContext.month }} - {{ budgetContext.monthName }} {{ (form.tanggal_bukti || '').slice(0, 4) || new Date().getFullYear() }}
                             </span>
                             <GovButton
                                 v-if="!savedReceiptId"
@@ -497,7 +497,7 @@ async function handleSubmitDraft(andSubmit = true) {
                         <div class="text-xl font-semibold text-semantic-success font-mono tabular-nums">
                             {{ formatRupiah(budgetContext.rakContext?.sisa_dapat_digunakan) }}
                         </div>
-                        <span class="text-xs text-ink-muted">Sisa pagu rekening tahun 2026</span>
+                        <span class="text-xs text-ink-muted">Sisa pagu rekening tahun {{ (form.tanggal_bukti || '').slice(0, 4) || new Date().getFullYear() }}</span>
                     </div>
                 </div>
             </div>

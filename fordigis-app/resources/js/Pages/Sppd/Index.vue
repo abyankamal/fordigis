@@ -61,10 +61,11 @@ const statusOptions = [
   { value: 'REVISI_MAYOR', label: 'Revisi Mayor / Ditolak' },
   { value: 'LOLOS_VERIFIKASI', label: 'Lolos Verifikasi' },
   { value: 'DIBUNDEL', label: 'Dibundel' },
+  { value: 'SELESAI_SP2D', label: 'Selesai SP2D' },
 ];
 
 function getStatusBadgeVariant(status) {
-  if (['LOLOS_VERIFIKASI', 'DIBUNDEL'].includes(status)) return 'success';
+  if (['LOLOS_VERIFIKASI', 'DIBUNDEL', 'SELESAI_SP2D'].includes(status)) return 'success';
   if (['REVISI_MINOR', 'MENUNGGU_PPTK', 'MENUNGGU_LURAH', 'MENUNGGU_VERIFIKASI'].includes(status)) return 'warning';
   if (['REVISI_MAYOR', 'DITOLAK'].includes(status)) return 'danger';
   return 'neutral';

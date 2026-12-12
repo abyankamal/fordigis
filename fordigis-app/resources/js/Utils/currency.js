@@ -9,7 +9,8 @@ export function formatRupiah(value, withPrefix = true) {
         return withPrefix ? 'Rp 0' : '0';
     }
 
-    const num = Math.round(Number(value));
+    const rounded = Math.round(Number(value));
+    const num = Object.is(rounded, -0) ? 0 : rounded;
     const formatted = new Intl.NumberFormat('id-ID').format(num);
 
     return withPrefix ? `Rp ${formatted}` : formatted;
@@ -23,7 +24,11 @@ export function formatRupiah(value, withPrefix = true) {
 export function parseRupiah(value) {
     if (typeof value === 'number') return value;
     if (!value) return 0;
-    const cleanStr = value.toString().replace(/[^0-9]/g, '');
+    const trimmed = value.toString().trim();
+    if (/^\d+\.\d{1,2}$/.test(trimmed)) {
+        return Math.round(Number(trimmed));
+    }
+    const cleanStr = trimmed.replace(/[^0-9]/g, '');
     return cleanStr ? parseInt(cleanStr, 10) : 0;
 }
 
