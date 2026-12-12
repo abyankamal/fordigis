@@ -9,6 +9,7 @@ use App\Models\Kuitansi;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Throwable;
 
@@ -89,11 +90,11 @@ class VerificationApiController extends Controller
     {
         $validated = $request->validate([
             'action' => ['required', 'string', 'in:VERIFIED,LOLOS_VERIFIKASI,REVISION_MINOR,REVISI_MINOR,REVISION_MAJOR,REVISI_MAYOR,DITOLAK'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'checklist_results' => ['nullable', 'array'],
             'checklist_results.*.item_id' => ['required', 'integer'],
             'checklist_results.*.status' => ['required', 'string', 'in:SESUAI,TIDAK_SESUAI,BELUM_DIPERIKSA'],
-            'checklist_results.*.notes' => ['nullable', 'string'],
+            'checklist_results.*.notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $user = $request->user();
@@ -127,6 +128,13 @@ class VerificationApiController extends Controller
                 'Kuitansi tidak ditemukan.',
                 null,
                 404
+            );
+        } catch (ValidationException $e) {
+            return $this->errorResponse(
+                'SPPD_SCHEDULE_CONFLICT',
+                $e->getMessage(),
+                $e->errors(),
+                422
             );
         } catch (InvalidArgumentException $e) {
             return $this->errorResponse(

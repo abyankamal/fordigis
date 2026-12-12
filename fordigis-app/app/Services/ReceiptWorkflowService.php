@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\BudgetReservationServiceInterface;
+use App\Exceptions\ForbiddenActionException;
 use App\Models\Kuitansi;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -282,7 +283,7 @@ class ReceiptWorkflowService
             $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($kuitansiId, lockForUpdate: true);
 
             if ($actor !== null && (int) $kuitansi->user_id !== (int) $actor->id) {
-                throw new InvalidArgumentException('Hanya pembuat kuitansi yang dapat menarik kembali kuitansi ini ke DRAFT.');
+                throw new ForbiddenActionException('Hanya pembuat kuitansi yang dapat menarik kembali kuitansi ini ke DRAFT.');
             }
 
             if (! in_array($kuitansi->status, ['MENUNGGU_PPTK', 'MENUNGGU_LURAH', 'MENUNGGU_VERIFIKASI'], true)) {

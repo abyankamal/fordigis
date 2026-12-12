@@ -408,7 +408,7 @@ class BudgetApiController extends Controller
             $first = $items->first();
 
             return [
-                'id' => $first->kode_sub_kegiatan, // ID subkegiatan untuk selector
+                'id' => $first->unit_kerja_id.'|'.$first->kode_sub_kegiatan, // ID komposit unit + subkegiatan agar tidak kolisi lintas unit
                 'unit_id' => $first->unit_kerja_id,
                 'code' => $first->kode_sub_kegiatan,
                 'name' => $first->nama_sub_kegiatan,
@@ -448,7 +448,7 @@ class BudgetApiController extends Controller
             return $this->errorResponse('FORBIDDEN', 'Anda tidak memiliki hak akses untuk melihat RAK rekening ini.', null, 403);
         }
 
-        $month = (int) ($request->input('month', date('n')));
+        $month = $request->filled('month') ? (int) $request->input('month') : (int) date('n');
 
         try {
             $data = $this->budgetService->getPopupAllocationData((string) $rekeningId, $month);

@@ -8,8 +8,10 @@ use App\Models\MasterDokumenBundel;
 use App\Models\MasterSbmItem;
 use App\Models\MasterTarifPajak;
 use App\Models\PengaturanKepatuhan;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class MasterComplianceApiController extends Controller
 {
@@ -24,7 +26,7 @@ class MasterComplianceApiController extends Controller
             return $forbidden;
         }
 
-        $tahun = (int) $request->input('tahun_anggaran', date('Y'));
+        $tahun = $request->filled('tahun_anggaran') ? (int) $request->input('tahun_anggaran') : (int) date('Y');
 
         return $this->successResponse([
             'tahun_anggaran' => $tahun,
@@ -169,6 +171,12 @@ class MasterComplianceApiController extends Controller
             return $this->errorResponse('FORBIDDEN', 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengatur dokumen bundel.', null, 403);
         }
 
+        if ($request->filled('kode_dokumen')) {
+            $request->merge([
+                'kode_dokumen' => strtoupper(trim((string) $request->input('kode_dokumen'))),
+            ]);
+        }
+
         $validated = $request->validate([
             'jenis_bundel' => ['required', 'string', 'in:SPP_GU,SPP_TU,SPP_LS,LPJ_BPP'],
             'kode_dokumen' => ['nullable', 'string', 'max:40', 'regex:/^[A-Z0-9_-]+$/'],
@@ -177,29 +185,44 @@ class MasterComplianceApiController extends Controller
         ]);
 
         $jenis = $validated['jenis_bundel'];
-        $kode = ! empty($validated['kode_dokumen'])
-            ? strtoupper(trim($validated['kode_dokumen']))
-            : $this->generateNextBundleDocumentCode($jenis);
 
-        $exists = MasterDokumenBundel::where('jenis_bundel', $jenis)
-            ->where('kode_dokumen', $kode)
-            ->exists();
+        try {
+            $doc = DB::transaction(function () use ($jenis, $validated, $user): MasterDokumenBundel|JsonResponse {
+                if (DB::getDriverName() === 'pgsql') {
+                    DB::statement('SELECT pg_advisory_xact_lock(hashtext(?))', ['bundle_doc:'.$jenis]);
+                }
 
-        if ($exists) {
-            return $this->errorResponse('DUPLICATE_CODE', "Kode dokumen {$kode} sudah terdaftar pada {$jenis}.", null, 422);
+                $kode = ! empty($validated['kode_dokumen'])
+                    ? $validated['kode_dokumen']
+                    : $this->generateNextBundleDocumentCode($jenis);
+
+                $exists = MasterDokumenBundel::where('jenis_bundel', $jenis)
+                    ->where('kode_dokumen', $kode)
+                    ->exists();
+
+                if ($exists) {
+                    return $this->errorResponse('DUPLICATE_CODE', "Kode dokumen {$kode} sudah terdaftar pada {$jenis}.", null, 422);
+                }
+
+                $nextUrutan = ((int) MasterDokumenBundel::where('jenis_bundel', $jenis)->max('urutan')) + 1;
+
+                return MasterDokumenBundel::create([
+                    'jenis_bundel' => $jenis,
+                    'kode_dokumen' => $kode,
+                    'nama_dokumen' => trim($validated['nama_dokumen']),
+                    'is_required' => $validated['is_required'] ?? true,
+                    'is_active' => true,
+                    'urutan' => $nextUrutan,
+                    'updated_by' => $user->id,
+                ]);
+            });
+        } catch (UniqueConstraintViolationException) {
+            return $this->errorResponse('DUPLICATE_CODE', 'Kode dokumen sudah terdaftar pada jenis bundel ini.', null, 422);
         }
 
-        $nextUrutan = ((int) MasterDokumenBundel::where('jenis_bundel', $jenis)->max('urutan')) + 1;
-
-        $doc = MasterDokumenBundel::create([
-            'jenis_bundel' => $jenis,
-            'kode_dokumen' => $kode,
-            'nama_dokumen' => trim($validated['nama_dokumen']),
-            'is_required' => $validated['is_required'] ?? true,
-            'is_active' => true,
-            'urutan' => $nextUrutan,
-            'updated_by' => $user->id,
-        ]);
+        if ($doc instanceof JsonResponse) {
+            return $doc;
+        }
 
         return $this->successResponse($doc, 'Dokumen bundel berhasil ditambahkan.', 201);
     }

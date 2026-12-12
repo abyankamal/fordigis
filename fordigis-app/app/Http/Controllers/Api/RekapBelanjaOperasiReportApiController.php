@@ -29,10 +29,7 @@ class RekapBelanjaOperasiReportApiController extends Controller
         try {
             $data = $this->reportService->getReport($request->user(), $filters);
         } catch (\InvalidArgumentException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+            return $this->errorResponse('INVALID_FILTER', $e->getMessage(), null, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         return $this->successResponse($data, 'Rekap belanja operasi berhasil diambil');
@@ -55,10 +52,7 @@ class RekapBelanjaOperasiReportApiController extends Controller
                 (string) $request->input('pos_key')
             );
         } catch (\InvalidArgumentException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+            return $this->errorResponse('INVALID_FILTER', $e->getMessage(), null, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         return $this->successResponse($data, 'Rincian pos rekap belanja operasi berhasil diambil');
@@ -79,10 +73,7 @@ class RekapBelanjaOperasiReportApiController extends Controller
 
             return $this->exportService->streamXlsxExport($request->user(), $filters);
         } catch (\InvalidArgumentException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+            return $this->errorResponse('INVALID_FILTER', $e->getMessage(), null, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
     }
 

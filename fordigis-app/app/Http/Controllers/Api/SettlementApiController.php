@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Contracts\SettlementServiceInterface;
+use App\Exceptions\ForbiddenActionException;
 use App\Exceptions\PaguOverlimitException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponseTrait;
@@ -105,10 +106,10 @@ class SettlementApiController extends Controller
             return $this->successResponse(null, 'Kuitansi berhasil dikeluarkan dari bundel SPJ');
         } catch (ModelNotFoundException) {
             return $this->errorResponse('BUNDLE_NOT_FOUND', 'Bundel SPJ tidak ditemukan.', null, 404);
+        } catch (ForbiddenActionException $e) {
+            return $this->errorResponse('FORBIDDEN', $e->getMessage(), null, 403);
         } catch (InvalidArgumentException $e) {
-            $statusCode = str_contains($e->getMessage(), 'tidak berwenang') ? 403 : 422;
-
-            return $this->errorResponse('UNBUNDLE_FAILED', $e->getMessage(), null, $statusCode);
+            return $this->errorResponse('UNBUNDLE_FAILED', $e->getMessage(), null, 422);
         } catch (Throwable $e) {
             return $this->serverErrorResponse('UNBUNDLE_ERROR', $e);
         }
@@ -130,10 +131,10 @@ class SettlementApiController extends Controller
             return $this->successResponse($bundle, 'Bundel SPJ berhasil diajukan ke PPK untuk pemeriksaan Bagian A');
         } catch (ModelNotFoundException) {
             return $this->errorResponse('BUNDLE_NOT_FOUND', 'Bundel SPJ tidak ditemukan.', null, 404);
+        } catch (ForbiddenActionException $e) {
+            return $this->errorResponse('FORBIDDEN', $e->getMessage(), null, 403);
         } catch (InvalidArgumentException $e) {
-            $statusCode = str_contains($e->getMessage(), 'tidak berwenang') ? 403 : 422;
-
-            return $this->errorResponse('SUBMIT_PPK_FAILED', $e->getMessage(), null, $statusCode);
+            return $this->errorResponse('SUBMIT_PPK_FAILED', $e->getMessage(), null, 422);
         } catch (Throwable $e) {
             return $this->serverErrorResponse('SUBMIT_PPK_ERROR', $e);
         }
@@ -272,10 +273,10 @@ class SettlementApiController extends Controller
             return $this->successResponse($uploaded, $message);
         } catch (ModelNotFoundException) {
             return $this->errorResponse('BUNDLE_NOT_FOUND', 'Bundel SPJ tidak ditemukan.', null, 404);
+        } catch (ForbiddenActionException $e) {
+            return $this->errorResponse('FORBIDDEN', $e->getMessage(), null, 403);
         } catch (InvalidArgumentException $e) {
-            $statusCode = str_contains($e->getMessage(), 'tidak berwenang') ? 403 : 422;
-
-            return $this->errorResponse('UPLOAD_BUNDLE_DOC_FAILED', $e->getMessage(), null, $statusCode);
+            return $this->errorResponse('UPLOAD_BUNDLE_DOC_FAILED', $e->getMessage(), null, 422);
         } catch (Throwable $e) {
             return $this->serverErrorResponse('UPLOAD_BUNDLE_DOC_ERROR', $e);
         }
@@ -297,10 +298,10 @@ class SettlementApiController extends Controller
             return $this->successResponse(null, 'Dokumen bundel berhasil dihapus.');
         } catch (ModelNotFoundException) {
             return $this->errorResponse('DOCUMENT_NOT_FOUND', 'Bundel atau dokumen tidak ditemukan.', null, 404);
+        } catch (ForbiddenActionException $e) {
+            return $this->errorResponse('FORBIDDEN', $e->getMessage(), null, 403);
         } catch (InvalidArgumentException $e) {
-            $statusCode = str_contains($e->getMessage(), 'tidak berwenang') ? 403 : 422;
-
-            return $this->errorResponse('DELETE_BUNDLE_DOC_FAILED', $e->getMessage(), null, $statusCode);
+            return $this->errorResponse('DELETE_BUNDLE_DOC_FAILED', $e->getMessage(), null, 422);
         } catch (Throwable $e) {
             return $this->serverErrorResponse('DELETE_BUNDLE_DOC_ERROR', $e);
         }
@@ -318,8 +319,10 @@ class SettlementApiController extends Controller
 
         try {
             $doc = $this->settlementService->getBundleDocumentForPreview($id, $kodeDokumen, $user);
-        } catch (InvalidArgumentException $e) {
+        } catch (ForbiddenActionException $e) {
             abort(403, $e->getMessage());
+        } catch (InvalidArgumentException $e) {
+            abort(422, $e->getMessage());
         } catch (ModelNotFoundException) {
             abort(404, 'Dokumen bundel tidak ditemukan.');
         }

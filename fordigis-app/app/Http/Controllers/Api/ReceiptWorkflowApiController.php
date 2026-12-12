@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\ForbiddenActionException;
 use App\Exceptions\PaguOverlimitException;
 use App\Http\Controllers\Api\Concerns\AuthorizesOperatorReceipt;
 use App\Http\Controllers\Controller;
@@ -45,6 +46,8 @@ class ReceiptWorkflowApiController extends Controller
             ], 'Kuitansi revisi minor berhasil dikirim ulang ke Verifikator');
         } catch (ValidationException $e) {
             return $this->errorResponse('SPPD_SCHEDULE_CONFLICT', $e->getMessage(), $e->errors(), 422);
+        } catch (ForbiddenActionException $e) {
+            return $this->errorResponse('FORBIDDEN', $e->getMessage(), null, 403);
         } catch (InvalidArgumentException $e) {
             return $this->errorResponse('INVALID_RECEIPT_STATE', $e->getMessage(), null, 422);
         } catch (Throwable $e) {
@@ -79,6 +82,8 @@ class ReceiptWorkflowApiController extends Controller
                 'nomor_kuitansi' => $updated->nomor_kuitansi,
                 'status' => $updated->status,
             ], 'Kuitansi berhasil ditarik kembali ke DRAFT dan pagu anggaran telah dipulihkan');
+        } catch (ForbiddenActionException $e) {
+            return $this->errorResponse('FORBIDDEN', $e->getMessage(), null, 403);
         } catch (InvalidArgumentException $e) {
             return $this->errorResponse('INVALID_RECEIPT_STATE', $e->getMessage(), null, 422);
         } catch (Throwable $e) {
@@ -122,6 +127,8 @@ class ReceiptWorkflowApiController extends Controller
             return $this->errorResponse('PAGU_OVERLIMIT', $e->getMessage(), null, 422);
         } catch (ValidationException $e) {
             return $this->errorResponse('SPPD_SCHEDULE_CONFLICT', $e->getMessage(), $e->errors(), 422);
+        } catch (ForbiddenActionException $e) {
+            return $this->errorResponse('FORBIDDEN', $e->getMessage(), null, 403);
         } catch (InvalidArgumentException $e) {
             return $this->errorResponse('INVALID_RECEIPT_STATE', $e->getMessage(), null, 422);
         } catch (Throwable $e) {

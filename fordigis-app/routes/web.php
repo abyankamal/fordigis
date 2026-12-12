@@ -58,12 +58,12 @@ Route::middleware('auth')->group(function () {
         ->name('control-sheet.download-pdf');
 
     Route::get('/receipts/{kuitansiId}/attachments/{attachmentId}/preview', [ReceiptAttachmentController::class, 'preview'])
-        ->whereNumber('attachmentId')
+        ->where('attachmentId', '[0-9]{1,18}')
         ->middleware('permission:kuitansi.view')
         ->name('receipts.attachments.preview');
 
     Route::get('/sppd/photo/{kuitansiId}/{pesertaId?}', [SppdPhotoController::class, 'preview'])
-        ->whereNumber('pesertaId')
+        ->where('pesertaId', '[0-9]{1,18}')
         ->middleware('permission:kuitansi.view')
         ->name('sppd.photo.preview');
 
@@ -78,15 +78,15 @@ Route::middleware('auth')->group(function () {
         ->middleware('permission:kuitansi.create|kuitansi.edit')
         ->name('sppd-assignments.create');
     Route::get('/sppd-assignments/{id}', [SppdAssignmentController::class, 'show'])
-        ->whereNumber('id')
+        ->where('id', '[0-9]{1,18}')
         ->middleware('permission:kuitansi.view')
         ->name('sppd-assignments.show');
     Route::get('/sppd-assignments/{id}/edit', [SppdAssignmentController::class, 'edit'])
-        ->whereNumber('id')
+        ->where('id', '[0-9]{1,18}')
         ->middleware('permission:kuitansi.edit')
         ->name('sppd-assignments.edit');
     Route::get('/sppd-assignments/{id}/pdf', [SppdAssignmentController::class, 'pdf'])
-        ->whereNumber('id')
+        ->where('id', '[0-9]{1,18}')
         ->middleware('permission:kuitansi.view')
         ->name('sppd-assignments.pdf');
 

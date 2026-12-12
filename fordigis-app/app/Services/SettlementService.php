@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Contracts\BudgetReservationServiceInterface;
 use App\Contracts\SettlementServiceInterface;
+use App\Exceptions\ForbiddenActionException;
 use App\Models\Kuitansi;
 use App\Models\MasterDokumenBundel;
 use App\Models\PengajuanSpj;
@@ -882,7 +883,7 @@ class SettlementService implements SettlementServiceInterface
     private function assertCanAccessUnitBundle(?User $actor, PengajuanSpj $bundle, string $message): void
     {
         if ($actor && ! $actor->isSkpdWide() && ($actor->unit_kerja_id === null || (int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id)) {
-            throw new InvalidArgumentException($message);
+            throw new ForbiddenActionException($message);
         }
     }
 
@@ -892,7 +893,7 @@ class SettlementService implements SettlementServiceInterface
 
         if ($actor && $bundle->jenis_bundel === 'LPJ_BPP'
             && ($actor->unit_kerja_id === null || (int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id)) {
-            throw new InvalidArgumentException('Bundel LPJ_BPP hanya dapat diubah oleh BPP Kelurahan pemilik bundel.');
+            throw new ForbiddenActionException('Bundel LPJ_BPP hanya dapat diubah oleh BPP Kelurahan pemilik bundel.');
         }
     }
 

@@ -76,7 +76,14 @@ class SppdAssignmentApiController extends Controller
 
             return $this->successResponse($assignment, 'Penugasan SPPD berhasil dibuat', 201);
         } catch (ValidationException $e) {
-            return $this->errorResponse('SPPD_SCHEDULE_CONFLICT', $e->getMessage(), $e->errors(), 422);
+            $errors = $e->errors();
+            $errorCode = (array_key_exists('sppd_peserta', $errors) || array_key_exists('peserta', $errors))
+                ? 'SPPD_SCHEDULE_CONFLICT'
+                : 'VALIDATION_ERROR';
+
+            return $this->errorResponse($errorCode, $e->getMessage(), $errors, 422);
+        } catch (InvalidArgumentException $e) {
+            return $this->errorResponse('VALIDATION_ERROR', $e->getMessage(), null, 422);
         }
     }
 

@@ -100,14 +100,14 @@
 9. `UserManagementApiController` & `RekapBelanjaOperasiReportApiController`: seragamkan respons JSON error menggunakan `ApiResponseTrait::errorResponse()`.
 
 **Acceptance criteria:**
-- [ ] `REVISI_MINOR` bentrok SPPD saat verifikasi mengembalikan HTTP 422 `SPPD_SCHEDULE_CONFLICT`.
-- [ ] `BudgetApiController::subActivities()` menghasilkan `id` unik per `unit_kerja_id|kode_sub_kegiatan`.
-- [ ] Parameter `?month=` atau `?tahun_anggaran=` kosong memakai nilai default, bukan `0`.
-- [ ] ID numerik >18 digit di route mengembalikan 404, bukan HTTP 500.
-- [ ] Seluruh error API memiliki format `error.code` konsisten.
+- [x] `REVISI_MINOR` bentrok SPPD saat verifikasi mengembalikan HTTP 422 `SPPD_SCHEDULE_CONFLICT`.
+- [x] `BudgetApiController::subActivities()` menghasilkan `id` unik per `unit_kerja_id|kode_sub_kegiatan`.
+- [x] Parameter `?month=` atau `?tahun_anggaran=` kosong memakai nilai default, bukan `0`.
+- [x] ID numerik >18 digit di route mengembalikan 404, bukan HTTP 500.
+- [x] Seluruh error API memiliki format `error.code` konsisten.
 
 **Verification:**
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Api/ tests/Feature/ComplianceSettingsApiTest.php tests/Feature/Settlement/ tests/Feature/Receipt/`
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Api/ tests/Feature/ComplianceSettingsApiTest.php tests/Feature/Settlement/ tests/Feature/Receipt/`
 
 **Dependencies:** Task 1, Task 3  
 **Files likely touched:**
@@ -118,8 +118,8 @@
 ---
 
 ## Checkpoint 1: Verifikasi Phase 1
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact` (`0 failed`)
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact` (`0 failed`)
 
 ---
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\ApiResponseTrait;
 use App\Models\AnggaranAuditLog;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
@@ -27,6 +28,8 @@ use Illuminate\Validation\ValidationException;
 
 class UserManagementApiController extends Controller
 {
+    use ApiResponseTrait;
+
     /**
      * Menampilkan daftar seluruh pengguna beserta unit kerja dan penugasan PPTK.
      */
@@ -201,24 +204,14 @@ class UserManagementApiController extends Controller
         if ($user->id === $request->user()->id
             && ($validated['role'] !== $user->role || (int) $validated['unit_kerja_id'] !== (int) $user->unit_kerja_id)
         ) {
-            return response()->json([
-                'success' => false,
-                'error' => [
-                    'message' => 'Anda tidak dapat mengubah peran atau unit kerja akun Anda sendiri.',
-                ],
-            ], 422);
+            return $this->errorResponse('SELF_DEMOTION_FORBIDDEN', 'Anda tidak dapat mengubah peran atau unit kerja akun Anda sendiri.', null, 422);
         }
 
         return DB::transaction(function () use ($user, $validated, $subKegiatanCodes, $hasSubKegiatanCodes) {
             [$lockedUser, $remainingAdmins] = $this->lockTargetAndAdmins((int) $user->id);
 
             if ($lockedUser->isVerifierSkpdRole() && ! in_array($validated['role'], ['VERIFIKATOR', 'SEKMAT'], true) && $remainingAdmins === 0) {
-                return response()->json([
-                    'success' => false,
-                    'error' => [
-                        'message' => 'Tidak dapat menurunkan peran administrator terakhir (VERIFIKATOR/SEKMAT).',
-                    ],
-                ], 422);
+                return $this->errorResponse('LAST_ADMIN_FORBIDDEN', 'Tidak dapat menurunkan peran administrator terakhir (VERIFIKATOR/SEKMAT).', null, 422);
             }
 
             $unitChanged = (int) $validated['unit_kerja_id'] !== (int) $lockedUser->unit_kerja_id;
@@ -285,12 +278,7 @@ class UserManagementApiController extends Controller
         $user = User::findOrFail($id);
 
         if ($user->id === $request->user()->id) {
-            return response()->json([
-                'success' => false,
-                'error' => [
-                    'message' => 'Anda tidak dapat menghapus akun Anda sendiri.',
-                ],
-            ], 422);
+            return $this->errorResponse('SELF_DELETE_FORBIDDEN', 'Anda tidak dapat menghapus akun Anda sendiri.', null, 422);
         }
 
         $result = DB::transaction(function () use ($user) {
@@ -329,12 +317,7 @@ class UserManagementApiController extends Controller
         });
 
         if ($result === 'LAST_ADMIN') {
-            return response()->json([
-                'success' => false,
-                'error' => [
-                    'message' => 'Tidak dapat menghapus administrator terakhir (VERIFIKATOR/SEKMAT).',
-                ],
-            ], 422);
+            return $this->errorResponse('LAST_ADMIN_FORBIDDEN', 'Tidak dapat menghapus administrator terakhir (VERIFIKATOR/SEKMAT).', null, 422);
         }
 
         if ($result !== 'DELETED') {

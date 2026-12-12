@@ -61,7 +61,7 @@ Route::prefix('v1')->group(function () {
             Route::delete('{id}', [ReceiptApiController::class, 'destroy'])
                 ->middleware('permission:kuitansi.delete');
             Route::delete('{id}/attachments/{attachmentId}', [ReceiptApiController::class, 'deleteAttachment'])
-                ->whereNumber('attachmentId')
+                ->where('attachmentId', '[0-9]{1,18}')
                 ->middleware('permission:kuitansi.edit');
             Route::post('{id}/resubmit-revision', [ReceiptWorkflowApiController::class, 'resubmitRevision'])
                 ->middleware('permission:kuitansi.submit_pptk|kuitansi.edit');
@@ -76,12 +76,12 @@ Route::prefix('v1')->group(function () {
             Route::get('{id}', [ReceiptApiController::class, 'show'])
                 ->middleware('permission:kuitansi.view');
             Route::get('{kuitansiId}/attachments/{attachmentId}/preview', [ReceiptAttachmentController::class, 'preview'])
-                ->whereNumber('attachmentId')
+                ->where('attachmentId', '[0-9]{1,18}')
                 ->middleware('permission:kuitansi.view');
             Route::post('{id}/tax-settlement', [ReceiptApiController::class, 'taxSettlement'])
                 ->middleware('permission:tax_settlement.manage|verification.process_action');
             Route::get('{kuitansiId}/tax-settlement/{pajakId}/preview', [ReceiptAttachmentController::class, 'previewTaxReceipt'])
-                ->whereNumber('pajakId')
+                ->where('pajakId', '[0-9]{1,18}')
                 ->middleware('permission:kuitansi.view');
             Route::get('{id}/history', [ReceiptApiController::class, 'history'])
                 ->middleware('permission:kuitansi.view');
@@ -141,8 +141,8 @@ Route::prefix('v1')->group(function () {
                     Route::get('/', [MasterRekapBelanjaOperasiApiController::class, 'index']);
                     Route::get('rekening-options', [MasterRekapBelanjaOperasiApiController::class, 'rekeningOptions']);
                     Route::post('/', [MasterRekapBelanjaOperasiApiController::class, 'store']);
-                    Route::put('{id}', [MasterRekapBelanjaOperasiApiController::class, 'update'])->whereNumber('id');
-                    Route::delete('{id}', [MasterRekapBelanjaOperasiApiController::class, 'destroy'])->whereNumber('id');
+                    Route::put('{id}', [MasterRekapBelanjaOperasiApiController::class, 'update'])->where('id', '[0-9]{1,18}');
+                    Route::delete('{id}', [MasterRekapBelanjaOperasiApiController::class, 'destroy'])->where('id', '[0-9]{1,18}');
                 });
         });
 
@@ -165,19 +165,19 @@ Route::prefix('v1')->group(function () {
             Route::post('check-conflicts', [SppdAssignmentApiController::class, 'checkConflicts'])
                 ->middleware('permission:kuitansi.create|kuitansi.edit');
             Route::get('{id}', [SppdAssignmentApiController::class, 'show'])
-                ->whereNumber('id')
+                ->where('id', '[0-9]{1,18}')
                 ->middleware('permission:kuitansi.view');
             Route::put('{id}', [SppdAssignmentApiController::class, 'update'])
-                ->whereNumber('id')
+                ->where('id', '[0-9]{1,18}')
                 ->middleware('permission:kuitansi.edit');
             Route::delete('{id}', [SppdAssignmentApiController::class, 'destroy'])
-                ->whereNumber('id')
+                ->where('id', '[0-9]{1,18}')
                 ->middleware('permission:kuitansi.delete');
             Route::post('{id}/convert-kuitansi', [SppdAssignmentApiController::class, 'convertToKuitansi'])
-                ->whereNumber('id')
+                ->where('id', '[0-9]{1,18}')
                 ->middleware('permission:kuitansi.create|kuitansi.edit');
             Route::post('{id}/link-kuitansi', [SppdAssignmentApiController::class, 'linkKuitansi'])
-                ->whereNumber('id')
+                ->where('id', '[0-9]{1,18}')
                 ->middleware('permission:kuitansi.create|kuitansi.edit');
         });
 
@@ -190,10 +190,10 @@ Route::prefix('v1')->group(function () {
             Route::post('/', [PegawaiApiController::class, 'store'])
                 ->middleware('permission:pegawai.manage|user.manage');
             Route::put('{id}', [PegawaiApiController::class, 'update'])
-                ->whereNumber('id')
+                ->where('id', '[0-9]{1,18}')
                 ->middleware('permission:pegawai.manage|user.manage');
             Route::delete('{id}', [PegawaiApiController::class, 'destroy'])
-                ->whereNumber('id')
+                ->where('id', '[0-9]{1,18}')
                 ->middleware('permission:pegawai.manage|user.manage');
         });
 
@@ -201,11 +201,11 @@ Route::prefix('v1')->group(function () {
         Route::prefix('users')->middleware('permission:user.manage')->group(function () {
             Route::get('/', [UserManagementApiController::class, 'index']);
             Route::get('units-profile', [UserManagementApiController::class, 'unitProfiles']);
-            Route::put('units-profile/{unitId}', [UserManagementApiController::class, 'updateUnitProfile'])->whereNumber('unitId');
+            Route::put('units-profile/{unitId}', [UserManagementApiController::class, 'updateUnitProfile'])->where('unitId', '[0-9]{1,18}');
             Route::get('sub-activities-options', [UserManagementApiController::class, 'subActivitiesOptions']);
             Route::post('/', [UserManagementApiController::class, 'store']);
-            Route::put('{id}', [UserManagementApiController::class, 'update'])->whereNumber('id');
-            Route::delete('{id}', [UserManagementApiController::class, 'destroy'])->whereNumber('id');
+            Route::put('{id}', [UserManagementApiController::class, 'update'])->where('id', '[0-9]{1,18}');
+            Route::delete('{id}', [UserManagementApiController::class, 'destroy'])->where('id', '[0-9]{1,18}');
         });
 
         // Budget & Rekening Management Endpoints (SKPD & Kelurahan untuk unit kerjanya)
@@ -213,7 +213,7 @@ Route::prefix('v1')->group(function () {
             Route::get('rekening', [RekeningManagementApiController::class, 'index']);
             Route::get('sub-activities', [RekeningManagementApiController::class, 'subActivities']);
             Route::post('rekening', [RekeningManagementApiController::class, 'store']);
-            Route::put('rekening/{id}', [RekeningManagementApiController::class, 'update'])->whereNumber('id');
+            Route::put('rekening/{id}', [RekeningManagementApiController::class, 'update'])->where('id', '[0-9]{1,18}');
         });
 
         // Pengaturan Kepatuhan, Tarif Pajak, & Master SBM (Eksklusif VERIFIKATOR & SEKMAT Kecamatan)
@@ -226,7 +226,7 @@ Route::prefix('v1')->group(function () {
             Route::post('bundle-documents', [MasterComplianceApiController::class, 'storeBundleDocument'])
                 ->middleware('permission:verification.process_action');
             Route::put('bundle-documents/{id}', [MasterComplianceApiController::class, 'updateBundleDocument'])
-                ->whereNumber('id')
+                ->where('id', '[0-9]{1,18}')
                 ->middleware('permission:verification.process_action');
         });
     });

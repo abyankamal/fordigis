@@ -8,6 +8,7 @@ use App\Models\Pegawai;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class PegawaiApiController extends Controller
@@ -132,7 +133,7 @@ class PegawaiApiController extends Controller
             'nama' => trim($validated['nama']),
             'jabatan' => isset($validated['jabatan']) ? trim($validated['jabatan']) : null,
             'golongan' => isset($validated['golongan']) ? trim($validated['golongan']) : null,
-            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
+            'is_active' => $request->input('is_active') !== null ? $request->boolean('is_active') : true,
         ]);
 
         return $this->successResponse(
@@ -209,7 +210,7 @@ class PegawaiApiController extends Controller
             'golongan' => array_key_exists('golongan', $validated)
                 ? ($validated['golongan'] !== null ? trim($validated['golongan']) : null)
                 : $pegawai->golongan,
-            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $pegawai->is_active,
+            'is_active' => $request->input('is_active') !== null ? $request->boolean('is_active') : $pegawai->is_active,
         ]);
 
         return $this->successResponse(
@@ -228,27 +229,29 @@ class PegawaiApiController extends Controller
             return $forbidden;
         }
 
-        $pegawai = Pegawai::find($id);
-        if (! $pegawai) {
-            return $this->errorResponse('PEGAWAI_NOT_FOUND', 'Data pegawai tidak ditemukan.', null, 404);
-        }
+        return DB::transaction(function () use ($id, $user): JsonResponse {
+            $pegawai = Pegawai::whereKey($id)->lockForUpdate()->first();
+            if (! $pegawai) {
+                return $this->errorResponse('PEGAWAI_NOT_FOUND', 'Data pegawai tidak ditemukan.', null, 404);
+            }
 
-        if (! $user->canInputCrossUnit() && (int) $pegawai->unit_kerja_id !== (int) $user->unit_kerja_id) {
-            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menghapus data pegawai unit kerja lain.', null, 403);
-        }
+            if (! $user->canInputCrossUnit() && (int) $pegawai->unit_kerja_id !== (int) $user->unit_kerja_id) {
+                return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menghapus data pegawai unit kerja lain.', null, 403);
+            }
 
-        if ($pegawai->sppdPeserta()->exists() || $pegawai->sppdAssignmentPeserta()->exists()) {
-            return $this->errorResponse(
-                'PEGAWAI_IN_USE',
-                'Pegawai tidak dapat dihapus karena sudah memiliki riwayat perjalanan dinas (SPPD). Silakan nonaktifkan status pegawai ini.',
-                null,
-                422
-            );
-        }
+            if ($pegawai->sppdPeserta()->exists() || $pegawai->sppdAssignmentPeserta()->exists()) {
+                return $this->errorResponse(
+                    'PEGAWAI_IN_USE',
+                    'Pegawai tidak dapat dihapus karena sudah memiliki riwayat perjalanan dinas (SPPD). Silakan nonaktifkan status pegawai ini.',
+                    null,
+                    422
+                );
+            }
 
-        $pegawai->delete();
+            $pegawai->delete();
 
-        return $this->successResponse(null, 'Data pegawai berhasil dihapus');
+            return $this->successResponse(null, 'Data pegawai berhasil dihapus');
+        });
     }
 
     private function ensureMutateAccess(?User $user): ?JsonResponse

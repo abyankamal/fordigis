@@ -451,6 +451,22 @@ class ReceiptService
                 } else {
                     $this->clearSppdDataWhenNonSppd($kuitansi);
                 }
+
+                $this->auditTrailService->log(
+                    $kuitansi,
+                    'RECEIPT_UPDATED',
+                    $statusLama,
+                    $kuitansi->status,
+                    'Pembaruan data dan/atau lampiran kuitansi',
+                    $actor,
+                    [
+                        'nominal_bruto' => (float) $kuitansi->nominal_bruto,
+                        'nominal_neto' => (float) $kuitansi->nominal_neto,
+                        'bulan_anggaran' => $kuitansi->bulan_anggaran,
+                    ]
+                );
+
+                return $kuitansi->load(['items', 'pajak', 'lampiran', 'rekening', 'unitKerja', 'sppdPeserta.pegawai']);
             } catch (QueryException $e) {
                 $this->cleanupStoredFiles($newlyStoredPaths);
 
@@ -465,22 +481,6 @@ class ReceiptService
                 $this->cleanupStoredFiles($newlyStoredPaths);
                 throw $e;
             }
-
-            $this->auditTrailService->log(
-                $kuitansi,
-                'RECEIPT_UPDATED',
-                $statusLama,
-                $kuitansi->status,
-                'Pembaruan data dan/atau lampiran kuitansi',
-                $actor,
-                [
-                    'nominal_bruto' => (float) $kuitansi->nominal_bruto,
-                    'nominal_neto' => (float) $kuitansi->nominal_neto,
-                    'bulan_anggaran' => $kuitansi->bulan_anggaran,
-                ]
-            );
-
-            return $kuitansi->load(['items', 'pajak', 'lampiran', 'rekening', 'unitKerja', 'sppdPeserta.pegawai']);
         });
     }
 

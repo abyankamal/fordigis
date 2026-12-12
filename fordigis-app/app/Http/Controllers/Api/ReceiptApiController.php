@@ -124,8 +124,8 @@ class ReceiptApiController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.sbm_item_id' => ['nullable', 'integer'],
             'items.*.nama_barang' => ['required', 'string'],
-            'items.*.volume' => ['required', 'numeric', 'min:0.01'],
-            'items.*.harga_satuan' => ['required', 'numeric', 'min:0'],
+            'items.*.volume' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99'],
+            'items.*.harga_satuan' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
         ]);
 
         $user = $request->user();
@@ -411,11 +411,14 @@ class ReceiptApiController extends Controller
                 'kuitansi' => $updated,
             ], 'Kuitansi berhasil diperbarui');
         } catch (ValidationException $e) {
-            $errorCode = array_key_exists('sppd_peserta', $e->errors())
-                ? 'SPPD_SCHEDULE_CONFLICT'
-                : 'VALIDATION_ERROR';
+            $errors = $e->errors();
+            $errorCode = match (true) {
+                array_key_exists('sppd_peserta', $errors) => 'SPPD_SCHEDULE_CONFLICT',
+                array_key_exists('lampiran', $errors) || array_key_exists('attachments', $errors) => 'DUPLICATE_RECEIPT_ATTACHMENT',
+                default => 'VALIDATION_ERROR',
+            };
 
-            return $this->errorResponse($errorCode, $e->getMessage(), $e->errors(), 422);
+            return $this->errorResponse($errorCode, $e->getMessage(), $errors, 422);
         } catch (InvalidArgumentException $e) {
             return $this->errorResponse('INVALID_RECEIPT_STATE', $e->getMessage(), null, 422);
         } catch (Throwable $e) {
