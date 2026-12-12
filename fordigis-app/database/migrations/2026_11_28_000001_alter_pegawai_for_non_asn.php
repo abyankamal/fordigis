@@ -31,6 +31,7 @@ return new class extends Migration
         }
 
         Schema::table('pegawai', function (Blueprint $table) {
+            $table->dropIndex(['status_kepegawaian']);
             $table->dropColumn(['nik', 'status_kepegawaian']);
             $table->string('nip', 30)->nullable(false)->change();
         });

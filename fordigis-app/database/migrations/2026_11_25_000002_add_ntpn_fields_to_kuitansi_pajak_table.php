@@ -43,6 +43,9 @@ return new class extends Migration
                 if (Schema::hasColumn('kuitansi_pajak', 'ntpn_updated_by')) {
                     $table->dropConstrainedForeignId('ntpn_updated_by');
                 }
+                if (Schema::hasColumn('kuitansi_pajak', 'ntpn')) {
+                    $table->dropIndex('idx_kuitansi_pajak_ntpn');
+                }
                 $columns = ['kode_billing', 'ntpn', 'tanggal_setor', 'bukti_setor_path', 'ntpn_updated_at'];
                 foreach ($columns as $col) {
                     if (Schema::hasColumn('kuitansi_pajak', $col)) {

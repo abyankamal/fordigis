@@ -29,6 +29,7 @@ return new class extends Migration
     {
         Schema::table('kuitansi', function (Blueprint $table) {
             $table->dropConstrainedForeignId('verifikator_id');
+            $table->dropUnique(['qr_token']);
             $table->dropColumn(['qr_token', 'tenggat_sla']);
         });
     }

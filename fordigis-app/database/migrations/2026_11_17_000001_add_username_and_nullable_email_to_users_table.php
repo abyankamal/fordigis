@@ -21,6 +21,7 @@ return new class extends Migration
                 $base = ! empty($u->email)
                     ? Str::lower(Str::before($u->email, '@'))
                     : 'user_'.$u->id;
+                $base = Str::substr($base, 0, 50);
 
                 $candidate = $base;
                 $suffix = 1;

@@ -137,12 +137,12 @@
 2. Perbaiki **hanya blok `down()`** pada migrasi `2026_11_25_000002`, `2026_11_28_000001`, `2026_01_01_000021`, dan `2026_12_10_000001` agar rollback di SQLite & PostgreSQL bersih, serta pastikan backfill username `2026_11_17_000001` memotong panjang maksimal 60 karakter.
 
 **Acceptance criteria:**
-- [ ] Migrasi baru berjalan bersih di PostgreSQL maupun SQLite.
-- [ ] `migrate:rollback` berjalan tanpa error index/constraint di SQLite.
+- [x] Migrasi baru berjalan bersih di PostgreSQL maupun SQLite.
+- [x] `migrate:rollback` berjalan tanpa error index/constraint di SQLite.
 
 **Verification:**
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan migrate:fresh --env=testing`
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/BundleNtpnGateTest.php tests/Feature/Security/UserManagementTest.php`
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan migrate:fresh --env=testing`
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/BundleNtpnGateTest.php tests/Feature/Security/UserManagementTest.php`
 
 **Dependencies:** Checkpoint 1  
 **Files likely touched:**
