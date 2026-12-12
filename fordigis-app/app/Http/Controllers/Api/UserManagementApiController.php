@@ -237,13 +237,10 @@ class UserManagementApiController extends Controller
                 $updateData['password'] = Hash::make($validated['password']);
             }
 
-            if ($shouldInvalidateSessions) {
-                $updateData['remember_token'] = Str::random(60);
-            }
-
             $lockedUser->update($updateData);
 
             if ($shouldInvalidateSessions) {
+                $lockedUser->forceFill(['remember_token' => Str::random(60)])->save();
                 DB::table('sessions')->where('user_id', $lockedUser->id)->delete();
             }
 

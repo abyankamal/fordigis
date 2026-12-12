@@ -35,7 +35,15 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $user ? array_merge($user->toArray(), [
+                'user' => $user ? [
+                    'id' => $user->id,
+                    'unit_kerja_id' => $user->unit_kerja_id,
+                    'role' => $user->role,
+                    'name' => $user->name,
+                    'username' => $user->username,
+                    'nip' => $user->nip,
+                    'jabatan' => $user->jabatan,
+                    'email' => $user->email,
                     'unit_kerja' => $user->unitKerja ? [
                         'id' => $user->unitKerja->id,
                         'kode_unit' => $user->unitKerja->kode_unit,
@@ -50,7 +58,7 @@ class HandleInertiaRequests extends Middleware
                     'can_verify_receipt' => $user->canVerifyReceipt(),
                     'is_read_only' => $user->isReadOnlyRole(),
                     'assigned_sub_kegiatans' => $user->isPptkRole() ? $user->getAssignedSubkegiatanCodes() : [],
-                ]) : null,
+                ] : null,
             ],
             'flash' => [
                 'success' => fn () => $this->flashPayload($request, 'success'),

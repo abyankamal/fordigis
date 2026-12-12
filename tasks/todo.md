@@ -41,12 +41,12 @@
 3. Whitelist atribut user di `HandleInertiaRequests::share()` agar relasi Spatie (`roles`, `permissions`) tidak ikut terserialisasi ke frontend, dan hapus pembacaan prop mati `rak_phase` di `GovAppLayout.vue`.
 
 **Acceptance criteria:**
-- [ ] Perubahan password, reset password, atau perubahan peran/unit merotasi `users.remember_token` di database.
-- [ ] `POST /login` membatasi maksimal 20 percobaan per menit per IP.
-- [ ] `page.props.auth.user` tidak lagi mengandung array `roles`/`permissions` Spatie mentah.
+- [x] Perubahan password, reset password, atau perubahan peran/unit merotasi `users.remember_token` di database.
+- [x] `POST /login` membatasi maksimal 20 percobaan per menit per IP.
+- [x] `page.props.auth.user` tidak lagi mengandung array `roles`/`permissions` Spatie mentah.
 
 **Verification:**
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Auth/ tests/Feature/Security/UserManagementTest.php tests/Feature/Security/InertiaUserContextTest.php`
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Auth/ tests/Feature/Security/UserManagementTest.php tests/Feature/Security/InertiaUserContextTest.php`
 
 **Dependencies:** Tidak ada  
 **Files likely touched:**

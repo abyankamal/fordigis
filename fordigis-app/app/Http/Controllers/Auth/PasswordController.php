@@ -23,10 +23,10 @@ class PasswordController extends Controller
         ]);
 
         $user = $request->user();
-        $user->update([
+        $user->forceFill([
             'password' => Hash::make($validated['password']),
             'remember_token' => Str::random(60),
-        ]);
+        ])->save();
 
         DB::table('sessions')
             ->where('user_id', $user->id)

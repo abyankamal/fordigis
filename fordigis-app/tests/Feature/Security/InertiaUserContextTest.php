@@ -65,6 +65,8 @@ class InertiaUserContextTest extends TestCase
             ->where('auth.user.unit_kerja.nama_unit', 'Kelurahan Pataruman')
             ->where('auth.user.unit_kerja.tipe', 'KELURAHAN')
             ->where('auth.user.assigned_sub_kegiatans', [])
+            ->missing('auth.user.roles')
+            ->missing('auth.user.permissions')
         );
     }
 

@@ -223,7 +223,7 @@ function isNavActive(item) {
                         <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/10 text-xs text-white/90 font-medium tabular-nums">
                             <span>TA {{ new Date().getFullYear() }}</span>
                             <span class="text-white/40">·</span>
-                            <span class="text-highlight-border">{{ page.props.rak_phase || 'RAK Perubahan' }}</span>
+                            <span class="text-highlight-border">RAK Perubahan</span>
                         </div>
 
                         <div class="h-6 w-px bg-white/15 hidden md:block"></div>
