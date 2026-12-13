@@ -4,11 +4,13 @@ import { Head, usePage } from '@inertiajs/vue3';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovBadge from '@/Components/UI/GovBadge.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
+import GovModal from '@/Components/UI/GovModal.vue';
+import GovPagination from '@/Components/UI/GovPagination.vue';
 import { sppdService } from '@/Services/sppdService';
 import { budgetService } from '@/Services/budgetService';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
-import { Plus, Search, Pencil, Trash2, X, Users, Power } from 'lucide-vue-next';
+import { Plus, Search, Pencil, Trash2, Users, Power } from 'lucide-vue-next';
 
 const page = usePage();
 const currentUser = computed(() => page.props.auth?.user || {});
@@ -16,7 +18,7 @@ const isSkpdWide = computed(() => Boolean(currentUser.value?.is_skpd_wide) || ['
 
 // State Data
 const pegawaiList = ref([]);
-const pagination = ref({ current_page: 1, last_page: 1, total: 0 });
+const pagination = ref({ current_page: 1, last_page: 1, from: 0, to: 0, total: 0, per_page: 15 });
 const units = ref([]);
 const loading = ref(false);
 
@@ -28,8 +30,8 @@ const filterStatus = ref('');
 const toast = useToast();
 const { confirm } = useConfirm();
 
-// State Modal Form (<dialog>)
-const formDialogRef = ref(null);
+// State Modal Form
+const showFormModal = ref(false);
 const isEditing = ref(false);
 const editingId = ref(null);
 const saving = ref(false);
@@ -83,7 +85,10 @@ async function fetchPegawai(pageNumber = 1) {
     pagination.value = {
       current_page: currentPage,
       last_page: lastPage,
+      from: res.from ?? (rows.length ? (currentPage - 1) * (res.per_page ?? 15) + 1 : 0),
+      to: res.to ?? (currentPage - 1) * (res.per_page ?? 15) + rows.length,
       total,
+      per_page: res.per_page ?? 15,
     };
   } catch {
     if (reqSeq !== pegawaiFetchSeq) return;
@@ -110,7 +115,7 @@ function openCreateModal() {
     unit_kerja_id: isSkpdWide.value ? '' : (currentUser.value?.unit_kerja_id ?? ''),
     is_active: true,
   };
-  formDialogRef.value?.showModal();
+  showFormModal.value = true;
 }
 
 function openEditModal(item) {
@@ -128,11 +133,11 @@ function openEditModal(item) {
     unit_kerja_id: item.unit_kerja_id ?? (isSkpdWide.value ? '' : (currentUser.value?.unit_kerja_id ?? '')),
     is_active: Boolean(item.is_active),
   };
-  formDialogRef.value?.showModal();
+  showFormModal.value = true;
 }
 
 function closeFormModal() {
-  formDialogRef.value?.close();
+  showFormModal.value = false;
 }
 
 async function submitForm() {
@@ -432,50 +437,22 @@ onMounted(async () => {
       </div>
 
       <!-- Pagination Footer -->
-      <div v-if="pagination.last_page > 1" class="px-4 py-3 border-t border-hairline bg-canvas flex items-center justify-between text-xs text-ink-secondary">
-        <span class="tabular-nums">Total {{ pagination.total }} pegawai • Halaman {{ pagination.current_page }} dari {{ pagination.last_page }}</span>
-        <div class="flex items-center gap-2">
-          <GovButton
-            size="sm"
-            variant="secondary"
-            :disabled="pagination.current_page <= 1"
-            @click="fetchPegawai(pagination.current_page - 1)"
-          >
-            Sebelumnya
-          </GovButton>
-          <GovButton
-            size="sm"
-            variant="secondary"
-            :disabled="pagination.current_page >= pagination.last_page"
-            @click="fetchPegawai(pagination.current_page + 1)"
-          >
-            Berikutnya
-          </GovButton>
-        </div>
-      </div>
+      <GovPagination
+        :paginator="pagination"
+        :loading="loading"
+        :per-page-options="[15]"
+        @page-change="fetchPegawai"
+      />
     </div>
 
-    <!-- Modal Tambah / Edit Pegawai (Native <dialog>) -->
-    <dialog
-      ref="formDialogRef"
-      aria-labelledby="pegawai-modal-title"
-      class="sppd-dialog w-full max-w-lg rounded-xl bg-surface text-ink border border-hairline p-0 shadow-floating backdrop:bg-ink/40"
+    <!-- Modal Tambah / Edit Pegawai -->
+    <GovModal
+      :show="showFormModal"
+      :title="isEditing ? 'Edit Data Pegawai' : 'Tambah Pegawai Baru'"
+      max-width="lg"
+      @close="closeFormModal"
     >
-      <div class="px-5 py-3.5 border-b border-hairline flex items-center justify-between">
-        <h2 id="pegawai-modal-title" class="text-sm font-semibold text-ink">
-          {{ isEditing ? 'Edit Data Pegawai' : 'Tambah Pegawai Baru' }}
-        </h2>
-        <button
-          type="button"
-          class="p-2 rounded-md text-ink-muted hover:text-ink hover:bg-raised"
-          aria-label="Tutup modal"
-          @click="closeFormModal"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-
-      <form class="p-5 space-y-3.5" @submit.prevent="submitForm">
+      <form class="space-y-3.5" @submit.prevent="submitForm">
         <div v-if="formErrorGeneral" role="alert" class="p-2.5 rounded-lg bg-semantic-danger-soft border border-semantic-danger-border text-xs text-semantic-danger">
           {{ formErrorGeneral }}
         </div>
@@ -604,17 +581,6 @@ onMounted(async () => {
           </GovButton>
         </div>
       </form>
-    </dialog>
+    </GovModal>
   </GovAppLayout>
 </template>
-
-<style scoped>
-.sppd-dialog:modal {
-  overscroll-behavior: contain;
-}
-
-.sppd-dialog::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-</style>

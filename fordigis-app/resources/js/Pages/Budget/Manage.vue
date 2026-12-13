@@ -6,6 +6,7 @@ import GovBadge from '@/Components/UI/GovBadge.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
 import GovCurrencyInput from '@/Components/UI/GovCurrencyInput.vue';
 import GovModal from '@/Components/UI/GovModal.vue';
+import GovPagination from '@/Components/UI/GovPagination.vue';
 import GovSkeleton from '@/Components/UI/GovSkeleton.vue';
 import { formatRupiah } from '@/Utils/currency';
 import { NAMA_BULAN } from '@/Utils/date';
@@ -20,7 +21,7 @@ const userUnitId = computed(() => currentUser.value?.unit_kerja_id ?? '');
 const categoryOptions = Object.values(BUDGET_CATEGORIES);
 
 const rekenings = ref([]);
-const pagination = ref({ current_page: 1, last_page: 1, total: 0 });
+const pagination = ref({ current_page: 1, last_page: 1, from: 0, to: 0, total: 0, per_page: 15 });
 const units = ref([]);
 const subActivities = ref([]);
 const loading = ref(false);
@@ -89,7 +90,10 @@ async function fetchRekenings(page = 1) {
         pagination.value = {
             current_page: payload?.current_page ?? 1,
             last_page: payload?.last_page ?? 1,
+            from: payload?.from ?? (rekenings.value.length ? ((payload?.current_page ?? 1) - 1) * (payload?.per_page ?? 15) + 1 : 0),
+            to: payload?.to ?? ((payload?.current_page ?? 1) - 1) * (payload?.per_page ?? 15) + rekenings.value.length,
             total: payload?.total ?? 0,
+            per_page: payload?.per_page ?? 15,
         };
     } catch {
         if (reqSeq !== rekeningsFetchSeq) return;
@@ -405,27 +409,12 @@ async function submitEdit() {
                 </div>
 
                 <!-- Pagination -->
-                <div v-if="pagination.last_page > 1" class="px-4 py-3 border-t border-hairline flex items-center justify-between text-xs text-ink-secondary">
-                    <span>Total {{ pagination.total }} rekening • Halaman {{ pagination.current_page }} dari {{ pagination.last_page }}</span>
-                    <div class="flex gap-2">
-                        <GovButton
-                            variant="secondary"
-                            size="sm"
-                            :disabled="pagination.current_page <= 1"
-                            @click="fetchRekenings(pagination.current_page - 1)"
-                        >
-                            Sebelumnya
-                        </GovButton>
-                        <GovButton
-                            variant="secondary"
-                            size="sm"
-                            :disabled="pagination.current_page >= pagination.last_page"
-                            @click="fetchRekenings(pagination.current_page + 1)"
-                        >
-                            Berikutnya
-                        </GovButton>
-                    </div>
-                </div>
+                <GovPagination
+                    :paginator="pagination"
+                    :loading="loading"
+                    :per-page-options="[15]"
+                    @page-change="fetchRekenings"
+                />
             </div>
         </div>
 

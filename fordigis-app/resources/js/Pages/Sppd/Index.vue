@@ -4,6 +4,7 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovBadge from '@/Components/UI/GovBadge.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
+import GovPagination from '@/Components/UI/GovPagination.vue';
 import { sppdService } from '@/Services/sppdService';
 import { budgetService } from '@/Services/budgetService';
 import { STATUS_LABELS } from '@/Constants/workflowStatus';
@@ -15,7 +16,7 @@ const isSkpdWide = computed(() => Boolean(currentUser.value?.is_skpd_wide) || ['
 
 // State Data
 const rows = ref([]);
-const pagination = ref({ current_page: 1, last_page: 1, total: 0 });
+const pagination = ref({ current_page: 1, last_page: 1, from: 0, to: 0, total: 0, per_page: 15 });
 const kpi = ref({
   total_perjalanan: 0,
   total_pegawai_unik: 0,
@@ -105,7 +106,10 @@ async function fetchReport(pageNumber = 1) {
     pagination.value = {
       current_page: report.current_page ?? 1,
       last_page: report.last_page ?? 1,
+      from: report.from ?? (rows.value.length ? ((report.current_page ?? 1) - 1) * (report.per_page ?? 15) + 1 : 0),
+      to: report.to ?? ((report.current_page ?? 1) - 1) * (report.per_page ?? 15) + rows.value.length,
       total: report.total ?? 0,
+      per_page: report.per_page ?? 15,
     };
     kpi.value = res.kpi || kpi.value;
     subKegiatanOptions.value = res.sub_kegiatan_options || [];
@@ -445,27 +449,12 @@ onMounted(async () => {
       </div>
 
       <!-- Pagination Footer -->
-      <div v-if="pagination.last_page > 1" class="px-4 py-3 border-t border-hairline bg-canvas flex items-center justify-between text-xs text-ink-secondary">
-        <span class="tabular-nums">Total {{ pagination.total }} entri • Halaman {{ pagination.current_page }} dari {{ pagination.last_page }}</span>
-        <div class="flex items-center gap-2">
-          <GovButton
-            size="sm"
-            variant="secondary"
-            :disabled="pagination.current_page <= 1"
-            @click="fetchReport(pagination.current_page - 1)"
-          >
-            Sebelumnya
-          </GovButton>
-          <GovButton
-            size="sm"
-            variant="secondary"
-            :disabled="pagination.current_page >= pagination.last_page"
-            @click="fetchReport(pagination.current_page + 1)"
-          >
-            Berikutnya
-          </GovButton>
-        </div>
-      </div>
+      <GovPagination
+        :paginator="pagination"
+        :loading="loading"
+        :per-page-options="[15]"
+        @page-change="fetchReport"
+      />
     </div>
 
     <!-- Lightbox Preview Foto (<dialog>) -->

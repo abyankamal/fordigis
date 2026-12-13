@@ -7,6 +7,7 @@ import GovSkeleton from '@/Components/UI/GovSkeleton.vue';
 import { sppdAssignmentService } from '@/Services/sppdAssignmentService';
 import { sppdService } from '@/Services/sppdService';
 import { budgetService } from '@/Services/budgetService';
+import { filterSppdRekeningOptions } from '@/Utils/rekening';
 import { useToast } from '@/Composables/useToast';
 import { ArrowLeft, Plus, Trash2, AlertTriangle, Lock } from 'lucide-vue-next';
 
@@ -180,20 +181,7 @@ async function loadInitialData() {
       const subs = await budgetService.getSubActivitiesByUnit(targetUnitId, {
         include_kecamatan_sppd: 1,
       });
-      const opts = [];
-      for (const sub of subs) {
-        for (const rek of sub.rekening || []) {
-          const kode = String(rek.code || '');
-          const kat = String(rek.kategori || '').toUpperCase();
-          if (kode.startsWith('5.1.02.04') || ['B.4', 'B4', 'B4_PERJADIN'].includes(kat)) {
-            opts.push({
-              id: rek.id,
-              label: `${kode} - ${rek.name} (${sub.name})`,
-            });
-          }
-        }
-      }
-      sppdRekeningOptions.value = opts;
+      sppdRekeningOptions.value = filterSppdRekeningOptions(subs);
     }
   } catch {
     toast.error('Gagal memuat data penugasan SPPD.');

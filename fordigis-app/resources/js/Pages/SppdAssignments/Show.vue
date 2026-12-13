@@ -4,12 +4,14 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
 import GovBadge from '@/Components/UI/GovBadge.vue';
+import GovModal from '@/Components/UI/GovModal.vue';
 import GovSkeleton from '@/Components/UI/GovSkeleton.vue';
 import { sppdAssignmentService } from '@/Services/sppdAssignmentService';
 import { budgetService } from '@/Services/budgetService';
+import { filterSppdRekeningOptions } from '@/Utils/rekening';
 import { formatRupiah } from '@/Utils/currency';
 import { useToast } from '@/Composables/useToast';
-import { ArrowLeft, Printer, Pencil, FileCheck2, X } from 'lucide-vue-next';
+import { ArrowLeft, Printer, Pencil, FileCheck2 } from 'lucide-vue-next';
 
 const props = defineProps({
   assignmentId: { type: Number, required: true },
@@ -30,7 +32,7 @@ const canMutateAssignment = computed(() => {
 const toast = useToast();
 const loading = ref(true);
 const assignment = ref(null);
-const convertDialogRef = ref(null);
+const showConvertModal = ref(false);
 const sppdRekeningOptions = ref([]);
 const converting = ref(false);
 const openingConvertModal = ref(false);
@@ -71,28 +73,14 @@ async function openConvertModal() {
     const subs = await budgetService.getSubActivitiesByUnit(assignment.value.unit_kerja_id, {
       include_kecamatan_sppd: 1,
     });
-    const allRek = [];
-    for (const sub of subs) {
-      for (const rek of sub.rekening || sub.anggaran_rekening || []) {
-        const kode = String(rek.code || rek.kode_rekening || '');
-        const kat = String(rek.kategori || rek.kategori_belanja || '').toUpperCase();
-        if (kode.startsWith('5.1.02.04') || ['B.4', 'B4', 'B4_PERJADIN'].includes(kat)) {
-          allRek.push({
-            id: rek.id,
-            label: `${kode} - ${rek.name || rek.nama_rekening} (${sub.name || sub.nama_sub_kegiatan})`,
-          });
-        }
-      }
-    }
+    const allRek = filterSppdRekeningOptions(subs);
     sppdRekeningOptions.value = allRek;
     if (assignment.value.anggaran_rekening_id) {
       convertForm.value.anggaran_rekening_id = assignment.value.anggaran_rekening_id;
     } else if (allRek.length > 0) {
       convertForm.value.anggaran_rekening_id = allRek[0].id;
     }
-    if (!convertDialogRef.value?.open) {
-      convertDialogRef.value?.showModal();
-    }
+    showConvertModal.value = true;
   } catch {
     toast.error('Gagal memuat daftar rekening SPPD.');
   } finally {
@@ -105,7 +93,7 @@ async function handleConvert() {
   try {
     const res = await sppdAssignmentService.convertToKuitansi(props.assignmentId, convertForm.value);
     assignment.value = res.data;
-    convertDialogRef.value?.close();
+    showConvertModal.value = false;
     toast.success('Berhasil dikonversi menjadi Kuitansi SPJ.');
   } catch (err) {
     const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal mengonversi ke Kuitansi SPJ.';
@@ -241,14 +229,13 @@ onMounted(fetchDetail);
     </div>
 
     <!-- Modal Konversi ke Kuitansi SPJ -->
-    <dialog ref="convertDialogRef" aria-labelledby="convert-modal-title" class="w-[calc(100vw-2rem)] max-w-md rounded-xl bg-surface text-ink border border-hairline p-0 shadow-floating backdrop:bg-ink/40">
-      <div class="px-5 py-3.5 border-b border-hairline flex items-center justify-between">
-        <h2 id="convert-modal-title" class="text-sm font-semibold text-ink">Konversi ke Kuitansi SPJ</h2>
-        <button type="button" aria-label="Tutup modal" class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1.5 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-raised" @click="convertDialogRef?.close()">
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-      <form class="p-5 space-y-4" @submit.prevent="handleConvert">
+    <GovModal
+      :show="showConvertModal"
+      title="Konversi ke Kuitansi SPJ"
+      max-width="md"
+      @close="showConvertModal = false"
+    >
+      <form class="space-y-4" @submit.prevent="handleConvert">
         <div>
           <label for="conv-rekening" class="block text-xs font-medium text-ink-secondary mb-1">Rekening Perjalanan Dinas (B.4) <span class="text-semantic-danger">*</span></label>
           <select id="conv-rekening" v-model="convertForm.anggaran_rekening_id" required class="w-full h-9 px-3 text-xs bg-canvas border border-hairline rounded-lg text-ink">
@@ -270,10 +257,10 @@ onMounted(fetchDetail);
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
-          <GovButton type="button" variant="secondary" @click="convertDialogRef?.close()">Batal</GovButton>
+          <GovButton type="button" variant="secondary" @click="showConvertModal = false">Batal</GovButton>
           <GovButton type="submit" :disabled="converting">{{ converting ? 'Memproses...' : 'Buat Kuitansi SPJ' }}</GovButton>
         </div>
       </form>
-    </dialog>
+    </GovModal>
   </GovAppLayout>
 </template>

@@ -83,8 +83,7 @@ async function fetchHistory() {
     loadingHistory.value = true;
     try {
         auditHistory.value = await receiptService.getHistory(detail.value.id || props.id);
-    } catch (error) {
-        console.warn('Could not load audit history:', error);
+    } catch {
         auditHistory.value = [];
     } finally {
         loadingHistory.value = false;

@@ -47,7 +47,7 @@ class BudgetConcurrencyTest extends TestCase
         $this->seed(UnitKerjaSeeder::class);
         $this->seed(MasterChecklistSeeder::class);
 
-        $this->unit = UnitKerja::firstOrFail();
+        $this->unit = UnitKerja::orderBy('id')->firstOrFail();
 
         $this->operator = User::factory()->create([
             'unit_kerja_id' => $this->unit->id,

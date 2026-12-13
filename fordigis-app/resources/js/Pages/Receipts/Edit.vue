@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
@@ -13,9 +13,15 @@ import GovBadge from '@/Components/UI/GovBadge.vue';
 import DynamicChecklistTable from '@/Modules/Checklist/DynamicChecklistTable.vue';
 import SppdParticipantsSection from '@/Components/SppdParticipantsSection.vue';
 import { formatRupiah } from '@/Utils/currency';
+import { formatApiError } from '@/Utils/apiError';
 import { getStatusMeta } from '@/Constants/workflowStatus';
 import { normalizeCategoryCode } from '@/Constants/budgetCategories';
 import { receiptService } from '@/Services/receiptService';
+import {
+    appendSppdToFormData,
+    getValidReceiptItems,
+    useReceiptTaxPreview,
+} from '@/Composables/useReceiptForm';
 import { applyCukupKuitansiMode, isCukupKuitansiEligible } from '@/Utils/receiptChecklist';
 
 const props = defineProps({
@@ -27,11 +33,9 @@ const props = defineProps({
 
 const isLoading = ref(true);
 const isSaving = ref(false);
-const isValidatingTax = ref(false);
 const receipt = ref(null);
 const checklistItems = ref([]);
 const existingAttachments = ref([]);
-const validationResult = ref(null);
 
 const form = ref({
     bulan_anggaran: 1,
@@ -184,23 +188,25 @@ const totalNilaiBelanja = computed(() => {
     }, 0);
 });
 
-let taxDebounce = null;
-let taxPreviewRequestId = 0;
-async function refreshTaxPreview() {
-    const validItems = (form.value.items || []).filter(
-        (item) => String(item.nama_barang || '').trim() !== '' && Number(item.volume || 0) * Number(item.harga_satuan || 0) > 0,
-    );
+const {
+    validationResult,
+    isValidatingTax,
+    refreshTaxPreview,
+    scheduleTaxPreview,
+    estimasiPajak,
+} = useReceiptTaxPreview({
+    totalNilaiBelanja,
+    getFallback: () => ({
+        totalPajak: receipt.value?.total_pajak || 0,
+        totalNetto: receipt.value?.nominal_neto ?? totalNilaiBelanja.value,
+    }),
+    getPayload: () => {
+        const validItems = getValidReceiptItems(form.value.items);
+        if (!receipt.value?.anggaran_rekening_id || totalNilaiBelanja.value <= 0 || validItems.length === 0) {
+            return null;
+        }
 
-    if (!receipt.value?.anggaran_rekening_id || totalNilaiBelanja.value <= 0 || validItems.length === 0) {
-        taxPreviewRequestId++;
-        validationResult.value = null;
-        return;
-    }
-
-    const reqId = ++taxPreviewRequestId;
-    isValidatingTax.value = true;
-    try {
-        const res = await receiptService.validateDraft({
+        return {
             anggaran_rekening_id: receipt.value.anggaran_rekening_id,
             bulan_anggaran: form.value.bulan_anggaran,
             tanggal_transaksi: form.value.tanggal_transaksi,
@@ -211,18 +217,9 @@ async function refreshTaxPreview() {
             is_sewa_kendaraan: normalizedCategory.value === 'B.4' ? form.value.is_sewa_kendaraan : false,
             is_pkp: ['B.1', 'B.5', 'B.6'].includes(normalizedCategory.value) ? form.value.is_pkp : true,
             items: validItems,
-        });
-        if (reqId === taxPreviewRequestId) {
-            validationResult.value = res;
-        }
-    } catch {
-        // Biarkan preview tetap aman jika endpoint gagal sementara
-    } finally {
-        if (reqId === taxPreviewRequestId) {
-            isValidatingTax.value = false;
-        }
-    }
-}
+        };
+    },
+});
 
 watch(
     () => [
@@ -236,42 +233,10 @@ watch(
     ],
     () => {
         if (isLoading.value) return;
-        if (taxDebounce) clearTimeout(taxDebounce);
-        taxDebounce = setTimeout(refreshTaxPreview, 300);
+        scheduleTaxPreview();
     },
     { deep: true }
 );
-
-onBeforeUnmount(() => {
-    if (taxDebounce) clearTimeout(taxDebounce);
-});
-
-const estimasiPajak = computed(() => {
-    const tc = validationResult.value?.tax_calculation;
-    if (!tc) {
-        return {
-            ppn: 0,
-            pbjt_mamin: 0,
-            pph21: 0,
-            pph22: 0,
-            pph23: 0,
-            bea_meterai: 0,
-            totalPajak: Number(receipt.value?.total_pajak || 0),
-            totalNetto: Number(receipt.value?.nominal_neto ?? totalNilaiBelanja.value),
-        };
-    }
-
-    return {
-        ppn: Number(tc.ppn || 0),
-        pbjt_mamin: Number(tc.pbjt_mamin || 0),
-        pph21: Number(tc.pph21 || 0),
-        pph22: Number(tc.pph22 || 0),
-        pph23: Number(tc.pph23 || 0),
-        bea_meterai: Number(tc.bea_meterai || 0),
-        totalPajak: Number(tc.total_pajak || 0),
-        totalNetto: Number(tc.nilai_neto ?? totalNilaiBelanja.value),
-    };
-});
 
 function addItemRow() {
     if (isMinorRevision.value) return;
@@ -333,36 +298,15 @@ function buildUpdateFormData() {
         });
 
     if (isSppdCategory.value) {
-        formData.append('sppd_peserta_synced', '1');
-        formData.append('sppd_foto_remove', sppdRemoveGroupPhoto.value ? '1' : '0');
-        if (sppdGroupPhoto.value) {
-            formData.append('sppd_foto', sppdGroupPhoto.value);
-        }
-        sppdPeserta.value.forEach((peserta, idx) => {
-            if (!peserta.pegawai_id) return;
-            formData.append(`sppd_peserta[${idx}][pegawai_id]`, peserta.pegawai_id);
-            formData.append(`sppd_peserta[${idx}][tanggal_berangkat]`, peserta.tanggal_berangkat || form.value.tanggal_transaksi);
-            formData.append(`sppd_peserta[${idx}][tanggal_pulang]`, peserta.tanggal_pulang || peserta.tanggal_berangkat || form.value.tanggal_transaksi);
-            if (peserta.tujuan) {
-                formData.append(`sppd_peserta[${idx}][tujuan]`, peserta.tujuan);
-            }
-            formData.append(`sppd_peserta[${idx}][remove_foto]`, peserta.remove_foto ? '1' : '0');
-            if (peserta.foto) {
-                formData.append(`sppd_peserta[${idx}][foto]`, peserta.foto);
-            }
+        appendSppdToFormData(formData, {
+            sppdPeserta: sppdPeserta.value,
+            sppdGroupPhoto: sppdGroupPhoto.value,
+            sppdRemoveGroupPhoto: sppdRemoveGroupPhoto.value,
+            defaultDate: form.value.tanggal_transaksi,
         });
     }
 
     return formData;
-}
-
-function formatApiError(error) {
-    const data = error.response?.data;
-    const details = data?.error?.details || data?.errors;
-    if (details && typeof details === 'object') {
-        return Object.values(details).flat().join(' ');
-    }
-    return data?.error?.message || data?.message || 'Terjadi kesalahan saat menyimpan perubahan kuitansi.';
 }
 
 async function handleSaveChanges(andResubmit = false) {
@@ -402,7 +346,7 @@ async function handleSaveChanges(andResubmit = false) {
         await loadReceiptData();
         toast.success('Perubahan Disimpan', 'Data dan lampiran kuitansi berhasil diperbarui.');
     } catch (error) {
-        toast.error('Gagal Menyimpan Perubahan', formatApiError(error));
+        toast.error('Gagal Menyimpan Perubahan', formatApiError(error, 'Terjadi kesalahan saat menyimpan perubahan kuitansi.'));
     } finally {
         isSaving.value = false;
     }

@@ -38,11 +38,4 @@ export const sppdAssignmentService = {
         const response = await axios.post(`/api/v1/sppd-assignments/${id}/convert-kuitansi`, payload);
         return response.data;
     },
-
-    async linkKuitansi(id, kuitansiId) {
-        const response = await axios.post(`/api/v1/sppd-assignments/${id}/link-kuitansi`, {
-            kuitansi_id: kuitansiId,
-        });
-        return response.data;
-    },
 };

@@ -11,6 +11,7 @@ import GovSkeleton from '@/Components/UI/GovSkeleton.vue';
 import { settlementService } from '@/Services/settlementService';
 import { receiptService } from '@/Services/receiptService';
 import { formatRupiah } from '@/Utils/currency';
+import { formatApiError } from '@/Utils/apiError';
 import { todayLocalIso } from '@/Utils/date';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
@@ -144,14 +145,6 @@ const newBundleForm = ref({
     nomor_spp_sipd: '',
     selected_kuitansi_ids: [],
 });
-
-function formatApiError(err, fallback) {
-    const data = err.response?.data;
-    if (data?.errors) {
-        return Object.values(data.errors).flat().join(' ');
-    }
-    return data?.error?.message || data?.message || err.message || fallback;
-}
 
 onMounted(async () => {
     await loadBundles();
