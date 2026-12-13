@@ -9,9 +9,9 @@ services:
             - .env
         ports:
             - '127.0.0.1:${APP_PORT:-8088}:80'
-        command: sh -c "mkdir -p storage/app/private storage/fonts storage/logs storage/framework/cache storage/framework/sessions storage/framework/views bootstrap/cache && chown -R www-data:www-data storage bootstrap/cache && exec apache2-foreground"
+        command: sh -c "mkdir -p storage/app/private storage/fonts storage/logs storage/framework/cache storage/framework/sessions storage/framework/views bootstrap/cache && if [ \"$(stat -c '%u' storage/app/private 2>/dev/null)\" != '33' ]; then chown -R www-data:www-data storage/app; fi && chown -R www-data:www-data storage/fonts storage/logs storage/framework bootstrap/cache && exec apache2-foreground"
         volumes:
-            - 'fordigis-storage:/var/www/html/storage/app'
+            - './storage/app:/var/www/html/storage/app'
             - './.env:/var/www/html/.env:ro'
         networks:
             - fordigis
@@ -33,7 +33,7 @@ services:
         user: www-data
         command: php artisan schedule:work
         volumes:
-            - 'fordigis-storage:/var/www/html/storage/app'
+            - './storage/app:/var/www/html/storage/app'
             - './.env:/var/www/html/.env:ro'
         networks:
             - fordigis
@@ -51,7 +51,7 @@ services:
         user: www-data
         command: php artisan queue:work --sleep=3 --tries=3 --max-time=3600
         volumes:
-            - 'fordigis-storage:/var/www/html/storage/app'
+            - './storage/app:/var/www/html/storage/app'
             - './.env:/var/www/html/.env:ro'
         networks:
             - fordigis
@@ -91,6 +91,4 @@ networks:
 
 volumes:
     fordigis-pgsql:
-        driver: local
-    fordigis-storage:
         driver: local

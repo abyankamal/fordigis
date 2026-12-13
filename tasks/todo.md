@@ -14,11 +14,11 @@
 2. Buat file `fordigis-app/.dockerignore` untuk mengecualikan `.env`, `.env.*` (kecuali `!.env.production.example`), `vendor/`, `node_modules/`, `public/build/`, `bootstrap/cache/*.php`, `storage/app/*`, `storage/logs/*`, `storage/framework/cache/*`, `storage/framework/sessions/*`, `storage/framework/views/*`, `.git/`, dan `.phpunit.result.cache`.
 
 **Acceptance criteria:**
-- [ ] Seluruh service (`fordigis.app`, `fordigis.scheduler`, `fordigis.queue`) memakai bind mount `./storage/app:/var/www/html/storage/app`.
-- [ ] `fordigis-app/.dockerignore` mengecualikan `.env`, `vendor/`, `node_modules/`, `bootstrap/cache/*.php`, dan `storage/app/*` tanpa mengecualikan `.env.production.example`.
+- [x] Seluruh service (`fordigis.app`, `fordigis.scheduler`, `fordigis.queue`) memakai bind mount `./storage/app:/var/www/html/storage/app`.
+- [x] `fordigis-app/.dockerignore` mengecualikan `.env`, `vendor/`, `node_modules/`, `bootstrap/cache/*.php`, dan `storage/app/*` tanpa mengecualikan `.env.production.example`.
 
 **Verification:**
-- [ ] `cd fordigis-app && docker compose -f docker-compose.prod.yml config -q`
+- [x] `cd fordigis-app && docker compose -f docker-compose.prod.yml config -q`
 
 **Dependencies:** Tidak ada  
 **Files likely touched:**
@@ -28,7 +28,7 @@
 ---
 
 ## Checkpoint 1: Verifikasi Phase 1
-- [ ] `cd fordigis-app && docker compose -f docker-compose.prod.yml config -q` lulus (exit code 0)
+- [x] `cd fordigis-app && docker compose -f docker-compose.prod.yml config -q` lulus (exit code 0)
 
 ---
 

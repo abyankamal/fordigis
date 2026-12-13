@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.production.example
+.git/
+.phpunit.result.cache
+vendor/
+node_modules/
+public/build/
+bootstrap/cache/*.php
+storage/app/*
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
