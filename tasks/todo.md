@@ -104,11 +104,11 @@
    - `Composables/useTableQuery.js`, `Composables/useReceiptForm.js`
 
 **Acceptance criteria:**
-- [ ] Tidak ada lagi variabel counter manual `++*Seq` / `++*RequestId` di 14 file target.
-- [ ] Komponen dengan lebih dari satu loader independen memakai instance `useLatestRequest()` terpisah agar tidak saling membatalkan.
+- [x] Tidak ada lagi variabel counter manual `++*Seq` / `++*RequestId` di 14 file target.
+- [x] Komponen dengan lebih dari satu loader independen memakai instance `useLatestRequest()` terpisah agar tidak saling membatalkan.
 
 **Verification:**
-- [ ] `cd fordigis-app && npm run build`
+- [x] `cd fordigis-app && npm run build`
 
 **Dependencies:** Tidak ada  
 **Files likely touched:**

@@ -8,6 +8,7 @@ import GovModal from '@/Components/UI/GovModal.vue';
 import GovSkeleton from '@/Components/UI/GovSkeleton.vue';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 
 const page = usePage();
 const currentUser = computed(() => page.props.auth?.user);
@@ -81,11 +82,11 @@ async function fetchUnits() {
     }
 }
 
-let usersFetchSeq = 0;
-let subActivitiesFetchSeq = 0;
+const usersRequest = useLatestRequest();
+const subActivitiesRequest = useLatestRequest();
 
 async function fetchUsers() {
-    const reqSeq = ++usersFetchSeq;
+    const reqSeq = usersRequest.start();
     loading.value = true;
     try {
         const params = {};
@@ -94,20 +95,20 @@ async function fetchUsers() {
         if (filterRole.value) params.role = filterRole.value;
 
         const res = await window.axios.get('/api/v1/users', { params });
-        if (reqSeq !== usersFetchSeq) return;
+        if (!usersRequest.isCurrent(reqSeq)) return;
         users.value = res.data?.data ?? [];
     } catch {
-        if (reqSeq !== usersFetchSeq) return;
+        if (!usersRequest.isCurrent(reqSeq)) return;
         toast.error('Gagal memuat daftar pengguna.');
     } finally {
-        if (reqSeq === usersFetchSeq) {
+        if (usersRequest.isCurrent(reqSeq)) {
             loading.value = false;
         }
     }
 }
 
 async function fetchSubActivities(unitId) {
-    const reqSeq = ++subActivitiesFetchSeq;
+    const reqSeq = subActivitiesRequest.start();
     if (!unitId) {
         subActivities.value = [];
         return;
@@ -117,16 +118,16 @@ async function fetchSubActivities(unitId) {
         const res = await window.axios.get('/api/v1/users/sub-activities-options', {
             params: { unit_kerja_id: unitId },
         });
-        if (reqSeq !== subActivitiesFetchSeq) return;
+        if (!subActivitiesRequest.isCurrent(reqSeq)) return;
         const items = res.data?.data ?? [];
         subActivities.value = items;
         const validCodes = new Set(items.map((item) => item.kode_sub_kegiatan));
         form.value.sub_kegiatan_codes = (form.value.sub_kegiatan_codes || []).filter((code) => validCodes.has(code));
     } catch {
-        if (reqSeq !== subActivitiesFetchSeq) return;
+        if (!subActivitiesRequest.isCurrent(reqSeq)) return;
         subActivities.value = [];
     } finally {
-        if (reqSeq === subActivitiesFetchSeq) {
+        if (subActivitiesRequest.isCurrent(reqSeq)) {
             loadingSubActivities.value = false;
         }
     }

@@ -4,6 +4,7 @@ import { usePage } from '@inertiajs/vue3';
 import { X, Check, Search, ChevronDown, Lock } from 'lucide-vue-next';
 import GovButton from '@/Components/UI/GovButton.vue';
 import { budgetService } from '@/Services/budgetService';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 import { formatRupiah } from '@/Utils/currency';
 import { NAMA_BULAN } from '@/Utils/date';
 import { BUDGET_CATEGORIES, normalizeCategoryCode } from '@/Constants/budgetCategories';
@@ -84,9 +85,9 @@ onMounted(async () => {
 });
 
 // Watch pergantian Unit
-let unitReqSeq = 0;
+const unitRequest = useLatestRequest();
 watch(selectedUnitId, async (newVal) => {
-    const reqId = ++unitReqSeq;
+    const reqId = unitRequest.start();
     selectedSubActivityId.value = '';
     selectedAccountId.value = '';
     accounts.value = [];
@@ -98,13 +99,13 @@ watch(selectedUnitId, async (newVal) => {
                 for_input: 1,
                 include_kecamatan_sppd: 1,
             });
-            if (reqId !== unitReqSeq) return;
+            if (!unitRequest.isCurrent(reqId)) return;
             subActivities.value = subs;
             if (subActivities.value.length === 1) {
                 selectedSubActivityId.value = subActivities.value[0].id;
             }
         } catch {
-            if (reqId !== unitReqSeq) return;
+            if (!unitRequest.isCurrent(reqId)) return;
             subActivities.value = [];
         }
     } else {
@@ -181,23 +182,23 @@ watch(selectedUnitId, () => {
 });
 
 // Watch pergantian Rekening atau Bulan RAK
-let contextReqSeq = 0;
+const contextRequest = useLatestRequest();
 watch([selectedAccountId, selectedMonth], async ([accId, month]) => {
-    const reqId = ++contextReqSeq;
+    const reqId = contextRequest.start();
     rakContext.value = null;
     if (accId && month) {
         loadingContext.value = true;
         try {
             const ctx = await budgetService.getRakContext(accId, month);
-            if (reqId === contextReqSeq) {
+            if (contextRequest.isCurrent(reqId)) {
                 rakContext.value = ctx;
             }
         } catch {
-            if (reqId === contextReqSeq) {
+            if (contextRequest.isCurrent(reqId)) {
                 rakContext.value = null;
             }
         } finally {
-            if (reqId === contextReqSeq) {
+            if (contextRequest.isCurrent(reqId)) {
                 loadingContext.value = false;
             }
         }

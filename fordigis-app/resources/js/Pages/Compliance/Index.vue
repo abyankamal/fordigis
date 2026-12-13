@@ -8,6 +8,7 @@ import { complianceService } from '@/Services/complianceService';
 import { formatRupiah } from '@/Utils/currency';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 
 const toast = useToast();
 const { confirm } = useConfirm();
@@ -63,26 +64,26 @@ const sbmForm = ref({
 });
 const isSavingSbm = ref(false);
 
-let loadDataSeq = 0;
+const loadDataRequest = useLatestRequest();
 
 async function loadData() {
-    const reqSeq = ++loadDataSeq;
+    const reqSeq = loadDataRequest.start();
     loading.value = true;
     try {
         const [data, docs] = await Promise.all([
             complianceService.getOverview(tahunAnggaran.value),
             complianceService.getBundleDocuments(),
         ]);
-        if (reqSeq !== loadDataSeq) return;
+        if (!loadDataRequest.isCurrent(reqSeq)) return;
         settings.value = data.settings || [];
         taxRates.value = data.tax_rates || [];
         sbmItems.value = data.sbm_items || [];
         bundleDocs.value = docs || [];
     } catch (err) {
-        if (reqSeq !== loadDataSeq) return;
+        if (!loadDataRequest.isCurrent(reqSeq)) return;
         toast.error('Gagal Memuat Data', err.response?.data?.message || 'Tidak dapat memuat pengaturan kepatuhan.');
     } finally {
-        if (reqSeq === loadDataSeq) {
+        if (loadDataRequest.isCurrent(reqSeq)) {
             loading.value = false;
         }
     }

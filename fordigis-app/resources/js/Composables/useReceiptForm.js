@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { receiptService } from '@/Services/receiptService';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 
 /**
  * Filter item belanja yang valid (punya nama barang & subtotal > 0).
@@ -77,30 +78,30 @@ export function useReceiptTaxPreview({ getPayload, onError, totalNilaiBelanja, g
     const validationResult = ref(null);
     const isValidatingTax = ref(false);
     let taxDebounce = null;
-    let taxPreviewRequestId = 0;
+    const taxPreviewRequest = useLatestRequest();
 
     async function refreshTaxPreview() {
         const payload = getPayload();
         if (!payload || !payload.items || payload.items.length === 0) {
-            taxPreviewRequestId++;
+            taxPreviewRequest.invalidate();
             isValidatingTax.value = false;
             validationResult.value = null;
             return;
         }
 
-        const reqId = ++taxPreviewRequestId;
+        const reqId = taxPreviewRequest.start();
         isValidatingTax.value = true;
         try {
             const res = await receiptService.validateDraft(payload);
-            if (reqId === taxPreviewRequestId) {
+            if (taxPreviewRequest.isCurrent(reqId)) {
                 validationResult.value = res;
             }
         } catch {
-            if (reqId === taxPreviewRequestId && typeof onError === 'function') {
+            if (taxPreviewRequest.isCurrent(reqId) && typeof onError === 'function') {
                 onError();
             }
         } finally {
-            if (reqId === taxPreviewRequestId) {
+            if (taxPreviewRequest.isCurrent(reqId)) {
                 isValidatingTax.value = false;
             }
         }

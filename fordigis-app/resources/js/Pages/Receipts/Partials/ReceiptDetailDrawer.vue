@@ -7,6 +7,7 @@ import GovButton from '@/Components/UI/GovButton.vue';
 import AuditTimeline from '@/Components/UI/AuditTimeline.vue';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 import { receiptService } from '@/Services/receiptService';
 import { formatRupiah } from '@/Utils/currency';
 import { formatTanggalIndo } from '@/Utils/date';
@@ -71,25 +72,25 @@ watch(
     }
 );
 
-let detailReqSeq = 0;
+const detailRequest = useLatestRequest();
 
 async function fetchReceiptDetail(id) {
-    const reqSeq = ++detailReqSeq;
+    const reqSeq = detailRequest.start();
     isLoading.value = true;
     errorMessage.value = '';
     try {
         const res = await receiptService.getReceipt(id);
-        if (reqSeq !== detailReqSeq || !props.show) return;
+        if (!detailRequest.isCurrent(reqSeq) || !props.show) return;
         if (res?.success) {
             receipt.value = res.data;
         } else {
             errorMessage.value = res?.message || 'Gagal mengambil detail kuitansi.';
         }
     } catch (err) {
-        if (reqSeq !== detailReqSeq || !props.show) return;
+        if (!detailRequest.isCurrent(reqSeq) || !props.show) return;
         errorMessage.value = err.response?.data?.error?.message || err.response?.data?.message || 'Terjadi kesalahan jaringan.';
     } finally {
-        if (reqSeq === detailReqSeq) {
+        if (detailRequest.isCurrent(reqSeq)) {
             isLoading.value = false;
         }
     }

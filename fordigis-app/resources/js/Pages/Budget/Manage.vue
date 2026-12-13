@@ -12,6 +12,7 @@ import { formatRupiah } from '@/Utils/currency';
 import { NAMA_BULAN } from '@/Utils/date';
 import { BUDGET_CATEGORIES } from '@/Constants/budgetCategories';
 import { useToast } from '@/Composables/useToast';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 
 const page = usePage();
 const currentUser = computed(() => page.props.auth?.user || {});
@@ -71,11 +72,11 @@ async function fetchUnits() {
     }
 }
 
-let rekeningsFetchSeq = 0;
-let subActivitiesFetchSeq = 0;
+const rekeningsRequest = useLatestRequest();
+const subActivitiesRequest = useLatestRequest();
 
 async function fetchRekenings(page = 1) {
-    const reqSeq = ++rekeningsFetchSeq;
+    const reqSeq = rekeningsRequest.start();
     loading.value = true;
     listError.value = '';
     try {
@@ -84,7 +85,7 @@ async function fetchRekenings(page = 1) {
         if (searchQuery.value.trim()) params.q = searchQuery.value.trim();
 
         const res = await window.axios.get('/api/v1/budget-management/rekening', { params });
-        if (reqSeq !== rekeningsFetchSeq) return;
+        if (!rekeningsRequest.isCurrent(reqSeq)) return;
         const payload = res.data?.data;
         rekenings.value = payload?.data ?? [];
         pagination.value = {
@@ -96,18 +97,18 @@ async function fetchRekenings(page = 1) {
             per_page: payload?.per_page ?? 15,
         };
     } catch {
-        if (reqSeq !== rekeningsFetchSeq) return;
+        if (!rekeningsRequest.isCurrent(reqSeq)) return;
         listError.value = 'Gagal memuat daftar rekening anggaran.';
         toast.error(listError.value);
     } finally {
-        if (reqSeq === rekeningsFetchSeq) {
+        if (rekeningsRequest.isCurrent(reqSeq)) {
             loading.value = false;
         }
     }
 }
 
 async function fetchSubActivities(unitId) {
-    const reqSeq = ++subActivitiesFetchSeq;
+    const reqSeq = subActivitiesRequest.start();
     if (!unitId) {
         subActivities.value = [];
         return;
@@ -117,13 +118,13 @@ async function fetchSubActivities(unitId) {
         const res = await window.axios.get('/api/v1/budget-management/sub-activities', {
             params: { unit_kerja_id: unitId },
         });
-        if (reqSeq !== subActivitiesFetchSeq) return;
+        if (!subActivitiesRequest.isCurrent(reqSeq)) return;
         subActivities.value = res.data?.data ?? [];
     } catch {
-        if (reqSeq !== subActivitiesFetchSeq) return;
+        if (!subActivitiesRequest.isCurrent(reqSeq)) return;
         subActivities.value = [];
     } finally {
-        if (reqSeq === subActivitiesFetchSeq) {
+        if (subActivitiesRequest.isCurrent(reqSeq)) {
             loadingSubActivities.value = false;
         }
     }

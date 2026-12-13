@@ -10,6 +10,7 @@ import { sppdService } from '@/Services/sppdService';
 import { budgetService } from '@/Services/budgetService';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 import { Plus, Search, Pencil, Trash2, Users, Power } from 'lucide-vue-next';
 
 const page = usePage();
@@ -58,10 +59,10 @@ async function loadUnits() {
   }
 }
 
-let pegawaiFetchSeq = 0;
+const pegawaiRequest = useLatestRequest();
 
 async function fetchPegawai(pageNumber = 1) {
-  const reqSeq = ++pegawaiFetchSeq;
+  const reqSeq = pegawaiRequest.start();
   loading.value = true;
   try {
     const params = { page: pageNumber, per_page: 15 };
@@ -70,7 +71,7 @@ async function fetchPegawai(pageNumber = 1) {
     if (filterStatus.value !== '') params.is_active = filterStatus.value;
 
     const res = await sppdService.getPegawaiList(params);
-    if (reqSeq !== pegawaiFetchSeq) return;
+    if (!pegawaiRequest.isCurrent(reqSeq)) return;
     const rows = res.data ?? [];
     const total = res.total ?? 0;
     const currentPage = res.current_page ?? 1;
@@ -91,10 +92,10 @@ async function fetchPegawai(pageNumber = 1) {
       per_page: res.per_page ?? 15,
     };
   } catch {
-    if (reqSeq !== pegawaiFetchSeq) return;
+    if (!pegawaiRequest.isCurrent(reqSeq)) return;
     toast.error('Gagal memuat daftar master pegawai.');
   } finally {
-    if (reqSeq === pegawaiFetchSeq) {
+    if (pegawaiRequest.isCurrent(reqSeq)) {
       loading.value = false;
     }
   }

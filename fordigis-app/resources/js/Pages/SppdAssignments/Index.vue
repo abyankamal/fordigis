@@ -9,6 +9,7 @@ import { sppdAssignmentService } from '@/Services/sppdAssignmentService';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
 import { useTableQuery } from '@/Composables/useTableQuery';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 import { Plus, Search, FileText, Eye, Trash2 } from 'lucide-vue-next';
 
 const page = usePage();
@@ -36,14 +37,14 @@ const statusVariant = (status) => {
   return 'neutral';
 };
 
-let fetchAssignmentsSeq = 0;
+const assignmentsRequest = useLatestRequest();
 
 async function fetchAssignments(params) {
-  const reqSeq = ++fetchAssignmentsSeq;
+  const reqSeq = assignmentsRequest.start();
   errorMsg.value = '';
   try {
     const res = await sppdAssignmentService.list(params);
-    if (reqSeq !== fetchAssignmentsSeq) return;
+    if (!assignmentsRequest.isCurrent(reqSeq)) return;
     const total = res.total ?? 0;
     const lastPage = res.last_page ?? 1;
     const currentPage = res.current_page ?? 1;
@@ -64,7 +65,7 @@ async function fetchAssignments(params) {
       per_page: res.per_page ?? params.per_page ?? 15,
     };
   } catch {
-    if (reqSeq !== fetchAssignmentsSeq) return;
+    if (!assignmentsRequest.isCurrent(reqSeq)) return;
     errorMsg.value = 'Gagal memuat daftar penugasan SPPD.';
     toast.error(errorMsg.value);
   }

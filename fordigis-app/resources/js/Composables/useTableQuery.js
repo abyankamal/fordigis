@@ -1,5 +1,6 @@
 import { reactive, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 
 /**
  * Composable untuk mengelola query tabel (search, filters, page, per_page)
@@ -38,7 +39,7 @@ export function useTableQuery(options = {}) {
     const isLoading = ref(false);
     let searchTimer = null;
     let suppressWatch = false;
-    let querySeq = 0;
+    const queryRequest = useLatestRequest();
 
     function buildQueryParams() {
         const raw = {
@@ -70,7 +71,7 @@ export function useTableQuery(options = {}) {
 
     async function executeQuery({ replace = false } = {}) {
         const params = buildQueryParams();
-        const reqSeq = ++querySeq;
+        const reqSeq = queryRequest.start();
 
         if (typeof onFetch === 'function') {
             syncBrowserUrl(params, replace);
@@ -78,7 +79,7 @@ export function useTableQuery(options = {}) {
             try {
                 await onFetch(params);
             } finally {
-                if (reqSeq === querySeq) {
+                if (queryRequest.isCurrent(reqSeq)) {
                     isLoading.value = false;
                 }
             }
@@ -96,7 +97,7 @@ export function useTableQuery(options = {}) {
                 isLoading.value = true;
             },
             onFinish: () => {
-                if (reqSeq === querySeq) {
+                if (queryRequest.isCurrent(reqSeq)) {
                     isLoading.value = false;
                 }
             },

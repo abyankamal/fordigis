@@ -8,6 +8,7 @@ import { rekapBelanjaOperasiService } from '@/Services/rekapBelanjaOperasiServic
 import { formatRupiah } from '@/Utils/currency';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 import { Plus, Search, Pencil, Trash2, X, Layers, CheckSquare } from 'lucide-vue-next';
 
 const posList = ref([]);
@@ -48,43 +49,43 @@ const filteredRekeningOptions = computed(() => {
   );
 });
 
-let masterListFetchSeq = 0;
-let rekeningOptionsFetchSeq = 0;
+const masterListRequest = useLatestRequest();
+const rekeningOptionsRequest = useLatestRequest();
 
 async function fetchMasterList() {
-  const reqSeq = ++masterListFetchSeq;
+  const reqSeq = masterListRequest.start();
   loading.value = true;
   try {
     const params = {};
     if (searchQuery.value.trim()) params.search = searchQuery.value.trim();
     if (filterStatus.value !== '') params.is_active = filterStatus.value;
     const data = await rekapBelanjaOperasiService.getMasterList(params);
-    if (reqSeq !== masterListFetchSeq) return;
+    if (!masterListRequest.isCurrent(reqSeq)) return;
     posList.value = data;
   } catch {
-    if (reqSeq !== masterListFetchSeq) return;
+    if (!masterListRequest.isCurrent(reqSeq)) return;
     toast.error('Gagal memuat daftar Master Rekap Belanja Operasi.');
   } finally {
-    if (reqSeq === masterListFetchSeq) {
+    if (masterListRequest.isCurrent(reqSeq)) {
       loading.value = false;
     }
   }
 }
 
 async function fetchRekeningOptions(excludeId = null) {
-  const reqSeq = ++rekeningOptionsFetchSeq;
+  const reqSeq = rekeningOptionsRequest.start();
   loadingOptions.value = true;
   try {
     const params = {};
     if (excludeId) params.exclude_master_rekap_id = excludeId;
     const data = await rekapBelanjaOperasiService.getRekeningOptions(params);
-    if (reqSeq !== rekeningOptionsFetchSeq) return;
+    if (!rekeningOptionsRequest.isCurrent(reqSeq)) return;
     rekeningOptions.value = data;
   } catch {
-    if (reqSeq !== rekeningOptionsFetchSeq) return;
+    if (!rekeningOptionsRequest.isCurrent(reqSeq)) return;
     rekeningOptions.value = [];
   } finally {
-    if (reqSeq === rekeningOptionsFetchSeq) {
+    if (rekeningOptionsRequest.isCurrent(reqSeq)) {
       loadingOptions.value = false;
     }
   }

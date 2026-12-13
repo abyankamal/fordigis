@@ -7,6 +7,7 @@ import GovButton from '@/Components/UI/GovButton.vue';
 import GovPagination from '@/Components/UI/GovPagination.vue';
 import { sppdService } from '@/Services/sppdService';
 import { budgetService } from '@/Services/budgetService';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 import { STATUS_LABELS } from '@/Constants/workflowStatus';
 import { FileSpreadsheet, FileText, Download, Search, Camera, X, CalendarRange, ExternalLink } from 'lucide-vue-next';
 
@@ -91,16 +92,16 @@ function validateDateRange() {
   return true;
 }
 
-let sppdFetchSeq = 0;
+const sppdRequest = useLatestRequest();
 
 async function fetchReport(pageNumber = 1) {
   if (!validateDateRange()) return;
 
-  const reqSeq = ++sppdFetchSeq;
+  const reqSeq = sppdRequest.start();
   loading.value = true;
   try {
     const res = await sppdService.getSppdReport(buildActiveParams({ page: pageNumber, per_page: 15 }));
-    if (reqSeq !== sppdFetchSeq) return;
+    if (!sppdRequest.isCurrent(reqSeq)) return;
     const report = res.report || {};
     rows.value = report.data ?? [];
     pagination.value = {
@@ -114,10 +115,10 @@ async function fetchReport(pageNumber = 1) {
     kpi.value = res.kpi || kpi.value;
     subKegiatanOptions.value = res.sub_kegiatan_options || [];
   } catch (err) {
-    if (reqSeq !== sppdFetchSeq) return;
+    if (!sppdRequest.isCurrent(reqSeq)) return;
     filterError.value = err.response?.data?.message || 'Gagal memuat laporan rekap SPPD.';
   } finally {
-    if (reqSeq === sppdFetchSeq) {
+    if (sppdRequest.isCurrent(reqSeq)) {
       loading.value = false;
     }
   }

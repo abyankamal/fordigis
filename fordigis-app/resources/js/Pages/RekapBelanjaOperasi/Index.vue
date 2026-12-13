@@ -6,6 +6,7 @@ import GovButton from '@/Components/UI/GovButton.vue';
 import { rekapBelanjaOperasiService } from '@/Services/rekapBelanjaOperasiService';
 import { formatRupiah } from '@/Utils/currency';
 import { useToast } from '@/Composables/useToast';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 import { BarChart3, Download, FileText, Search, X, Eye } from 'lucide-vue-next';
 
 const toast = useToast();
@@ -91,31 +92,31 @@ function buildFilterParams() {
   return params;
 }
 
-let reportFetchSeq = 0;
-let drilldownFetchSeq = 0;
+const reportRequest = useLatestRequest();
+const drilldownRequest = useLatestRequest();
 
 async function fetchReport() {
-  const reqSeq = ++reportFetchSeq;
+  const reqSeq = reportRequest.start();
   loading.value = true;
   try {
     const data = await rekapBelanjaOperasiService.getReport(buildFilterParams());
-    if (reqSeq !== reportFetchSeq) return;
+    if (!reportRequest.isCurrent(reqSeq)) return;
     summary.value = data.summary ?? summary.value;
     rows.value = data.rows ?? [];
     posOptions.value = data.filters?.pos_options ?? [];
     unitOptions.value = data.filters?.unit_options ?? [];
   } catch (err) {
-    if (reqSeq !== reportFetchSeq) return;
+    if (!reportRequest.isCurrent(reqSeq)) return;
     toast.error(err?.response?.data?.message || 'Gagal memuat laporan Rekap Belanja Operasi.');
   } finally {
-    if (reqSeq === reportFetchSeq) {
+    if (reportRequest.isCurrent(reqSeq)) {
       loading.value = false;
     }
   }
 }
 
 async function openDrilldown(row) {
-  const reqSeq = ++drilldownFetchSeq;
+  const reqSeq = drilldownRequest.start();
   selectedPos.value = row;
   drilldownTab.value = 'rekening';
   drilldownLoading.value = true;
@@ -128,13 +129,13 @@ async function openDrilldown(row) {
       pos_key: row.pos_key,
     };
     const data = await rekapBelanjaOperasiService.getDrilldown(params);
-    if (reqSeq !== drilldownFetchSeq) return;
+    if (!drilldownRequest.isCurrent(reqSeq)) return;
     drilldownData.value = data;
   } catch (err) {
-    if (reqSeq !== drilldownFetchSeq) return;
+    if (!drilldownRequest.isCurrent(reqSeq)) return;
     toast.error(err?.response?.data?.message || 'Gagal memuat rincian pos rekap.');
   } finally {
-    if (reqSeq === drilldownFetchSeq) {
+    if (drilldownRequest.isCurrent(reqSeq)) {
       drilldownLoading.value = false;
     }
   }

@@ -9,6 +9,7 @@ import { sppdService } from '@/Services/sppdService';
 import { budgetService } from '@/Services/budgetService';
 import { filterSppdRekeningOptions } from '@/Utils/rekening';
 import { useToast } from '@/Composables/useToast';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 import { ArrowLeft, Plus, Trash2, AlertTriangle, Lock } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -87,10 +88,10 @@ function removeBiayaItem(pesertaIdx, biayaIdx) {
   form.value.peserta[pesertaIdx].biaya_items.splice(biayaIdx, 1);
 }
 
-let conflictSeq = 0;
+const conflictRequest = useLatestRequest();
 
 async function runConflictCheck() {
-  const reqSeq = ++conflictSeq;
+  const reqSeq = conflictRequest.start();
   const validPeserta = form.value.peserta
     .filter((p) => p.pegawai_id)
     .map((p) => ({ pegawai_id: Number(p.pegawai_id) }));
@@ -108,10 +109,10 @@ async function runConflictCheck() {
       tanggal_kembali: form.value.tanggal_kembali,
       peserta: validPeserta,
     });
-    if (reqSeq !== conflictSeq) return;
+    if (!conflictRequest.isCurrent(reqSeq)) return;
     conflicts.value = res.conflicts ?? [];
   } catch {
-    if (reqSeq !== conflictSeq) return;
+    if (!conflictRequest.isCurrent(reqSeq)) return;
     conflicts.value = [];
   }
 }

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { sppdService } from '@/Services/sppdService';
+import { useLatestRequest } from '@/Composables/useLatestRequest';
 import { todayLocalIso } from '@/Utils/date';
 import GovBadge from '@/Components/UI/GovBadge.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
@@ -205,7 +206,7 @@ function clearParticipantPhoto(index) {
     emit('update:modelValue', next);
 }
 
-let conflictCheckSeq = 0;
+const conflictRequest = useLatestRequest();
 async function runConflictCheck() {
     const validRows = props.modelValue
         .filter((r) => r.pegawai_id && r.tanggal_berangkat && r.tanggal_pulang)
@@ -216,28 +217,28 @@ async function runConflictCheck() {
         }));
 
     if (validRows.length === 0) {
-        conflictCheckSeq++;
+        conflictRequest.invalidate();
         conflicts.value = [];
         emit('conflict-change', false);
         return;
     }
 
-    const reqSeq = ++conflictCheckSeq;
+    const reqSeq = conflictRequest.start();
     checkingConflict.value = true;
     try {
         const res = await sppdService.checkScheduleConflict({
             exclude_kuitansi_id: props.excludeKuitansiId || null,
             sppd_peserta: validRows,
         });
-        if (reqSeq !== conflictCheckSeq) return;
+        if (!conflictRequest.isCurrent(reqSeq)) return;
         conflicts.value = res.conflicts || [];
         emit('conflict-change', Boolean(res.has_conflict));
     } catch {
-        if (reqSeq !== conflictCheckSeq) return;
+        if (!conflictRequest.isCurrent(reqSeq)) return;
         conflicts.value = [];
         emit('conflict-change', false);
     } finally {
-        if (reqSeq === conflictCheckSeq) {
+        if (conflictRequest.isCurrent(reqSeq)) {
             checkingConflict.value = false;
         }
     }
