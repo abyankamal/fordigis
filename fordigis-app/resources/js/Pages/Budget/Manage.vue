@@ -88,14 +88,7 @@ async function fetchRekenings(page = 1) {
         if (!rekeningsRequest.isCurrent(reqSeq)) return;
         const payload = res.data?.data;
         rekenings.value = payload?.data ?? [];
-        pagination.value = {
-            current_page: payload?.current_page ?? 1,
-            last_page: payload?.last_page ?? 1,
-            from: payload?.from ?? (rekenings.value.length ? ((payload?.current_page ?? 1) - 1) * (payload?.per_page ?? 15) + 1 : 0),
-            to: payload?.to ?? ((payload?.current_page ?? 1) - 1) * (payload?.per_page ?? 15) + rekenings.value.length,
-            total: payload?.total ?? 0,
-            per_page: payload?.per_page ?? 15,
-        };
+        pagination.value = payload ?? { current_page: 1, last_page: 1, total: 0 };
     } catch {
         if (!rekeningsRequest.isCurrent(reqSeq)) return;
         listError.value = 'Gagal memuat daftar rekening anggaran.';
@@ -414,6 +407,7 @@ async function submitEdit() {
                     :paginator="pagination"
                     :loading="loading"
                     :per-page-options="[15]"
+                    :hide-on-single-page="true"
                     @page-change="fetchRekenings"
                 />
             </div>

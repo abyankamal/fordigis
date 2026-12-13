@@ -83,14 +83,7 @@ async function fetchPegawai(pageNumber = 1) {
     }
 
     pegawaiList.value = rows;
-    pagination.value = {
-      current_page: currentPage,
-      last_page: lastPage,
-      from: res.from ?? (rows.length ? (currentPage - 1) * (res.per_page ?? 15) + 1 : 0),
-      to: res.to ?? (currentPage - 1) * (res.per_page ?? 15) + rows.length,
-      total,
-      per_page: res.per_page ?? 15,
-    };
+    pagination.value = res;
   } catch {
     if (!pegawaiRequest.isCurrent(reqSeq)) return;
     toast.error('Gagal memuat daftar master pegawai.');
@@ -100,6 +93,9 @@ async function fetchPegawai(pageNumber = 1) {
     }
   }
 }
+
+const initialFormSnapshot = ref('');
+const isFormDirty = computed(() => showFormModal.value && JSON.stringify(form.value) !== initialFormSnapshot.value);
 
 function openCreateModal() {
   isEditing.value = false;
@@ -116,6 +112,7 @@ function openCreateModal() {
     unit_kerja_id: isSkpdWide.value ? '' : (currentUser.value?.unit_kerja_id ?? ''),
     is_active: true,
   };
+  initialFormSnapshot.value = JSON.stringify(form.value);
   showFormModal.value = true;
 }
 
@@ -134,6 +131,7 @@ function openEditModal(item) {
     unit_kerja_id: item.unit_kerja_id ?? (isSkpdWide.value ? '' : (currentUser.value?.unit_kerja_id ?? '')),
     is_active: Boolean(item.is_active),
   };
+  initialFormSnapshot.value = JSON.stringify(form.value);
   showFormModal.value = true;
 }
 
@@ -442,6 +440,7 @@ onMounted(async () => {
         :paginator="pagination"
         :loading="loading"
         :per-page-options="[15]"
+        :hide-on-single-page="true"
         @page-change="fetchPegawai"
       />
     </div>
@@ -451,6 +450,7 @@ onMounted(async () => {
       :show="showFormModal"
       :title="isEditing ? 'Edit Data Pegawai' : 'Tambah Pegawai Baru'"
       max-width="lg"
+      :closeable="!isFormDirty && !saving"
       @close="closeFormModal"
     >
       <form class="space-y-3.5" @submit.prevent="submitForm">
@@ -576,7 +576,7 @@ onMounted(async () => {
         </label>
 
         <div class="pt-3 border-t border-hairline flex items-center justify-end gap-2">
-          <GovButton type="button" variant="secondary" size="sm" @click="closeFormModal">Batal</GovButton>
+          <GovButton type="button" variant="secondary" size="sm" :disabled="saving" @click="closeFormModal">Batal</GovButton>
           <GovButton type="submit" size="sm" :loading="saving">
             {{ isEditing ? 'Simpan Perubahan' : 'Simpan Pegawai' }}
           </GovButton>

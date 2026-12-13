@@ -104,14 +104,7 @@ async function fetchReport(pageNumber = 1) {
     if (!sppdRequest.isCurrent(reqSeq)) return;
     const report = res.report || {};
     rows.value = report.data ?? [];
-    pagination.value = {
-      current_page: report.current_page ?? 1,
-      last_page: report.last_page ?? 1,
-      from: report.from ?? (rows.value.length ? ((report.current_page ?? 1) - 1) * (report.per_page ?? 15) + 1 : 0),
-      to: report.to ?? ((report.current_page ?? 1) - 1) * (report.per_page ?? 15) + rows.value.length,
-      total: report.total ?? 0,
-      per_page: report.per_page ?? 15,
-    };
+    pagination.value = report;
     kpi.value = res.kpi || kpi.value;
     subKegiatanOptions.value = res.sub_kegiatan_options || [];
   } catch (err) {
@@ -454,6 +447,7 @@ onMounted(async () => {
         :paginator="pagination"
         :loading="loading"
         :per-page-options="[15]"
+        :hide-on-single-page="true"
         @page-change="fetchReport"
       />
     </div>

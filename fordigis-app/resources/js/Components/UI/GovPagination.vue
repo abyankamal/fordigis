@@ -15,6 +15,10 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    hideOnSinglePage: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 const emit = defineEmits(['page-change', 'per-page-change']);
@@ -78,6 +82,7 @@ function handlePerPageChange(event) {
 
 <template>
     <div
+        v-if="!hideOnSinglePage || lastPage > 1"
         class="flex flex-col gap-3 border-t border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
     >
         <!-- Info & Per-Page Selector -->
@@ -91,7 +96,7 @@ function handlePerPageChange(event) {
             </span>
             <span v-else>Tidak ada data</span>
 
-            <label class="inline-flex items-center gap-1.5 text-sm text-slate-600">
+            <label v-if="perPageOptions.length > 1" class="inline-flex items-center gap-1.5 text-sm text-slate-600">
                 <span>Baris:</span>
                 <select
                     :value="currentPerPage"

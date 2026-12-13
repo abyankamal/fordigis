@@ -126,15 +126,15 @@
 4. Jalankan verifikasi akhir lengkap (`pint --test`, `php artisan test --compact`, `npm run build`, dan `docker compose -f docker-compose.prod.yml config -q`).
 
 **Acceptance criteria:**
-- [ ] `GovPagination` tidak lagi menampilkan dropdown 1-opsi `Baris: 15` maupun bar kosong pada halaman tunggal di `Pegawai`, `Sppd`, dan `Budget/Manage`.
-- [ ] Modal form `Pegawai/Index.vue` tidak tertutup oleh backdrop click ketika form sedang *dirty* atau menyimpan.
-- [ ] Pint, full PHPUnit suite, Vite production build, dan validasi Docker Compose lulus 100%.
+- [x] `GovPagination` tidak lagi menampilkan dropdown 1-opsi `Baris: 15` maupun bar kosong pada halaman tunggal di `Pegawai`, `Sppd`, dan `Budget/Manage`.
+- [x] Modal form `Pegawai/Index.vue` tidak tertutup oleh backdrop click ketika form sedang *dirty* atau menyimpan.
+- [x] Pint, full PHPUnit suite, Vite production build, dan validasi Docker Compose lulus 100%.
 
 **Verification:**
-- [ ] `cd fordigis-app && docker compose -f docker-compose.prod.yml config -q`
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact`
-- [ ] `cd fordigis-app && npm run build`
+- [x] `cd fordigis-app && docker compose -f docker-compose.prod.yml config -q`
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact`
+- [x] `cd fordigis-app && npm run build`
 
 **Dependencies:** Task 1, Task 3, Task 4  
 **Files likely touched:**
@@ -144,7 +144,7 @@
 ---
 
 ## Checkpoint 3: Verifikasi Akhir
-- [ ] `cd fordigis-app && docker compose -f docker-compose.prod.yml config -q` lulus
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus (0 error)
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact` lulus (`0 failed`)
-- [ ] `cd fordigis-app && npm run build` lulus tanpa error
+- [x] `cd fordigis-app && docker compose -f docker-compose.prod.yml config -q` lulus
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus (0 error)
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact` lulus (`0 failed`)
+- [x] `cd fordigis-app && npm run build` lulus tanpa error
