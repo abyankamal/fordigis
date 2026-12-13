@@ -1,356 +1,150 @@
-# Checklist Eksekusi: Remediasi Menyeluruh Hasil Audit Codebase
+# Checklist Eksekusi: Remediasi Temuan Code Review Tasks 1–12
 
 **Plan Referensi:** [plan.md](file:///Users/muhammadabyankamal/proyek/fordigis/tasks/plan.md)  
-**Spec Referensi:** [full-audit-remediation-spec.md](file:///Users/muhammadabyankamal/proyek/fordigis/docs/specs/full-audit-remediation-spec.md)
+**Spec Referensi:** [post-audit-review-remediation-spec.md](file:///Users/muhammadabyankamal/proyek/fordigis/docs/specs/post-audit-review-remediation-spec.md)
 
 ---
 
-## Phase 1: Integritas Tanggal, Keamanan Sesi, Baseline Test & Otorisasi Backend
+## Phase 1: Infra & Keamanan Deployment Produksi
 
-### Task 1: Hijaukan 7 Test Merah & Perbaiki Serialisasi Tanggal `-1 Day`
-**Temuan:** `#3`, `#1` (*Must fix*)  
+### Task 1: Perbaiki Mount Storage Produksi & Tambahkan `.dockerignore`
+**Temuan:** `#1`, `#2` (*Must fix*)  
 **Description:**
-1. Pisahkan user pembuat kuitansi (`BPP`/`PPTK_KEC`) dari `$verifier` pada 6 kasus di `VerificationActionTest` dan 1 kasus di `DashboardApiTest`, serta tambahkan 1 test eksplisit bahwa self-verification tetap ditolak HTTP 422.
-2. Ubah cast `'date'` menjadi `'date:Y-m-d'` pada 5 model: `Kuitansi`, `KuitansiSppdPeserta`, `SppdAssignment`, `PengajuanSpj`, dan `KuitansiPajak`.
-3. Pastikan pemformatan tampilan tanggal di `Receipts/Edit.vue`, `SppdAssignments/{Form,Index,Show}.vue`, dan `ReceiptDetailDrawer.vue` konsisten menggunakan `Y-m-d` / `formatTanggalIndo()`.
+1. Di `fordigis-app/docker-compose.prod.yml`, ubah volume `fordigis-storage:/var/www/html/storage/app` pada service `fordigis.app`, `fordigis.scheduler`, dan `fordigis.queue` menjadi bind mount `./storage/app:/var/www/html/storage/app`, hapus blok named volume `fordigis-storage`, dan jaga agar `chown -R www-data:www-data storage/app` hanya berjalan jika UID `storage/app/private` bukan `33`.
+2. Buat file `fordigis-app/.dockerignore` untuk mengecualikan `.env`, `.env.*` (kecuali `!.env.production.example`), `vendor/`, `node_modules/`, `public/build/`, `bootstrap/cache/*.php`, `storage/app/*`, `storage/logs/*`, `storage/framework/cache/*`, `storage/framework/sessions/*`, `storage/framework/views/*`, `.git/`, dan `.phpunit.result.cache`.
 
 **Acceptance criteria:**
-- [x] `VerificationActionTest` dan `DashboardApiTest` lulus 100% tanpa melemahkan assertion.
-- [x] Seluruh 5 model menserialisasi kolom tanggal sebagai `"YYYY-MM-DD"` (tanpa pergeseran UTC `-1 day`).
-- [x] Edit & simpan ulang Kuitansi maupun Penugasan SPPD mempertahankan tanggal persis sama.
+- [ ] Seluruh service (`fordigis.app`, `fordigis.scheduler`, `fordigis.queue`) memakai bind mount `./storage/app:/var/www/html/storage/app`.
+- [ ] `fordigis-app/.dockerignore` mengecualikan `.env`, `vendor/`, `node_modules/`, `bootstrap/cache/*.php`, dan `storage/app/*` tanpa mengecualikan `.env.production.example`.
 
 **Verification:**
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Api/VerificationActionTest.php tests/Feature/Dashboard/DashboardApiTest.php tests/Feature/SppdAssignmentTest.php tests/Feature/Api/ReceiptApiTest.php`
-- [x] `cd fordigis-app && npm run build`
+- [ ] `cd fordigis-app && docker compose -f docker-compose.prod.yml config -q`
 
 **Dependencies:** Tidak ada  
 **Files likely touched:**
-- `fordigis-app/tests/Feature/Api/VerificationActionTest.php`
-- `fordigis-app/tests/Feature/Dashboard/DashboardApiTest.php`
-- `fordigis-app/app/Models/{Kuitansi,KuitansiSppdPeserta,SppdAssignment,PengajuanSpj,KuitansiPajak}.php`
-- `fordigis-app/resources/js/Pages/Receipts/{Edit.vue,Partials/ReceiptDetailDrawer.vue}`
-- `fordigis-app/resources/js/Pages/SppdAssignments/{Form,Index,Show}.vue`
-
----
-
-### Task 2: Rotasi `remember_token`, Rate Limit Login & Whitelist Props Inertia
-**Temuan:** `#2`, `#15` (login throttle), `M9`  
-**Description:**
-1. Ganti `$user->update(['remember_token' => ...])` di `PasswordController::update()` dan `UserManagementApiController::update()` menggunakan `$user->forceFill(['remember_token' => Str::random(60)])->save()` (atau `setRememberToken()`).
-2. Tambahkan `throttle:20,1` pada rute `POST /login` di `routes/auth.php`.
-3. Whitelist atribut user di `HandleInertiaRequests::share()` agar relasi Spatie (`roles`, `permissions`) tidak ikut terserialisasi ke frontend, dan hapus pembacaan prop mati `rak_phase` di `GovAppLayout.vue`.
-
-**Acceptance criteria:**
-- [x] Perubahan password, reset password, atau perubahan peran/unit merotasi `users.remember_token` di database.
-- [x] `POST /login` membatasi maksimal 20 percobaan per menit per IP.
-- [x] `page.props.auth.user` tidak lagi mengandung array `roles`/`permissions` Spatie mentah.
-
-**Verification:**
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Auth/ tests/Feature/Security/UserManagementTest.php tests/Feature/Security/InertiaUserContextTest.php`
-
-**Dependencies:** Tidak ada  
-**Files likely touched:**
-- `fordigis-app/app/Http/Controllers/Auth/PasswordController.php`
-- `fordigis-app/app/Http/Controllers/Api/UserManagementApiController.php`
-- `fordigis-app/routes/auth.php`
-- `fordigis-app/app/Http/Middleware/HandleInertiaRequests.php`
-- `fordigis-app/resources/js/Layouts/GovAppLayout.vue`
-
----
-
-### Task 3: Tutup Celah Tenant Scoping, Oracle SPPD & Assignment PPTK
-**Temuan:** `#6`, `#7`, `#8`, `M7`  
-**Description:**
-1. Di `PegawaiApiController` (`store`, `update`, `destroy`), ganti pengecekan `$user->isSkpdWide()` dengan `$user->canInputCrossUnit()` agar `BP` tidak bisa memutasi pegawai Kelurahan.
-2. Di `SppdAssignmentApiController`: tambahkan cek `hasForeignUnitPegawai()` di `convertToKuitansi()` dan `linkKuitansi()`; pada `checkConflicts()`, nol-kan `exclude_sppd_assignment_id` dan `exclude_kuitansi_id` jika tidak lolos `canAccess()`/`canAccessReceipt()`.
-3. Di `SppdReportApiController::checkConflict()`, nol-kan `exclude_kuitansi_id` jika user tidak lolos `canAccessReceipt()`.
-4. Di `UpdateSppdAssignmentRequest::authorize()`, jalankan `canMutate()` sebelum `rules()` (kembalikan `true` bila `SppdAssignment::find(...)` bernilai `null` agar controller mengembalikan **404**, bukan **403**).
-5. Di `UserManagementApiController::update()`, sinkronkan `PptkSubkegiatanAssignment` hanya bila `$request->has('sub_kegiatan_codes')` atau `unit_kerja_id` berubah.
-6. Selaraskan middleware permission edit/delete di `routes/web.php` (`/receipts/{id}/edit` -> `kuitansi.edit`, `sppd-assignments/{id}/edit` -> `kuitansi.edit`) dan `routes/api.php` (`PUT sppd-assignments/{id}` -> `kuitansi.edit`, `DELETE sppd-assignments/{id}` -> `kuitansi.delete`); pertahankan `isSkpdWide()` di `/budget-management`.
-
-**Acceptance criteria:**
-- [x] `BP` ditolak HTTP 403 saat mencoba create/edit/delete pegawai Kelurahan.
-- [x] `convertToKuitansi()` & `linkKuitansi()` menolak pegawai lintas unit dengan HTTP 403.
-- [x] Probing `exclude_*` milik unit lain di endpoint cek konflik tidak mengubah hasil `has_conflicts`.
-- [x] `UpdateSppdAssignmentRequest` memblokir unit lain (403) sebelum validasi pegawai, dan tetap 404 jika ID tidak ada.
-- [x] `PUT /api/v1/users/{id}` tanpa `sub_kegiatan_codes` mempertahankan assignment PPTK eksisting.
-
-**Verification:**
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Security/ tests/Feature/Sppd/PegawaiCrudTest.php tests/Feature/Sppd/SppdScheduleConflictTest.php tests/Feature/SppdAssignmentTest.php`
-
-**Dependencies:** Tidak ada  
-**Files likely touched:**
-- `fordigis-app/app/Http/Controllers/Api/{PegawaiApiController,SppdAssignmentApiController,SppdReportApiController,UserManagementApiController}.php`
-- `fordigis-app/app/Http/Requests/UpdateSppdAssignmentRequest.php`
-- `fordigis-app/routes/{web,api}.php`
-
----
-
-### Task 4: Perbaiki Bug Validasi, Race Condition, Route Bounds & Error Envelope API
-**Temuan:** `#4`, `#5`, `#9`, `#19` (error envelope), `M1`–`M6`  
-**Description:**
-1. `VerificationApiController::processAction()`: tangkap `ValidationException` -> HTTP 422 `SPPD_SCHEDULE_CONFLICT` + batas `max:2000` pada `notes` & `checklist_results.*.notes`.
-2. `BudgetApiController`: kembalikan `'id' => "{$first->unit_kerja_id}|{$first->kode_sub_kegiatan}"` di `subActivities()`; gunakan `$request->filled('month')` di `rakContext()`.
-3. `MasterComplianceApiController`: pakai `$request->filled('tahun_anggaran')`; normalisasi `strtoupper(trim(...))` sebelum validasi dan bungkus `storeBundleDocument()` dengan `DB::transaction()` + tangkap `UniqueConstraintViolationException`.
-4. `PegawaiApiController`: bungkus `destroy()` dalam `DB::transaction()` + `lockForUpdate()`; perbaiki `is_active` agar `null` tidak dianggap `false` (`$request->input('is_active') !== null`).
-5. `SppdAssignmentApiController::store()`: tangkap `InvalidArgumentException` -> HTTP 422 dan bedakan `VALIDATION_ERROR` vs `SPPD_SCHEDULE_CONFLICT`.
-6. `ReceiptService::updateReceipt()`: perluas blok `try/catch` cleanup `$newlyStoredPaths` hingga akhir transaksi (`auditTrailService->log()`). `ReceiptApiController::update()`: tambahkan kode `DUPLICATE_RECEIPT_ATTACHMENT` & pisahkan error non-konflik `sppd_peserta`; `validateDraft()`: tambah batas `max:9999999999.99`/`max:9999999999999.99`.
-7. `SettlementApiController` & `ReceiptWorkflowApiController::recall()`: ganti deteksi 403 berbasis `str_contains(..., 'tidak berwenang')` dengan pengecekan/exception eksplisit (403 untuk tidak berwenang, 422 untuk validasi format/state).
-8. `routes/api.php` & `routes/web.php`: ganti `->whereNumber(...)` menjadi `->where('...', '[0-9]{1,18}')` agar angka >64-bit mengembalikan 404; pastikan rute `bundles/{id}` tidak menelan `bundles/{id}/documents/...`.
-9. `UserManagementApiController` & `RekapBelanjaOperasiReportApiController`: seragamkan respons JSON error menggunakan `ApiResponseTrait::errorResponse()`.
-
-**Acceptance criteria:**
-- [x] `REVISI_MINOR` bentrok SPPD saat verifikasi mengembalikan HTTP 422 `SPPD_SCHEDULE_CONFLICT`.
-- [x] `BudgetApiController::subActivities()` menghasilkan `id` unik per `unit_kerja_id|kode_sub_kegiatan`.
-- [x] Parameter `?month=` atau `?tahun_anggaran=` kosong memakai nilai default, bukan `0`.
-- [x] ID numerik >18 digit di route mengembalikan 404, bukan HTTP 500.
-- [x] Seluruh error API memiliki format `error.code` konsisten.
-
-**Verification:**
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Api/ tests/Feature/ComplianceSettingsApiTest.php tests/Feature/Settlement/ tests/Feature/Receipt/`
-
-**Dependencies:** Task 1, Task 3  
-**Files likely touched:**
-- `fordigis-app/app/Http/Controllers/Api/{VerificationApiController,BudgetApiController,MasterComplianceApiController,PegawaiApiController,SppdAssignmentApiController,ReceiptApiController,SettlementApiController,ReceiptWorkflowApiController,UserManagementApiController,RekapBelanjaOperasiReportApiController}.php`
-- `fordigis-app/app/Services/{ReceiptService,SettlementService,ReceiptWorkflowService}.php`
-- `fordigis-app/routes/{api,web}.php`
+- `fordigis-app/docker-compose.prod.yml`
+- `fordigis-app/.dockerignore` (baru)
 
 ---
 
 ## Checkpoint 1: Verifikasi Phase 1
-- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact` (`0 failed`)
+- [ ] `cd fordigis-app && docker compose -f docker-compose.prod.yml config -q` lulus (exit code 0)
 
 ---
 
-## Phase 2: Database Migrations, Indexes & Infrastruktur Docker Produksi
+## Phase 2: Keandalan Test, Security Guard SPPD & Query Backend
 
-### Task 5: Tambah Index Performa, Validasi Constraint & Perbaiki Rollback Migrasi
-**Temuan:** `#13` (indexes), `M15`  
+### Task 2: Perketat Asersi Test Regresi & Konsolidasi Security Guard SPPD
+**Temuan:** `#3`, `#4` (*Should fix*)  
 **Description:**
-1. Buat migrasi baru `database/migrations/2026_12_12_000001_add_performance_indexes_and_validate_constraints.php`:
-   - Tambah index: `kuitansi(status, tenggat_sla)`, `kuitansi_riwayat(kuitansi_id, action, created_at)`, `kuitansi_sppd_peserta(tanggal_berangkat, tanggal_pulang)`, `kuitansi(anggaran_rekening_id, status, tanggal_transaksi)`.
-   - Khusus `DB::getDriverName() === 'pgsql'`:
-     - Tambah index `anggaran_rekening(kode_rekening varchar_pattern_ops)`.
-     - Untuk 4 constraint `NOT VALID` (`chk_kas_bulan_valid`, `chk_kas_non_negative`, `chk_kuitansi_bulan_valid`, `chk_spj_bulan_valid`), jalankan query pra-cek terlebih dahulu; jalankan `VALIDATE CONSTRAINT` hanya jika 0 baris melanggar (jika ada baris kotor, log peringatan dan lewati agar deploy prod tidak gagal).
-     - Ubah FK `anggaran_audit_logs.anggaran_rekening_id` dari `CASCADE` ke `RESTRICT`.
-2. Perbaiki **hanya blok `down()`** pada migrasi `2026_11_25_000002`, `2026_11_28_000001`, `2026_01_01_000021`, dan `2026_12_10_000001` agar rollback di SQLite & PostgreSQL bersih, serta pastikan backfill username `2026_11_17_000001` memotong panjang maksimal 60 karakter.
+1. Di `fordigis-app/tests/Feature/Audit/RemediationRegressionTest.php`:
+   - Rename `test_bp_blocked_from_creating_pegawai_in_kelurahan` menjadi `test_bp_blocked_from_updating_pegawai_in_kelurahan` dan tambahkan asersi `assertJsonPath('error.code', 'FORBIDDEN')`.
+   - Pada `test_convert_to_kuitansi_rejects_foreign_unit_pegawai`, tambahkan asersi `assertJsonPath('error.code', 'FORBIDDEN')` dan `assertJsonPath('error.message', 'Anda tidak berwenang menugaskan pegawai dari unit kerja lain pada kuitansi SPPD.')`.
+   - Pada `test_revisi_minor_sppd_update_rejects_overlapping_schedule_with_422`, tambahkan asersi `assertJsonPath('error.code', 'SPPD_SCHEDULE_CONFLICT')`.
+2. Di `fordigis-app/app/Services/SppdScheduleService.php`, tambahkan method `sanitizeExcludeKuitansiId(User $user, ?int $excludeKuitansiId): ?int` yang mengembalikan `null` bila kuitansi tidak ditemukan atau `! $user->canAccessReceipt($kuitansi)`.
+3. Gunakan `sanitizeExcludeKuitansiId()` di `SppdAssignmentApiController::checkConflicts()` dan `SppdReportApiController::checkConflict()`.
+4. Di `fordigis-app/app/Http/Controllers/Api/SppdAssignmentApiController.php`, ekstrak helper privat `assertNoForeignUnitPegawai(Request $request, SppdAssignment $assignment): ?JsonResponse` untuk dipakai bersama oleh `convertToKuitansi()` dan `linkKuitansi()`.
 
 **Acceptance criteria:**
-- [x] Migrasi baru berjalan bersih di PostgreSQL maupun SQLite.
-- [x] `migrate:rollback` berjalan tanpa error index/constraint di SQLite.
+- [ ] Ketiga test regresi di `RemediationRegressionTest.php` memverifikasi `error.code`/pesan error spesifik.
+- [ ] Tidak ada duplikasi blok `exclude_kuitansi_id` maupun `hasForeignUnitPegawai` di `SppdAssignmentApiController` dan `SppdReportApiController`.
 
 **Verification:**
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan migrate:fresh --env=testing`
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/BundleNtpnGateTest.php tests/Feature/Security/UserManagementTest.php`
+- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Audit/RemediationRegressionTest.php tests/Feature/Sppd/SppdScheduleConflictTest.php tests/Feature/SppdAssignmentTest.php --compact`
 
-**Dependencies:** Checkpoint 1  
+**Dependencies:** Tidak ada  
 **Files likely touched:**
-- `fordigis-app/database/migrations/2026_12_12_000001_add_performance_indexes_and_validate_constraints.php` (baru)
-- `fordigis-app/database/migrations/{2026_01_01_000021,2026_11_17_000001,2026_11_25_000002,2026_11_28_000001,2026_12_10_000001}_*.php`
+- `fordigis-app/tests/Feature/Audit/RemediationRegressionTest.php`
+- `fordigis-app/app/Services/SppdScheduleService.php`
+- `fordigis-app/app/Http/Controllers/Api/SppdAssignmentApiController.php`
+- `fordigis-app/app/Http/Controllers/Api/SppdReportApiController.php`
 
 ---
 
-### Task 6: Header Keamanan PDF, Scheduler Lock & Konfigurasi Docker Produksi
-**Temuan:** `#10`, `#15` (PDF headers), `#16`  
+### Task 3: Rapikan Cabang Query Tanggal & Optimasi Deduplikasi SLA
+**Temuan:** `#7`, `#8` (*Nice to have*)  
 **Description:**
-1. Tambahkan `Cache-Control: private, no-store, max-age=0` dan `Pragma: no-cache` pada respons PDF di `ControlSheetPdfController::download()` dan `SppdAssignmentController::pdf()`.
-2. Ubah `withoutOverlapping()` menjadi `withoutOverlapping(10)` di `routes/console.php`.
-3. Dokumentasikan `TRUSTED_PROXIES` (subnet bridge Docker) di `.env.production.example`.
-4. Perbarui `docker/prod/Dockerfile` menjadi multi-stage build (buat `storage/fonts` sebelum cache, tanpa `git`/`composer`/`nodejs` di final stage) dan perbarui `docker-compose.prod.yml` agar menggunakan **shared named volume** `fordigis-storage:/var/www/html/storage/app` pada `fordigis.app`, `fordigis.scheduler`, dan `fordigis.queue` tanpa bind-mount `.:/var/www/html` read-write.
+1. Di `fordigis-app/app/Services/ReceiptQueryService.php`, `RekapBelanjaOperasiReportService.php`, `SppdReportService.php`, dan `SppdScheduleService.php`, hapus cabang non-`pgsql` `whereDate(...)` dan ternary `$isPgsql` pada filter tanggal, gunakan perbandingan `where(...)` / `whereBetween(...)` langsung.
+2. Di `fordigis-app/app/Console/Commands/CheckSlaBreachCommand.php`, ganti `->get(['id', 'metadata'])->contains(...)` dengan `->where('metadata->tenggat_sla', $deadlineIso)->exists()`.
 
 **Acceptance criteria:**
-- [x] Header `Cache-Control: private, no-store` hadir di unduhan PDF Lembar Kendali & SPPD.
-- [x] Konfigurasi `docker-compose.prod.yml` membagi volume persisten `storage/app` antar ketiga container produksi.
+- [ ] Tidak ada lagi cabang `$isPgsql ? ... : whereDate(...)` di keempat service tersebut.
+- [ ] `CheckSlaBreachCommand` melakukan pengecekan `metadata->tenggat_sla` langsung di query SQL tanpa memuat baris ke memori PHP.
 
 **Verification:**
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Pdf/ tests/Feature/SppdPdfGenerationTest.php`
+- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Api/ReceiptApiTest.php tests/Feature/Audit/RemediationRegressionTest.php --compact`
 
-**Dependencies:** Checkpoint 1 (paralel dengan Task 5)  
+**Dependencies:** Task 2  
 **Files likely touched:**
-- `fordigis-app/app/Http/Controllers/{ControlSheetPdfController,SppdAssignmentController}.php`
-- `fordigis-app/routes/console.php`
-- `fordigis-app/.env.production.example`
-- `fordigis-app/docker/prod/Dockerfile`
-- `fordigis-app/docker-compose.prod.yml`
+- `fordigis-app/app/Services/ReceiptQueryService.php`
+- `fordigis-app/app/Services/RekapBelanjaOperasiReportService.php`
+- `fordigis-app/app/Console/Commands/CheckSlaBreachCommand.php`
 
 ---
 
 ## Checkpoint 2: Verifikasi Phase 2
-- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan migrate:fresh --env=testing` lulus
+- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus (0 error)
+- [ ] Seluruh test SPPD, Receipt, SLA, dan Audit Regression lulus
 
 ---
 
-## Phase 3: PDF, Laporan, Ekspor, SLA & RAK Importer Backend
+## Phase 3: Konsolidasi Race Guard, UX Frontend & Verifikasi Akhir
 
-### Task 7: Perbaikan PDF SPPD/Lembar Kendali & Perhitungan Rekap/Durasi
-**Temuan:** `#11`, `#18` (kop PDF), `M14` (PDF & Rekap)  
+### Task 4: Ekstrak `useLatestRequest.js` & Migrasikan 14 File JS/Vue Loader
+**Temuan:** `#5` (*Should fix*)  
 **Description:**
-1. Di `resources/views/pdf/sppd/daftar-nominatif.blade.php`, selesaikan Bendahara dari `$payingUnit = $assignment->rekening?->unitKerja ?? $unit` (konsisten dengan `kwitansi.blade.php`).
-2. Di `resources/views/pdf/lembar-kendali.blade.php` dan `rekap-kuitansi.blade.php`, ambil alamat/email kop surat dari `UnitKerja` terkait dan format waktu memakai `Carbon` sesuai `APP_TIMEZONE` (hilangkan hardcode alamat lama dan `date()` manual).
-3. Di `SppdPdfService`, `SppdReportService`, dan `SppdReportExportService`, gunakan `diffInDays(..., true)` agar durasi tidak pernah negatif di SQLite (mencegah crash `TerbilangService`).
-4. Di `RekapBelanjaOperasiReportService` & controller-nya, validasi `master_rekap_id` / `pos_key` secara ketat (`ctype_digit`/422 bila non-numerik) dan tampilkan 2 desimal pada PDF/Excel Rekap Belanja Operasi saat nilai memiliki pecahan sen.
+1. Buat `fordigis-app/resources/js/Composables/useLatestRequest.js` yang mengekspor `useLatestRequest()` dengan helper `{ start, isCurrent, invalidate }`.
+2. Migrasikan seluruh 14 file JS/Vue yang masih memakai counter `++reqSeq` / `++requestId` manual ke instance `useLatestRequest()` terpisah per operasi asinkron:
+   - `Pages/Pegawai/Index.vue`, `Pages/Sppd/Index.vue`, `Pages/Budget/Manage.vue`, `Pages/Users/Index.vue`
+   - `Pages/Compliance/Index.vue`, `Pages/RekapBelanjaOperasi/Index.vue`, `Pages/MasterRekapBelanjaOperasi/Index.vue`
+   - `Pages/SppdAssignments/Index.vue`, `Pages/SppdAssignments/Form.vue`
+   - `Modules/Gatekeeper/RAKSelectorModal.vue`, `Pages/Receipts/Partials/ReceiptDetailDrawer.vue`, `Components/SppdParticipantsSection.vue`
+   - `Composables/useTableQuery.js`, `Composables/useReceiptForm.js`
 
 **Acceptance criteria:**
-- [x] Daftar Nominatif SPPD Kelurahan yang memakai rekening Kecamatan menampilkan nama & NIP Bendahara Kecamatan.
-- [x] Tidak ada crash `TerbilangService` atau perbedaan angka total vs baris pada Rekap Belanja Operasi.
+- [ ] Tidak ada lagi variabel counter manual `++*Seq` / `++*RequestId` di 14 file target.
+- [ ] Komponen dengan lebih dari satu loader independen memakai instance `useLatestRequest()` terpisah agar tidak saling membatalkan.
 
 **Verification:**
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/SppdPdfGenerationTest.php tests/Feature/Pdf/ tests/Feature/Budget/RekapBelanjaOperasiReportAndExportTest.php tests/Feature/Sppd/SppdReportAndExportTest.php`
+- [ ] `cd fordigis-app && npm run build`
 
-**Dependencies:** Checkpoint 2  
+**Dependencies:** Tidak ada  
 **Files likely touched:**
-- `fordigis-app/resources/views/pdf/sppd/daftar-nominatif.blade.php`
-- `fordigis-app/resources/views/pdf/{lembar-kendali,rekap-kuitansi,rekap-belanja-operasi}.blade.php`
-- `fordigis-app/app/Services/{SppdPdfService,SppdReportService,SppdReportExportService,RekapBelanjaOperasiReportService,RekapBelanjaOperasiExportService}.php`
+- `fordigis-app/resources/js/Composables/useLatestRequest.js` (baru)
+- 12 file `.vue` target di `fordigis-app/resources/js/`
 
 ---
 
-### Task 8: Ekspor Excel Aman Memori, Query SQLite, SLA, Audit & RAK Importer
-**Temuan:** `#13` (ekspor/SLA/query), `#14`, `#19` (SQLite date), `M8`, `M10`  
+### Task 5: Rapikan UX `GovPagination`, Dirty-Form Guard Modal Pegawai & Verifikasi Akhir
+**Temuan:** `#6`, `#9` (*Nice to have*) + Verifikasi Akhir  
 **Description:**
-1. Batasi `streamExcelExport()` di `ReceiptExportService` & `SppdReportExportService` (mis. maks 5.000 baris; kembalikan 422 yang mengarahkan ke CSV bila melebihi batas) dan ganti chunking berbasis `OFFSET` menjadi `chunkById` / keyset yang aman.
-2. Gunakan `whereDate` pada driver non-`pgsql` di `ReceiptQueryService` dan `RekapBelanjaOperasiReportService::applyKuitansiPeriodFilter()`.
-3. Perbaiki `CheckSlaBreachCommand`: hapus N+1 query (`->with('unitKerja')` & preload `riwayat`), gunakan `->locale('id')` pada `translatedFormat`, dan cek duplikasi `SLA_BREACHED` berdasarkan `metadata->tenggat_sla` (bukan `tanggal_verifikasi`). Tambahkan `AuditTrailService::logSystem()` agar event cron selalu mencatat `user_id = null` meski dipanggil saat ada session auth.
-4. Ganti parser XML manual di `RakImporterService::parseXlsxFile()` dengan `PhpOffice\PhpSpreadsheet\IOFactory::load()` (mendukung `inlineStr`, angka terformat, sheet pertama dinamis) dan terapkan parameter `$tahunAnggaran`.
-5. Optimalkan `User::canDeleteReceipt()` agar memanfaatkan relasi yang sudah di-load (`relationLoaded('pajak')`/`relationLoaded('riwayat')`), dan konsolidasikan subquery `EXISTS` di `SppdReportService::buildFilteredQuery()`.
+1. Di `fordigis-app/resources/js/Components/UI/GovPagination.vue`, sembunyikan pemilih dropdown `Baris:` apabila `perPageOptions.length <= 1`, dan tambahkan prop opsional `hideOnSinglePage` (`default: false`) yang menyembunyikan seluruh bar saat `lastPage <= 1`.
+2. Di `Pages/Pegawai/Index.vue`, `Pages/Sppd/Index.vue`, dan `Pages/Budget/Manage.vue`, aktifkan `:hide-on-single-page="true"` dan teruskan payload paginator API secara bersih tanpa mengulang kalkulasi manual `from`/`to`.
+3. Di `Pages/Pegawai/Index.vue`, simpan snapshot awal form saat `openAddModal()` / `openEditModal(item)` untuk menghitung `isFormDirty`, set `:closeable="!isFormDirty && !saving"` pada `<GovModal>`, dan tambahkan `:disabled="saving"` pada tombol `Batal`.
+4. Jalankan verifikasi akhir lengkap (`pint --test`, `php artisan test --compact`, `npm run build`, dan `docker compose -f docker-compose.prod.yml config -q`).
 
 **Acceptance criteria:**
-- [x] `RakImporterService` mengimpor `.xlsx` dengan sel `inlineStr`, sheet non-`sheet1.xml`, dan angka berformat tanpa korupsi data.
-- [x] `CheckSlaBreachCommand` tidak membuat entri `SLA_BREACHED` ganda pada revisi minor berulang dan memakai bahasa Indonesia + `user_id = null`.
-- [x] Filter rentang tanggal di SQLite menyertakan transaksi pada hari `tanggal_sampai`.
+- [ ] `GovPagination` tidak lagi menampilkan dropdown 1-opsi `Baris: 15` maupun bar kosong pada halaman tunggal di `Pegawai`, `Sppd`, dan `Budget/Manage`.
+- [ ] Modal form `Pegawai/Index.vue` tidak tertutup oleh backdrop click ketika form sedang *dirty* atau menyimpan.
+- [ ] Pint, full PHPUnit suite, Vite production build, dan validasi Docker Compose lulus 100%.
 
 **Verification:**
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Export/ tests/Feature/Console/ tests/Feature/RakImportTest.php tests/Feature/Receipt/ReceiptQueryTest.php tests/Feature/Workflow/SlaMonitoringTest.php`
+- [ ] `cd fordigis-app && docker compose -f docker-compose.prod.yml config -q`
+- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact`
+- [ ] `cd fordigis-app && npm run build`
 
-**Dependencies:** Checkpoint 2 (paralel dengan Task 7)  
+**Dependencies:** Task 1, Task 3, Task 4  
 **Files likely touched:**
-- `fordigis-app/app/Services/{ReceiptExportService,SppdReportExportService,ReceiptQueryService,RekapBelanjaOperasiReportService,AuditTrailService,RakImporterService,SppdReportService}.php`
-- `fordigis-app/app/Console/Commands/CheckSlaBreachCommand.php`
-- `fordigis-app/app/Models/User.php`
+- `fordigis-app/resources/js/Components/UI/GovPagination.vue`
+- `fordigis-app/resources/js/Pages/{Pegawai/Index,Sppd/Index,Budget/Manage}.vue`
 
 ---
 
-## Checkpoint 3: Verifikasi Phase 3
-- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus
-- [x] Seluruh test Phase 3 lulus tanpa regresi
-
----
-
-## Phase 4: Stabilitas Frontend, Race Guard, UX & Utilitas
-
-### Task 9: Race Guard Async, Perbaikan Form Kuitansi/SPPD/RAK & Guard Double-Submit
-**Temuan:** `#12`, `M11`  
-**Description:**
-1. Tambahkan `reqSeq` guard pada loader async di `ReceiptDetailDrawer.vue`, `useTableQuery.js` (termasuk `popstate` listener), `RekapBelanjaOperasi/Index.vue`, `Users/Index.vue`, `Budget/Manage.vue`, `Pegawai/Index.vue`, `MasterRekapBelanjaOperasi/Index.vue`, `Sppd/Index.vue`, dan `Compliance/Index.vue`.
-2. Di `Receipts/Create.vue`, kirim `validItems` yang sama ke `storeReceipt()` (hilangkan penyisipan baris kosong `"Barang Belanja"` Rp 0).
-3. Di `SppdParticipantsSection.vue`, sertakan pegawai yang sedang terpilih pada opsi `<select>` baris masing-masing meski `pegawaiSearch` aktif, dan revoke/clear `groupPhotoPreviewUrl` saat `props.groupPhoto` menjadi `null`.
-4. Di `RAKSelectorModal.vue`, gunakan `id` komposit `unit_id|code` dari `BudgetApiController::subActivities()`, tambah `try/catch`, dan sinkronkan `onMounted`.
-5. Tambahkan loading/disabled guard & perbaikan dialog: `Bundles/Index.vue` (`Ajukan ke PPK`, reset `selected_kuitansi_ids` & `nomor_spp_sipd`, validasi `https://` pada `external_url`, fallback badge, warning/paginasi >100), `SppdAssignments/Show.vue` (`openConvertModal`), `SppdAssignments/Form.vue` (debounce `runConflictCheck` 300ms + `:min`), `Compliance/Index.vue` & `Pegawai/Index.vue` (toggle/save guard), `ReceiptDetailDrawer.vue` (abaikan `Escape` saat ada `<dialog open>` di atasnya, hapus `console.error`), `RevisionDrawer.vue` (blokir close saat `loading`), dan `Receipts/Edit.vue` (`doc.file_name = null`).
-
-**Acceptance criteria:**
-- [x] Klik/filter cepat tidak menimpa state tabel atau drawer dengan respons API yang lebih lambat.
-- [x] Sub-kegiatan dengan kode kembar antara Kelurahan & Kecamatan tetap dapat dipilih di `RAKSelectorModal`.
-- [x] Seluruh tombol aksi kritis kebal *double-click*.
-
-**Verification:**
-- [x] `cd fordigis-app && npm run build`
-
-**Dependencies:** Task 1, Task 4  
-**Files likely touched:**
-- `fordigis-app/resources/js/Components/SppdParticipantsSection.vue`
-- `fordigis-app/resources/js/Composables/useTableQuery.js`
-- `fordigis-app/resources/js/Modules/Gatekeeper/RAKSelectorModal.vue`
-- `fordigis-app/resources/js/Modules/Verification/RevisionDrawer.vue`
-- `fordigis-app/resources/js/Pages/Receipts/{Create.vue,Edit.vue,Partials/ReceiptDetailDrawer.vue}`
-- `fordigis-app/resources/js/Pages/{Bundles,Compliance,Pegawai,Sppd,Users,MasterRekapBelanjaOperasi,RekapBelanjaOperasi}/Index.vue`
-- `fordigis-app/resources/js/Pages/Budget/Manage.vue`
-- `fordigis-app/resources/js/Pages/SppdAssignments/{Form,Show}.vue`
-
----
-
-### Task 10: Perbaiki Utilitas Currency/Date/Checklist & Label Hardcode Frontend
-**Temuan:** `#18` (filter/tahun UI), `M12`, `M13`  
-**Description:**
-1. `Pages/Sppd/Index.vue`: tambahkan `SELESAI_SP2D` ke `statusOptions` dan `getStatusBadgeVariant()`.
-2. `Pages/Dashboard.vue`, `Pages/Receipts/Create.vue`, `Pages/Public/VerifyReceipt.vue`: ganti tahun hardcode `2026` dengan `dashboardData.meta.fiscal_year` / tahun dinamis.
-3. `Utils/currency.js`: cegah `-0` di `formatRupiah(-0.1)` dan amankan `parseRupiah()` terhadap string desimal API.
-4. `Utils/date.js`: konstruksi tanggal murni `YYYY-MM-DD` via `new Date(Date.UTC(y, m - 1, day, 12, 0, 0))` dan format dengan `timeZone: 'Asia/Jakarta'` di `todayLocalIso()` & `formatTanggalIndo()`.
-5. `Utils/receiptChecklist.js`: normalisasi kode kategori (`B1_ATK` -> `B.1`) dan samakan fallback `applyCukupKuitansiMode()` dengan `VerificationService::resolveEffectiveRequiredItemIds()`.
-
-**Acceptance criteria:**
-- [x] `formatRupiah(-0.1)` menghasilkan `"Rp 0"`, bukan `"Rp -0"`.
-- [x] `formatTanggalIndo('2026-06-15')` menampilkan `15 Juni 2026` di semua zona waktu browser (WIB/WITA/WIT).
-- [x] Aturan checklist mode Cukup Kuitansi di frontend 100% sinkron dengan backend.
-
-**Verification:**
-- [x] `cd fordigis-app && npm run build`
-
-**Dependencies:** Task 9  
-**Files likely touched:**
-- `fordigis-app/resources/js/Pages/{Sppd/Index,Dashboard,Receipts/Create,Public/VerifyReceipt}.vue`
-- `fordigis-app/resources/js/Utils/{currency,date,receiptChecklist}.js`
-
----
-
-## Checkpoint 4: Verifikasi Phase 4
-- [x] `cd fordigis-app && npm run build` berhasil tanpa error/warning baru
-
----
-
-## Phase 5: Lean Cleanup, Konsolidasi Duplikasi & Verifikasi Akhir
-
-### Task 11: Lean Cleanup & Konsolidasi Backend
-**Temuan:** `#17` (Backend + Keputusan Terkunci `#17`)  
-**Description:**
-1. Konsolidasikan helper yang berulang: `ensureVerifierSkpd` (1 trait/method), streaming file privat + security headers (1 helper/concern), `sanitizeSpreadsheetCell()` + `formatFilterSummary()` (1 trait/helper ekspor), dan `ilike`/`like` query helper.
-2. Hapus lookup inline duplikat di `ReceiptWorkflowApiController::submit()`, gunakan `paginateFromRequest()` secara konsisten (atau rapikan jika diganti), bersihkan sisa `MENUNGGU_LURAH`/`TERVERIFIKASI` di query/komponen yang tidak lagi dipakai, hapus command `inspire` di `routes/console.php`, `app/Services/.gitkeep`, serta `laravel/breeze` dari `composer.json` (`require-dev`).
-3. Sesuai keputusan `#17`: pertahankan `BudgetReservationServiceInterface` & `TaxCalculationServiceInterface`; hapus 2 DTO (`BudgetContextData`, `TaxCalculationResult`) dan 4 interface lain (`ControlSheetGeneratorServiceInterface`, `RakImporterServiceInterface`, `SettlementServiceInterface`, `VerificationServiceInterface`), lalu migrasikan seluruh 13 pemanggilnya (`AppServiceProvider`, `ImportRakCommand`, `SettlementApiController`, `VerificationApiController`, `ControlSheetPdfController`, `QrVerificationPublicController`, dan 7 file test terkait) ke kelas service konkret.
-
-**Acceptance criteria:**
-- [x] Tidak ada lagi duplikasi `ensureVerifierSkpd`, private file streaming, `sanitizeSpreadsheetCell`, atau `ilike` switch.
-- [x] `BudgetReservationServiceInterface` & `TaxCalculationServiceInterface` tetap utuh sesuai `CONSTRAINTS.md`; 4 interface lain & 2 DTO terhapus bersih tanpa broken DI.
-
-**Verification:**
-- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact`
-
-**Dependencies:** Checkpoint 3  
-**Files likely touched:**
-- `fordigis-app/app/Contracts/*`, `fordigis-app/app/DTOs/*`, `fordigis-app/app/Providers/AppServiceProvider.php`
-- `fordigis-app/app/Http/Controllers/**`, `fordigis-app/app/Services/**`, `fordigis-app/app/Console/Commands/ImportRakCommand.php`
-- `fordigis-app/composer.json`, `fordigis-app/routes/console.php`
-- `fordigis-app/tests/Feature/{Api/VerificationActionTest,Audit/AuditTrailTest,Dashboard/DashboardApiTest,Pdf/ControlSheetPdfTest,Public/QrVerificationPublicTest,RakImportTest,Settlement/SettlementBundlingTest}.php`
-
----
-
-### Task 12: Lean Cleanup Frontend, Penambahan Test Regresi & Verifikasi Akhir
-**Temuan:** `#17` (Frontend) + verifikasi menyeluruh  
-**Description:**
-1. Ekstrak logika pajak + SPPD `FormData` yang kembar antara `Receipts/Create.vue` & `Receipts/Edit.vue` ke composable `useReceiptForm.js`; ekstrak `formatApiError` ke `Utils/apiError.js` dan filter rekening B.4 ke `Utils/rekening.js`.
-2. Gunakan `GovModal.vue` dan `GovPagination.vue` menggantikan modal/paginasi manual; hapus dead code (`parseDecimalAmount`, `linkKuitansi`, `ReceiptDetailDrawer`, `Verification/Workspace`, `Verification/Index`, `RevisionDrawer`, `GovAppLayout`, `Auth/Login`, `Profile/Edit`).
-3. Tambahkan test regresi PHPUnit untuk temuan utama & minor baru (rotasi `remember_token`, BP blocked on Pegawai Kelurahan, `convertToKuitansi` foreign unit, oracle `exclude_*`, `REVISI_MINOR` SPPD conflict 422, empty query param `?month=`, `whereNumber` >18 digit, duplicate `SLA_BREACHED`, `RakImporterService` `inlineStr`, dan `daftar-nominatif` Bendahara).
-4. Jalankan seluruh verifikasi akhir (`pint --test`, `php artisan test`, `npm run build`).
-
-**Acceptance criteria:**
-- [x] Seluruh duplikasi dan dead code frontend dari spec terhapus bersih.
-- [x] Seluruh test regresi baru tertulis dan lulus.
-- [x] Pint, seluruh PHPUnit suite, dan Vite production build lulus 100%.
-
-**Verification:**
-- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact`
-- [x] `cd fordigis-app && npm run build`
-
-**Dependencies:** Task 10, Task 11  
-**Files likely touched:**
-- `fordigis-app/resources/js/**`
-- `fordigis-app/tests/Feature/**` & `fordigis-app/tests/Unit/**`
-
----
-
-## Checkpoint 5: Verifikasi Akhir
-- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus (0 error)
-- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact` lulus (`0 failed`)
-- [x] `cd fordigis-app && npm run build` lulus tanpa error
+## Checkpoint 3: Verifikasi Akhir
+- [ ] `cd fordigis-app && docker compose -f docker-compose.prod.yml config -q` lulus
+- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus (0 error)
+- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact` lulus (`0 failed`)
+- [ ] `cd fordigis-app && npm run build` lulus tanpa error
