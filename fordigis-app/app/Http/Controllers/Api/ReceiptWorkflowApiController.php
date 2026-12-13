@@ -96,16 +96,12 @@ class ReceiptWorkflowApiController extends Controller
      */
     public function submit(Request $request, int|string $id): JsonResponse
     {
-        $kuitansi = Kuitansi::resolveByIdOrNumber($id);
-
-        if (! $kuitansi) {
-            return $this->errorResponse('RECEIPT_NOT_FOUND', 'Kuitansi tidak ditemukan.', null, 404);
+        $resolved = $this->findAuthorizedOperatorReceipt($request, $id);
+        if ($resolved instanceof JsonResponse) {
+            return $resolved;
         }
-
+        $kuitansi = $resolved;
         $user = $request->user();
-        if ($user && ! $user->canMutateReceipt($kuitansi)) {
-            return $this->errorResponse('FORBIDDEN', 'Anda tidak memiliki hak akses untuk mengajukan kuitansi ini.', null, 403);
-        }
 
         try {
             $updated = $this->workflowService->submitToPptk($kuitansi->id, $user);

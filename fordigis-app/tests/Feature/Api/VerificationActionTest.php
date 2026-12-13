@@ -3,7 +3,6 @@
 namespace Tests\Feature\Api;
 
 use App\Contracts\BudgetReservationServiceInterface;
-use App\Contracts\ControlSheetGeneratorServiceInterface;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
@@ -11,6 +10,7 @@ use App\Models\KuitansiLampiran;
 use App\Models\MasterChecklistItem;
 use App\Models\UnitKerja;
 use App\Models\User;
+use App\Services\ControlSheetGeneratorService;
 use Database\Seeders\MasterChecklistSeeder;
 use Database\Seeders\UnitKerjaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -579,7 +579,7 @@ class VerificationActionTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.new_status', 'LOLOS_VERIFIKASI');
 
-        $controlData = app(ControlSheetGeneratorServiceInterface::class)->generateData((string) $kuitansi->id);
+        $controlData = app(ControlSheetGeneratorService::class)->generateData((string) $kuitansi->id);
         $this->assertTrue($controlData['is_cukup_kuitansi']);
     }
 

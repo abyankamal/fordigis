@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Contracts\BudgetReservationServiceInterface;
-use App\Contracts\VerificationServiceInterface;
 use App\Models\Kuitansi;
 use App\Models\KuitansiVerifikasiChecklist;
 use App\Models\MasterChecklistItem;
@@ -15,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-class VerificationService implements VerificationServiceInterface
+class VerificationService
 {
     protected AuditTrailService $auditTrailService;
 

@@ -2,13 +2,13 @@
 
 namespace Tests\Feature\Public;
 
-use App\Contracts\ControlSheetGeneratorServiceInterface;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\KuitansiItem;
 use App\Models\KuitansiPajak;
 use App\Models\UnitKerja;
 use App\Models\User;
+use App\Services\ControlSheetGeneratorService;
 use Database\Seeders\UnitKerjaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -188,7 +188,7 @@ class QrVerificationPublicTest extends TestCase
      */
     public function test_control_sheet_generator_service_menghasilkan_data_lengkap_untuk_lembar_kendali(): void
     {
-        $service = app(ControlSheetGeneratorServiceInterface::class);
+        $service = app(ControlSheetGeneratorService::class);
 
         $sheetData = $service->generateData((string) $this->kuitansiLolos->id);
 

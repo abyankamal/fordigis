@@ -309,12 +309,12 @@
 3. Sesuai keputusan `#17`: pertahankan `BudgetReservationServiceInterface` & `TaxCalculationServiceInterface`; hapus 2 DTO (`BudgetContextData`, `TaxCalculationResult`) dan 4 interface lain (`ControlSheetGeneratorServiceInterface`, `RakImporterServiceInterface`, `SettlementServiceInterface`, `VerificationServiceInterface`), lalu migrasikan seluruh 13 pemanggilnya (`AppServiceProvider`, `ImportRakCommand`, `SettlementApiController`, `VerificationApiController`, `ControlSheetPdfController`, `QrVerificationPublicController`, dan 7 file test terkait) ke kelas service konkret.
 
 **Acceptance criteria:**
-- [ ] Tidak ada lagi duplikasi `ensureVerifierSkpd`, private file streaming, `sanitizeSpreadsheetCell`, atau `ilike` switch.
-- [ ] `BudgetReservationServiceInterface` & `TaxCalculationServiceInterface` tetap utuh sesuai `CONSTRAINTS.md`; 4 interface lain & 2 DTO terhapus bersih tanpa broken DI.
+- [x] Tidak ada lagi duplikasi `ensureVerifierSkpd`, private file streaming, `sanitizeSpreadsheetCell`, atau `ilike` switch.
+- [x] `BudgetReservationServiceInterface` & `TaxCalculationServiceInterface` tetap utuh sesuai `CONSTRAINTS.md`; 4 interface lain & 2 DTO terhapus bersih tanpa broken DI.
 
 **Verification:**
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact`
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact`
 
 **Dependencies:** Checkpoint 3  
 **Files likely touched:**

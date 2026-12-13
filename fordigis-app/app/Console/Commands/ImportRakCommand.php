@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Contracts\RakImporterServiceInterface;
+use App\Services\RakImporterService;
 use Illuminate\Console\Command;
 
 class ImportRakCommand extends Command
@@ -26,7 +26,7 @@ class ImportRakCommand extends Command
     /**
      * Execute the console command.
      */
-    public function handle(RakImporterServiceInterface $importer): int
+    public function handle(RakImporterService $importer): int
     {
         $fileArg = $this->argument('file');
         $tahun = (int) $this->option('tahun');

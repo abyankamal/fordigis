@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Contracts\RakImporterServiceInterface;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\UnitKerja;
@@ -12,7 +11,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 use RuntimeException;
 use ZipArchive;
 
-class RakImporterService implements RakImporterServiceInterface
+class RakImporterService
 {
     /**
      * Membaca dan mengimpor data hierarki RAK dari file XLSX menggunakan streaming parser hemat memori.

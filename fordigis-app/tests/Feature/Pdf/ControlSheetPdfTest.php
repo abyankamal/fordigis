@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Pdf;
 
-use App\Contracts\ControlSheetGeneratorServiceInterface;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
@@ -10,6 +9,7 @@ use App\Models\KuitansiItem;
 use App\Models\KuitansiPajak;
 use App\Models\UnitKerja;
 use App\Models\User;
+use App\Services\ControlSheetGeneratorService;
 use Database\Seeders\MasterChecklistSeeder;
 use Database\Seeders\UnitKerjaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -105,8 +105,8 @@ class ControlSheetPdfTest extends TestCase
 
     public function test_service_generates_valid_pdf_instance_with_offline_svg_qr(): void
     {
-        /** @var ControlSheetGeneratorServiceInterface $service */
-        $service = app(ControlSheetGeneratorServiceInterface::class);
+        /** @var ControlSheetGeneratorService $service */
+        $service = app(ControlSheetGeneratorService::class);
 
         $pdf = $service->generatePdf($this->kuitansi->id);
         $this->assertNotNull($pdf);
@@ -175,8 +175,8 @@ class ControlSheetPdfTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Lembar Kendali hanya dapat diterbitkan untuk kuitansi yang telah lolos verifikasi');
 
-        /** @var ControlSheetGeneratorServiceInterface $service */
-        $service = app(ControlSheetGeneratorServiceInterface::class);
+        /** @var ControlSheetGeneratorService $service */
+        $service = app(ControlSheetGeneratorService::class);
         $service->generatePdf($draftKuitansi->id);
     }
 
@@ -215,8 +215,8 @@ class ControlSheetPdfTest extends TestCase
             'nominal' => 10000,
         ]);
 
-        /** @var ControlSheetGeneratorServiceInterface $service */
-        $service = app(ControlSheetGeneratorServiceInterface::class);
+        /** @var ControlSheetGeneratorService $service */
+        $service = app(ControlSheetGeneratorService::class);
         $data = $service->generateData((string) $this->kuitansi->id);
         $data['qr_code_svg'] = null;
 

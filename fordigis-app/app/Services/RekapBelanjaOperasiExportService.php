@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Services\Concerns\FormatsSpreadsheetExport;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Response as HttpResponse;
@@ -17,6 +18,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RekapBelanjaOperasiExportService
 {
+    use FormatsSpreadsheetExport;
+
     public const HEADINGS = [
         'No',
         'Kode Pos',
@@ -144,15 +147,6 @@ class RekapBelanjaOperasiExportService
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download('rekap-belanja-operasi-'.date('Ymd-His').'.pdf');
-    }
-
-    private function sanitizeSpreadsheetCell(string $value): string
-    {
-        if ($value !== '' && $value !== '-' && preg_match('/^[\s]*[=+\-@]|^[\t\r\n]/', $value) === 1) {
-            return "'".$value;
-        }
-
-        return $value;
     }
 
     /**

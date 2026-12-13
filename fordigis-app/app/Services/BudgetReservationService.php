@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Contracts\BudgetReservationServiceInterface;
-use App\DTOs\BudgetContextData;
 use App\Exceptions\PaguOverlimitException;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
@@ -43,20 +42,18 @@ class BudgetReservationService implements BudgetReservationServiceInterface
         $statusLock = 'OPEN';
         $sisaDapatDigunakan = $context['sisa_dapat_digunakan'];
 
-        $contextDTO = new BudgetContextData(
-            rekeningId: $anggaranRekeningId,
-            selectedMonth: $bulanDipilih,
-            activeSystemMonth: $systemMonth,
-            isFutureMonth: $isFutureMonth,
-            paguMurniBulan: $context['pagu_murni_bulan'],
-            carryOverLalu: $context['carry_over_lalu'],
-            totalTersedia: $context['total_tersedia'],
-            terkunciKomitmen: $context['terkunci_komitmen'],
-            sisaDapatDigunakan: $sisaDapatDigunakan,
-            statusLock: $statusLock
-        );
-
-        return $contextDTO->toArray();
+        return [
+            'rekening_id' => $anggaranRekeningId,
+            'selected_month' => $bulanDipilih,
+            'active_system_month' => $systemMonth,
+            'is_future_month' => $isFutureMonth,
+            'pagu_murni_bulan' => $context['pagu_murni_bulan'],
+            'carry_over_lalu' => $context['carry_over_lalu'],
+            'total_tersedia' => $context['total_tersedia'],
+            'terkunci_komitmen' => $context['terkunci_komitmen'],
+            'sisa_dapat_digunakan' => $sisaDapatDigunakan,
+            'status_lock' => $statusLock,
+        ];
     }
 
     /**

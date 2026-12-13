@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\AuthorizesVerifierSkpd;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponseTrait;
 use App\Models\MasterRekapBelanjaOperasi;
@@ -13,6 +14,7 @@ use Illuminate\Validation\Rule;
 class MasterRekapBelanjaOperasiApiController extends Controller
 {
     use ApiResponseTrait;
+    use AuthorizesVerifierSkpd;
 
     public function __construct(
         protected MasterRekapBelanjaOperasiService $service
@@ -124,7 +126,7 @@ class MasterRekapBelanjaOperasiApiController extends Controller
      */
     public function destroy(Request $request, int $id): JsonResponse
     {
-        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+        if ($forbidden = $this->ensureVerifierSkpd($request, 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengubah master rekap belanja operasi.')) {
             return $forbidden;
         }
 
@@ -132,15 +134,5 @@ class MasterRekapBelanjaOperasiApiController extends Controller
         $this->service->delete($pos);
 
         return $this->successResponse(null, 'Pos rekap belanja operasi berhasil dihapus');
-    }
-
-    private function ensureVerifierSkpd(Request $request): ?JsonResponse
-    {
-        $user = $request->user();
-        if (! $user || (! $user->isVerifierSkpdRole() && ! $user->hasAnyRole(['VERIFIKATOR', 'SEKMAT']))) {
-            return $this->errorResponse('FORBIDDEN', 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengubah master rekap belanja operasi.', null, 403);
-        }
-
-        return null;
     }
 }

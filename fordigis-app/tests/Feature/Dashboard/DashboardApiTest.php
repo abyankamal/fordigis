@@ -2,13 +2,13 @@
 
 namespace Tests\Feature\Dashboard;
 
-use App\Contracts\VerificationServiceInterface;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\UnitKerja;
 use App\Models\User;
 use App\Services\ReceiptService;
+use App\Services\VerificationService;
 use Database\Seeders\MasterChecklistSeeder;
 use Database\Seeders\UnitKerjaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -153,8 +153,8 @@ class DashboardApiTest extends TestCase
         $this->assertEquals(0, $resWithPending->json('data.active_revisions_count'));
 
         // 2. Kuitansi dikembalikan untuk REVISI_MINOR
-        /** @var VerificationServiceInterface $verifService */
-        $verifService = app(VerificationServiceInterface::class);
+        /** @var VerificationService $verifService */
+        $verifService = app(VerificationService::class);
         $verifService->processAction(
             (string) $kuitansi->id,
             'REVISION_MINOR',

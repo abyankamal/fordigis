@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\AuthorizesVerifierSkpd;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponseTrait;
 use App\Models\MasterDokumenBundel;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 class MasterComplianceApiController extends Controller
 {
     use ApiResponseTrait;
+    use AuthorizesVerifierSkpd;
 
     /**
      * Mengambil ringkasan pengaturan kepatuhan, tarif pajak, dan item SBM per tahun anggaran.
@@ -166,10 +168,11 @@ class MasterComplianceApiController extends Controller
      */
     public function storeBundleDocument(Request $request): JsonResponse
     {
-        $user = $request->user();
-        if (! $user || (! $user->isVerifierSkpdRole() && ! $user->hasAnyRole(['VERIFIKATOR', 'SEKMAT']))) {
-            return $this->errorResponse('FORBIDDEN', 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengatur dokumen bundel.', null, 403);
+        if ($forbidden = $this->ensureVerifierSkpd($request, 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengatur dokumen bundel.')) {
+            return $forbidden;
         }
+
+        $user = $request->user();
 
         if ($request->filled('kode_dokumen')) {
             $request->merge([
@@ -232,10 +235,11 @@ class MasterComplianceApiController extends Controller
      */
     public function updateBundleDocument(Request $request, int $id): JsonResponse
     {
-        $user = $request->user();
-        if (! $user || (! $user->isVerifierSkpdRole() && ! $user->hasAnyRole(['VERIFIKATOR', 'SEKMAT']))) {
-            return $this->errorResponse('FORBIDDEN', 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengatur dokumen bundel.', null, 403);
+        if ($forbidden = $this->ensureVerifierSkpd($request, 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengatur dokumen bundel.')) {
+            return $forbidden;
         }
+
+        $user = $request->user();
 
         $doc = MasterDokumenBundel::findOrFail($id);
 

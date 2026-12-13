@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Contracts\TaxCalculationServiceInterface;
-use App\DTOs\TaxCalculationResult;
 use App\Models\MasterTarifPajak;
 use InvalidArgumentException;
 
@@ -201,21 +200,19 @@ class TaxCalculationService implements TaxCalculationServiceInterface
         $totalPajak = round($ppn + $pbjtMamin + $pph21 + $pph22 + $pph23, 2);
         $nilaiNeto = round($nilaiBruto - $totalPajak, 2);
 
-        $resultDTO = new TaxCalculationResult(
-            nilaiBruto: $nilaiBruto,
-            dpp: $dpp,
-            ppn: $ppn,
-            pbjtMamin: $pbjtMamin,
-            pph21: $pph21,
-            pph22: $pph22,
-            pph23: $pph23,
-            beaMeterai: $beaMeterai,
-            totalPajak: $totalPajak,
-            nilaiNeto: $nilaiNeto,
-            rincianPajak: $rincianPajak
-        );
-
-        return $resultDTO->toArray();
+        return [
+            'nilai_bruto' => $nilaiBruto,
+            'dpp' => $dpp,
+            'ppn' => $ppn,
+            'pbjt_mamin' => $pbjtMamin,
+            'pph21' => $pph21,
+            'pph22' => $pph22,
+            'pph23' => $pph23,
+            'bea_meterai' => $beaMeterai,
+            'total_pajak' => $totalPajak,
+            'nilai_neto' => $nilaiNeto,
+            'rincian_pajak' => $rincianPajak,
+        ];
     }
 
     /**

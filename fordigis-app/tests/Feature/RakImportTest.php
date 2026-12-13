@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Contracts\RakImporterServiceInterface;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Services\RakImporterService;
@@ -16,7 +15,7 @@ class RakImportTest extends TestCase
 {
     use RefreshDatabase;
 
-    private RakImporterServiceInterface $importer;
+    private RakImporterService $importer;
 
     private string $rakFilePath;
 
@@ -24,7 +23,7 @@ class RakImportTest extends TestCase
     {
         parent::setUp();
 
-        $this->importer = app(RakImporterServiceInterface::class);
+        $this->importer = app(RakImporterService::class);
         $this->rakFilePath = storage_path('app/rak/RAK_Belanja_7.01.0.00.0.00.41.0000 - Kecamatan Tarogong Kidul.xlsx');
     }
 
@@ -99,7 +98,7 @@ class RakImportTest extends TestCase
     {
         $this->seed(UnitKerjaSeeder::class);
 
-        $importer = app(RakImporterServiceInterface::class);
+        $importer = app(RakImporterService::class);
         $importer->importFromFile($this->rakFilePath);
 
         $kas = AnggaranKasBulanan::where('bulan', 1)
@@ -122,7 +121,7 @@ class RakImportTest extends TestCase
     {
         $this->seed(UnitKerjaSeeder::class);
 
-        $importer = app(RakImporterServiceInterface::class);
+        $importer = app(RakImporterService::class);
         $importer->importFromFile($this->rakFilePath);
 
         $kas = AnggaranKasBulanan::where('bulan', 1)
@@ -181,7 +180,7 @@ class RakImportTest extends TestCase
         $writer->save($tmpPath);
 
         try {
-            $importer = app(RakImporterServiceInterface::class);
+            $importer = app(RakImporterService::class);
             $this->expectException(\InvalidArgumentException::class);
             $this->expectExceptionMessage('Total alokasi 12 bulan');
             $importer->importFromFile($tmpPath);

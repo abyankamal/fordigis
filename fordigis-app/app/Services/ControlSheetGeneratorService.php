@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Contracts\ControlSheetGeneratorServiceInterface;
 use App\Models\Kuitansi;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -13,7 +12,7 @@ use Barryvdh\DomPDF\PDF as DomPdfInstance;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use InvalidArgumentException;
 
-class ControlSheetGeneratorService implements ControlSheetGeneratorServiceInterface
+class ControlSheetGeneratorService
 {
     /**
      * Mengambil data lengkap Lembar Kendali untuk dokumen cetak internal.

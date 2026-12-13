@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Audit;
 
-use App\Contracts\SettlementServiceInterface;
-use App\Contracts\VerificationServiceInterface;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
@@ -16,6 +14,8 @@ use App\Models\UnitKerja;
 use App\Models\User;
 use App\Services\ReceiptService;
 use App\Services\ReceiptWorkflowService;
+use App\Services\SettlementService;
+use App\Services\VerificationService;
 use Database\Seeders\MasterChecklistSeeder;
 use Database\Seeders\UnitKerjaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,9 +43,9 @@ class AuditTrailTest extends TestCase
 
     private ReceiptWorkflowService $workflowService;
 
-    private VerificationServiceInterface $verificationService;
+    private VerificationService $verificationService;
 
-    private SettlementServiceInterface $settlementService;
+    private SettlementService $settlementService;
 
     protected function setUp(): void
     {
@@ -109,8 +109,8 @@ class AuditTrailTest extends TestCase
 
         $this->receiptService = app(ReceiptService::class);
         $this->workflowService = app(ReceiptWorkflowService::class);
-        $this->verificationService = app(VerificationServiceInterface::class);
-        $this->settlementService = app(SettlementServiceInterface::class);
+        $this->verificationService = app(VerificationService::class);
+        $this->settlementService = app(SettlementService::class);
     }
 
     public function test_full_lifecycle_audit_trail_logging(): void

@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Public;
 
-use App\Contracts\ControlSheetGeneratorServiceInterface;
 use App\Http\Controllers\Controller;
+use App\Services\ControlSheetGeneratorService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,7 +13,7 @@ use Inertia\Response;
 class QrVerificationPublicController extends Controller
 {
     public function __construct(
-        protected ControlSheetGeneratorServiceInterface $controlSheetService
+        protected ControlSheetGeneratorService $controlSheetService
     ) {}
 
     /**

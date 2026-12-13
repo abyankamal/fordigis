@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Contracts\ControlSheetGeneratorServiceInterface;
 use App\Http\Resources\ApiResponseTrait;
 use App\Models\Kuitansi;
+use App\Services\ControlSheetGeneratorService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -15,7 +15,7 @@ class ControlSheetPdfController extends Controller
     use ApiResponseTrait;
 
     public function __construct(
-        protected ControlSheetGeneratorServiceInterface $controlSheetService
+        protected ControlSheetGeneratorService $controlSheetService
     ) {}
 
     /**

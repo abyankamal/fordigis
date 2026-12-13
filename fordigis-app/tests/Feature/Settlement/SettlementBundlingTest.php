@@ -3,7 +3,6 @@
 namespace Tests\Feature\Settlement;
 
 use App\Contracts\BudgetReservationServiceInterface;
-use App\Contracts\SettlementServiceInterface;
 use App\Models\AnggaranKasBulanan;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
@@ -12,6 +11,7 @@ use App\Models\PengajuanSpj;
 use App\Models\PengajuanSpjDokumen;
 use App\Models\UnitKerja;
 use App\Models\User;
+use App\Services\SettlementService;
 use Database\Seeders\UnitKerjaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -389,7 +389,7 @@ class SettlementBundlingTest extends TestCase
     public function test_record_sp2d_menolak_non_bp_kecamatan_dan_rak_hilang(): void
     {
         $verifikator = User::factory()->create(['unit_kerja_id' => $this->unit->id, 'role' => 'VERIFIKATOR']);
-        $settlementService = app(SettlementServiceInterface::class);
+        $settlementService = app(SettlementService::class);
 
         $k = $this->createKuitansiLolos('KW-NON-BP-SP2D', 1000000.00);
         $bId = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
@@ -625,7 +625,7 @@ class SettlementBundlingTest extends TestCase
         ])->assertStatus(422);
 
         // Service-level status_bundel override diabaikan (tetap DRAFT)
-        $createdByService = app(SettlementServiceInterface::class)->createBundle([
+        $createdByService = app(SettlementService::class)->createBundle([
             'jenis_bundel' => 'SPP_GU',
             'nomor_bundel' => 'SPP-GU/MANUAL/2026/002',
             'status_bundel' => 'DISETUJUI_PPK',

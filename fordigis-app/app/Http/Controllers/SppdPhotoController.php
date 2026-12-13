@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\StreamsPrivateFiles;
 use App\Models\Kuitansi;
 use App\Models\KuitansiSppdPeserta;
 use Illuminate\Http\Request;
@@ -10,6 +11,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SppdPhotoController extends Controller
 {
+    use StreamsPrivateFiles;
+
     /**
      * Mengalirkan foto keberangkatan SPPD secara aman dari private storage.
      */
@@ -40,16 +43,6 @@ class SppdPhotoController extends Controller
             abort(404, 'Foto keberangkatan tidak ditemukan pada storage.');
         }
 
-        $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($fileName)) ?: 'foto-keberangkatan.jpg';
-        $mime = Storage::disk('local')->mimeType($filePath);
-        $disposition = in_array($mime, ['image/jpeg', 'image/png'], true) ? 'inline' : 'attachment';
-        $headers = [
-            'Content-Disposition' => $disposition.'; filename="'.$safeName.'"',
-            'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'private, no-store, max-age=0',
-            'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'self'",
-        ];
-
-        return Storage::disk('local')->response($filePath, $safeName, $headers);
+        return $this->streamPrivateFile($filePath, $fileName, ['image/jpeg', 'image/png']);
     }
 }

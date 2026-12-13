@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Contracts\VerificationServiceInterface;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponseTrait;
 use App\Models\Kuitansi;
+use App\Services\VerificationService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +18,7 @@ class VerificationApiController extends Controller
     use ApiResponseTrait;
 
     public function __construct(
-        protected VerificationServiceInterface $verificationService
+        protected VerificationService $verificationService
     ) {}
 
     /**

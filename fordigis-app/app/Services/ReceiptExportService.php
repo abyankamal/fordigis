@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Kuitansi;
 use App\Models\User;
+use App\Services\Concerns\FormatsSpreadsheetExport;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
@@ -19,6 +20,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReceiptExportService
 {
+    use FormatsSpreadsheetExport;
+
     private const EXCEL_MAX_ROWS = 5000;
 
     public const HEADINGS = [
@@ -135,7 +138,7 @@ class ReceiptExportService
             $sheet->mergeCells("A1:{$lastColLetter}1");
             $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(12);
 
-            $sheet->setCellValue('A2', $this->formatFilterSummary($filters).' | Dicetak: '.now()->format('d/m/Y H:i'));
+            $sheet->setCellValue('A2', $this->formatFilterSummary($filters, includeKodeRekening: true).' | Dicetak: '.now()->format('d/m/Y H:i'));
             $sheet->mergeCells("A2:{$lastColLetter}2");
             $sheet->getStyle('A2')->getFont()->setSize(9)->getColor()->setARGB('FF475569');
 
@@ -246,7 +249,7 @@ class ReceiptExportService
         $pdf = Pdf::loadView('pdf.rekap-kuitansi', [
             'rows' => $rows,
             'totals' => $totals,
-            'filterSummary' => $this->formatFilterSummary($filters),
+            'filterSummary' => $this->formatFilterSummary($filters, includeKodeRekening: true),
             'printedAt' => now()->format('d/m/Y H:i'),
         ])->setPaper('a4', 'landscape');
 
@@ -327,44 +330,5 @@ class ReceiptExportService
             (string) $kuitansi->status,
             (string) $nomorSp2d,
         ];
-    }
-
-    /**
-     * Merangkum filter aktif menjadi teks informatif untuk header laporan.
-     */
-    private function formatFilterSummary(array $filters): string
-    {
-        $parts = [];
-        $parts[] = 'Sub Kegiatan: '.(! empty($filters['kode_sub_kegiatan']) ? $filters['kode_sub_kegiatan'] : 'Semua');
-        $parts[] = 'Kode Rekening: '.(! empty($filters['kode_rekening']) ? $filters['kode_rekening'] : 'Semua');
-
-        $dari = $filters['tanggal_dari'] ?? null;
-        $sampai = $filters['tanggal_sampai'] ?? null;
-        if ($dari && $sampai) {
-            $parts[] = "Periode: {$dari} s.d. {$sampai}";
-        } elseif ($dari) {
-            $parts[] = "Periode: >= {$dari}";
-        } elseif ($sampai) {
-            $parts[] = "Periode: <= {$sampai}";
-        } else {
-            $parts[] = 'Periode: Semua';
-        }
-
-        $parts[] = 'Status: '.(! empty($filters['status']) ? $filters['status'] : 'Semua');
-
-        return implode(' | ', $parts);
-    }
-
-    /**
-     * Mencegah Formula Injection di Excel/CSV dengan tetap mempertahankan placeholder '-'.
-     */
-    private function sanitizeSpreadsheetCell(mixed $value): string
-    {
-        $str = (string) ($value ?? '');
-        if ($str !== '' && $str !== '-' && preg_match('/^[\s]*[=+\-@]|^[\t\r\n]/', $str) === 1) {
-            return "'".$str;
-        }
-
-        return $str;
     }
 }

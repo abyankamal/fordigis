@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Contracts\BudgetReservationServiceInterface;
-use App\Contracts\SettlementServiceInterface;
 use App\Exceptions\ForbiddenActionException;
 use App\Models\Kuitansi;
 use App\Models\MasterDokumenBundel;
@@ -19,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 
-class SettlementService implements SettlementServiceInterface
+class SettlementService
 {
     /**
      * Template standar 9 Dokumen Wajib Bagian A untuk pengesahan SPP / LPJ.
