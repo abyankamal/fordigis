@@ -334,14 +334,14 @@
 4. Jalankan seluruh verifikasi akhir (`pint --test`, `php artisan test`, `npm run build`).
 
 **Acceptance criteria:**
-- [ ] Seluruh duplikasi dan dead code frontend dari spec terhapus bersih.
-- [ ] Seluruh test regresi baru tertulis dan lulus.
-- [ ] Pint, seluruh PHPUnit suite, dan Vite production build lulus 100%.
+- [x] Seluruh duplikasi dan dead code frontend dari spec terhapus bersih.
+- [x] Seluruh test regresi baru tertulis dan lulus.
+- [x] Pint, seluruh PHPUnit suite, dan Vite production build lulus 100%.
 
 **Verification:**
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact`
-- [ ] `cd fordigis-app && npm run build`
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact`
+- [x] `cd fordigis-app && npm run build`
 
 **Dependencies:** Task 10, Task 11  
 **Files likely touched:**
@@ -351,6 +351,6 @@
 ---
 
 ## Checkpoint 5: Verifikasi Akhir
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus (0 error)
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact` lulus (`0 failed`)
-- [ ] `cd fordigis-app && npm run build` lulus tanpa error
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus (0 error)
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact` lulus (`0 failed`)
+- [x] `cd fordigis-app && npm run build` lulus tanpa error
