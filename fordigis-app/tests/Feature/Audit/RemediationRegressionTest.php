@@ -52,7 +52,7 @@ class RemediationRegressionTest extends TestCase
         $this->assertNotEmpty($user->remember_token);
     }
 
-    public function test_bp_blocked_from_creating_pegawai_in_kelurahan(): void
+    public function test_bp_blocked_from_updating_pegawai_in_kelurahan(): void
     {
         $kecamatan = UnitKerja::where('kode_unit', '7.01.0.00.0.00.41.0000')->first() ?? UnitKerja::first();
         $kelurahan = UnitKerja::where('id', '!=', $kecamatan->id)->first();
@@ -80,7 +80,8 @@ class RemediationRegressionTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response->assertStatus(403);
+        $response->assertStatus(403)
+            ->assertJsonPath('error.code', 'FORBIDDEN');
     }
 
     public function test_convert_to_kuitansi_rejects_foreign_unit_pegawai(): void
@@ -144,7 +145,9 @@ class RemediationRegressionTest extends TestCase
             'metode_pembayaran' => 'NON_TUNAI_IBC',
         ]);
 
-        $response->assertStatus(403);
+        $response->assertStatus(403)
+            ->assertJsonPath('error.code', 'FORBIDDEN')
+            ->assertJsonPath('error.message', 'Anda tidak berwenang menugaskan pegawai dari unit kerja lain pada kuitansi SPPD.');
     }
 
     public function test_check_conflicts_redacts_foreign_unit_exclude_ids(): void
@@ -319,7 +322,8 @@ class RemediationRegressionTest extends TestCase
             ],
         ]);
 
-        $response->assertStatus(422);
+        $response->assertStatus(422)
+            ->assertJsonPath('error.code', 'SPPD_SCHEDULE_CONFLICT');
     }
 
     public function test_empty_query_param_month_succeeds(): void

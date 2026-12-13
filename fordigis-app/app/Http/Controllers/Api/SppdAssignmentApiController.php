@@ -194,12 +194,7 @@ class SppdAssignmentApiController extends Controller
                 $excludeKuitansiId = $excludedAssignment->kuitansi_id;
             }
         }
-        if ($excludeKuitansiId !== null) {
-            $excludedKuitansi = Kuitansi::find($excludeKuitansiId);
-            if (! $excludedKuitansi || ! $user->canAccessReceipt($excludedKuitansi)) {
-                $excludeKuitansiId = null;
-            }
-        }
+        $excludeKuitansiId = $this->scheduleService->sanitizeExcludeKuitansiId($user, $excludeKuitansiId);
 
         $payload = $this->assignmentService->buildSchedulePayload($validated['peserta'], $validated);
         $conflicts = $this->scheduleService->findConflicts(
@@ -226,10 +221,8 @@ class SppdAssignmentApiController extends Controller
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang mengonversi penugasan SPPD ini.', null, 403);
         }
 
-        $assignment->loadMissing('peserta');
-        $pegawaiIds = $assignment->peserta->pluck('pegawai_id')->all();
-        if ($request->user() && ! empty($pegawaiIds) && $this->scheduleService->hasForeignUnitPegawai($request->user(), $pegawaiIds)) {
-            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menugaskan pegawai dari unit kerja lain pada kuitansi SPPD.', null, 403);
+        if ($forbidden = $this->assertNoForeignUnitPegawai($request, $assignment)) {
+            return $forbidden;
         }
 
         $validated = $request->validated();
@@ -260,10 +253,8 @@ class SppdAssignmentApiController extends Controller
             return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menautkan penugasan SPPD ini.', null, 403);
         }
 
-        $assignment->loadMissing('peserta');
-        $pegawaiIds = $assignment->peserta->pluck('pegawai_id')->all();
-        if ($request->user() && ! empty($pegawaiIds) && $this->scheduleService->hasForeignUnitPegawai($request->user(), $pegawaiIds)) {
-            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menugaskan pegawai dari unit kerja lain pada kuitansi SPPD.', null, 403);
+        if ($forbidden = $this->assertNoForeignUnitPegawai($request, $assignment)) {
+            return $forbidden;
         }
 
         $validated = $request->validate([
@@ -295,5 +286,17 @@ class SppdAssignmentApiController extends Controller
     private function canMutate(?User $user, ?SppdAssignment $assignment = null): bool
     {
         return $this->assignmentService->canMutate($user, $assignment);
+    }
+
+    private function assertNoForeignUnitPegawai(Request $request, SppdAssignment $assignment): ?JsonResponse
+    {
+        $assignment->loadMissing('peserta');
+        $pegawaiIds = $assignment->peserta->pluck('pegawai_id')->all();
+
+        if ($request->user() && ! empty($pegawaiIds) && $this->scheduleService->hasForeignUnitPegawai($request->user(), $pegawaiIds)) {
+            return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang menugaskan pegawai dari unit kerja lain pada kuitansi SPPD.', null, 403);
+        }
+
+        return null;
     }
 }

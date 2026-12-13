@@ -67,6 +67,23 @@ class SppdScheduleService
     }
 
     /**
+     * Sanitasi exclude_kuitansi_id agar hanya kuitansi yang boleh diakses viewer yang dikecualikan.
+     */
+    public function sanitizeExcludeKuitansiId(User $user, ?int $excludeKuitansiId): ?int
+    {
+        if ($excludeKuitansiId === null) {
+            return null;
+        }
+
+        $kuitansi = Kuitansi::find($excludeKuitansiId);
+        if (! $kuitansi || ! $user->canAccessReceipt($kuitansi)) {
+            return null;
+        }
+
+        return $excludeKuitansiId;
+    }
+
+    /**
      * Mencari potensi bentrok jadwal (overlap tanggal atau duplikat peserta) lintas Sub Kegiatan & Unit Kerja.
      *
      * @param  array<int, array<string, mixed>>  $participants

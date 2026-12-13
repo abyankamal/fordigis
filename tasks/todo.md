@@ -46,12 +46,12 @@
 4. Di `fordigis-app/app/Http/Controllers/Api/SppdAssignmentApiController.php`, ekstrak helper privat `assertNoForeignUnitPegawai(Request $request, SppdAssignment $assignment): ?JsonResponse` untuk dipakai bersama oleh `convertToKuitansi()` dan `linkKuitansi()`.
 
 **Acceptance criteria:**
-- [ ] Ketiga test regresi di `RemediationRegressionTest.php` memverifikasi `error.code`/pesan error spesifik.
-- [ ] Tidak ada duplikasi blok `exclude_kuitansi_id` maupun `hasForeignUnitPegawai` di `SppdAssignmentApiController` dan `SppdReportApiController`.
+- [x] Ketiga test regresi di `RemediationRegressionTest.php` memverifikasi `error.code`/pesan error spesifik.
+- [x] Tidak ada duplikasi blok `exclude_kuitansi_id` maupun `hasForeignUnitPegawai` di `SppdAssignmentApiController` dan `SppdReportApiController`.
 
 **Verification:**
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Audit/RemediationRegressionTest.php tests/Feature/Sppd/SppdScheduleConflictTest.php tests/Feature/SppdAssignmentTest.php --compact`
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Audit/RemediationRegressionTest.php tests/Feature/Sppd/SppdScheduleConflictTest.php tests/Feature/SppdAssignmentTest.php --compact`
 
 **Dependencies:** Tidak ada  
 **Files likely touched:**
