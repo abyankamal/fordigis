@@ -59,8 +59,8 @@ class CheckSlaBreachCommand extends Command
                 $deadlineIso = $kuitansi->tenggat_sla?->toIso8601String();
                 $alreadyLogged = $kuitansi->riwayat()
                     ->where('action', 'SLA_BREACHED')
-                    ->get(['id', 'metadata'])
-                    ->contains(fn ($r): bool => ($r->metadata['tenggat_sla'] ?? null) === $deadlineIso);
+                    ->where('metadata->tenggat_sla', $deadlineIso)
+                    ->exists();
 
                 if (! $alreadyLogged) {
                     $auditTrail->logSystem(

@@ -150,13 +150,11 @@ class SppdScheduleService
         $minStart = min($starts);
         $maxEnd = max($ends);
 
-        $isPgsql = DB::getDriverName() === 'pgsql';
-
         $receiptsByPegawai = KuitansiSppdPeserta::query()
             ->with(['kuitansi.rekening', 'kuitansi.unitKerja'])
             ->whereIn('pegawai_id', $pegawaiIds)
-            ->when($isPgsql, fn ($q) => $q->where('tanggal_berangkat', '<=', $maxEnd)->where('tanggal_pulang', '>=', $minStart))
-            ->when(! $isPgsql, fn ($q) => $q->whereDate('tanggal_berangkat', '<=', $maxEnd)->whereDate('tanggal_pulang', '>=', $minStart))
+            ->where('tanggal_berangkat', '<=', $maxEnd)
+            ->where('tanggal_pulang', '>=', $minStart)
             ->whereHas('kuitansi', function ($q) use ($excludeKuitansiId) {
                 $q->whereNotIn('status', self::NON_BLOCKING_STATUSES);
                 if ($excludeKuitansiId !== null) {
@@ -169,17 +167,11 @@ class SppdScheduleService
         $assignmentsByPegawai = SppdPeserta::query()
             ->with(['assignment.unitKerja', 'assignment.rekening'])
             ->whereIn('pegawai_id', $pegawaiIds)
-            ->whereHas('assignment', function ($q) use ($minStart, $maxEnd, $excludeSppdAssignmentId, $isPgsql) {
+            ->whereHas('assignment', function ($q) use ($minStart, $maxEnd, $excludeSppdAssignmentId) {
                 $q->whereNull('kuitansi_id')
-                    ->whereIn('status', ['DRAFT', 'TERBIT']);
-
-                if ($isPgsql) {
-                    $q->where('tanggal_berangkat', '<=', $maxEnd)
-                        ->where('tanggal_kembali', '>=', $minStart);
-                } else {
-                    $q->whereDate('tanggal_berangkat', '<=', $maxEnd)
-                        ->whereDate('tanggal_kembali', '>=', $minStart);
-                }
+                    ->whereIn('status', ['DRAFT', 'TERBIT'])
+                    ->where('tanggal_berangkat', '<=', $maxEnd)
+                    ->where('tanggal_kembali', '>=', $minStart);
 
                 if ($excludeSppdAssignmentId !== null) {
                     $q->where('id', '!=', $excludeSppdAssignmentId);

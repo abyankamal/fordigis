@@ -69,12 +69,12 @@
 2. Di `fordigis-app/app/Console/Commands/CheckSlaBreachCommand.php`, ganti `->get(['id', 'metadata'])->contains(...)` dengan `->where('metadata->tenggat_sla', $deadlineIso)->exists()`.
 
 **Acceptance criteria:**
-- [ ] Tidak ada lagi cabang `$isPgsql ? ... : whereDate(...)` di keempat service tersebut.
-- [ ] `CheckSlaBreachCommand` melakukan pengecekan `metadata->tenggat_sla` langsung di query SQL tanpa memuat baris ke memori PHP.
+- [x] Tidak ada lagi cabang `$isPgsql ? ... : whereDate(...)` di keempat service tersebut.
+- [x] `CheckSlaBreachCommand` melakukan pengecekan `metadata->tenggat_sla` langsung di query SQL tanpa memuat baris ke memori PHP.
 
 **Verification:**
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Api/ReceiptApiTest.php tests/Feature/Audit/RemediationRegressionTest.php --compact`
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Api/ReceiptApiTest.php tests/Feature/Audit/RemediationRegressionTest.php --compact`
 
 **Dependencies:** Task 2  
 **Files likely touched:**
@@ -85,8 +85,8 @@
 ---
 
 ## Checkpoint 2: Verifikasi Phase 2
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus (0 error)
-- [ ] Seluruh test SPPD, Receipt, SLA, dan Audit Regression lulus
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus (0 error)
+- [x] Seluruh test SPPD, Receipt, SLA, dan Audit Regression lulus
 
 ---
 
