@@ -62,14 +62,14 @@ Tambahkan batas atas kolom `DECIMAL(15,2)` dan aturan presisi `decimal:0,2` pada
 Samakan aturan rekening lintas unit di `ReceiptApiController::update()`, `ReceiptService::updateReceipt()`, dan `ReceiptService::createDraft()` agar hanya kuitansi unit `KELURAHAN` dengan rekening SPPD yang boleh memakai/berpindah ke rekening SPPD milik `KECAMATAN`. Pertahankan cek rekening asal SPPD, muat relasi dengan `loadMissing(['unitKerja', 'rekening'])`, dan petakan pelanggaran di controller ke kode error `INVALID_REKENING_CROSS_UNIT`.
 
 **Acceptance criteria:**
-- [ ] Pemindahan lintas unit saat `update` hanya diizinkan bila unit kuitansi bertipe `KELURAHAN`, rekening asal SPPD, **dan** rekening tujuan milik `KECAMATAN` bertipe SPPD (`B.4` / `5.1.02.04.*`).
-- [ ] Kombinasi Kecamatan → Kelurahan, Kelurahan A → Kelurahan B, dan non-SPPD → SPPD ditolak dengan HTTP `422` dan `error.code = 'INVALID_REKENING_CROSS_UNIT'` (baik dari controller maupun service).
-- [ ] `ReceiptService::createDraft()` menolak pembuatan kuitansi dengan `unit_kerja_id` berbeda dari `rekening->unit_kerja_id` di luar kombinasi valid Kelurahan + SPPD Kecamatan.
-- [ ] Test eksisting `SppdKelurahanKecamatanRekeningTest` tetap lulus dan diperluas untuk kasus `VERIFIKATOR`/`SEKMAT`.
+- [x] Pemindahan lintas unit saat `update` hanya diizinkan bila unit kuitansi bertipe `KELURAHAN`, rekening asal SPPD, **dan** rekening tujuan milik `KECAMATAN` bertipe SPPD (`B.4` / `5.1.02.04.*`).
+- [x] Kombinasi Kecamatan → Kelurahan, Kelurahan A → Kelurahan B, dan non-SPPD → SPPD ditolak dengan HTTP `422` dan `error.code = 'INVALID_REKENING_CROSS_UNIT'` (baik dari controller maupun service).
+- [x] `ReceiptService::createDraft()` menolak pembuatan kuitansi dengan `unit_kerja_id` berbeda dari `rekening->unit_kerja_id` di luar kombinasi valid Kelurahan + SPPD Kecamatan.
+- [x] Test eksisting `SppdKelurahanKecamatanRekeningTest` tetap lulus dan diperluas untuk kasus `VERIFIKATOR`/`SEKMAT`.
 
 **Verification:**
-- [ ] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/SppdKelurahanKecamatanRekeningTest.php --compact`
-- [ ] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/SppdKelurahanKecamatanRekeningTest.php --compact`
+- [x] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
 
 **Dependencies:** None  
 **Files likely touched:**

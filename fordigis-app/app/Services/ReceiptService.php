@@ -12,6 +12,7 @@ use App\Models\KuitansiPajak;
 use App\Models\PengajuanSpj;
 use App\Models\PengajuanSpjItem;
 use App\Models\SppdAssignment;
+use App\Models\UnitKerja;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
@@ -111,7 +112,9 @@ class ReceiptService
      */
     public function createDraft(array $data, array $attachments = [], ?User $user = null): Kuitansi
     {
-        $rekening = AnggaranRekening::findOrFail($data['anggaran_rekening_id']);
+        $rekening = AnggaranRekening::with('unitKerja')->findOrFail($data['anggaran_rekening_id']);
+        $targetUnitId = (int) ($data['unit_kerja_id'] ?? $rekening->unit_kerja_id);
+        $this->assertValidCrossUnitRekening($targetUnitId, $rekening);
         $bulan = (int) ($data['bulan_anggaran'] ?? (int) date('n'));
         $userId = $user?->id ?? (int) ($data['user_id'] ?? 1);
 
@@ -313,7 +316,9 @@ class ReceiptService
                 }
             }
 
-            $rekening = AnggaranRekening::findOrFail($targetRekeningId);
+            $rekening = AnggaranRekening::with('unitKerja')->findOrFail($targetRekeningId);
+            $kuitansi->loadMissing(['unitKerja', 'rekening']);
+            $this->assertValidCrossUnitRekening((int) $kuitansi->unit_kerja_id, $rekening, $kuitansi->rekening);
             $linkedAssignment = SppdAssignment::where('kuitansi_id', $kuitansi->id)->first();
             if ($linkedAssignment !== null && empty($data['from_sppd_assignment_sync'])) {
                 if ((int) $rekening->id !== (int) $kuitansi->anggaran_rekening_id) {
@@ -482,6 +487,30 @@ class ReceiptService
                 throw $e;
             }
         });
+    }
+
+    /**
+     * Memastikan pemakaian/pemindahan rekening lintas unit hanya untuk SPPD Kelurahan -> SPPD Kecamatan.
+     */
+    public function assertValidCrossUnitRekening(int $unitKerjaId, AnggaranRekening $targetRekening, ?AnggaranRekening $sourceRekening = null): void
+    {
+        if ((int) $targetRekening->unit_kerja_id === $unitKerjaId) {
+            return;
+        }
+
+        $targetRekening->loadMissing('unitKerja');
+        $unitKerja = UnitKerja::find($unitKerjaId);
+
+        $isSourceValid = $sourceRekening === null || $this->sppdService->isSppdRekening($sourceRekening);
+        $isTargetValid = $this->sppdService->isSppdRekening($targetRekening);
+        $isUnitDirectionValid = $unitKerja?->tipe === 'KELURAHAN'
+            && $targetRekening->unitKerja?->tipe === 'KECAMATAN';
+
+        if (! $isSourceValid || ! $isTargetValid || ! $isUnitDirectionValid) {
+            throw ValidationException::withMessages([
+                'anggaran_rekening_id' => ['Rekening lintas unit hanya diperbolehkan untuk kuitansi Perjalanan Dinas (SPPD / B.4) milik Kelurahan yang menggunakan rekening SPPD Kecamatan.'],
+            ]);
+        }
     }
 
     private function hasSppdPayload(array $data): bool

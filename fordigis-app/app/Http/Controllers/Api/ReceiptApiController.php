@@ -377,19 +377,24 @@ class ReceiptApiController extends Controller
         }
 
         if (! empty($validated['anggaran_rekening_id'])) {
-            $targetRekening = AnggaranRekening::find($validated['anggaran_rekening_id']);
+            $targetRekening = AnggaranRekening::with('unitKerja')->find($validated['anggaran_rekening_id']);
             if ($user && $targetRekening && ! $user->canInputRekening($targetRekening)) {
                 return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memindahkan kuitansi ke rekening unit kerja lain.', null, 403);
             }
 
             if ($targetRekening && (int) $targetRekening->unit_kerja_id !== (int) $kuitansi->unit_kerja_id) {
-                $kuitansi->loadMissing('rekening');
-                $sppdService = app(SppdScheduleService::class);
-                if (! $sppdService->isSppdRekening($kuitansi->rekening) || ! $sppdService->isSppdRekening($targetRekening)) {
+                $kuitansi->loadMissing(['unitKerja', 'rekening']);
+                try {
+                    $this->receiptService->assertValidCrossUnitRekening(
+                        (int) $kuitansi->unit_kerja_id,
+                        $targetRekening,
+                        $kuitansi->rekening
+                    );
+                } catch (ValidationException $e) {
                     return $this->errorResponse(
                         'INVALID_REKENING_CROSS_UNIT',
-                        'Rekening lintas unit hanya diperbolehkan untuk kategori Perjalanan Dinas (SPPD / B.4).',
-                        ['anggaran_rekening_id' => ['Kuitansi non-SPPD tidak dapat dipindahkan ke rekening Kecamatan.']],
+                        $e->getMessage(),
+                        $e->errors(),
                         422
                     );
                 }
@@ -415,6 +420,7 @@ class ReceiptApiController extends Controller
             $errorCode = match (true) {
                 array_key_exists('sppd_peserta', $errors) => 'SPPD_SCHEDULE_CONFLICT',
                 array_key_exists('lampiran', $errors) || array_key_exists('attachments', $errors) => 'DUPLICATE_RECEIPT_ATTACHMENT',
+                array_key_exists('anggaran_rekening_id', $errors) && str_contains(implode(' ', $errors['anggaran_rekening_id']), 'lintas unit') => 'INVALID_REKENING_CROSS_UNIT',
                 default => 'VALIDATION_ERROR',
             };
 

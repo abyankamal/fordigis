@@ -9,9 +9,11 @@ use App\Models\Pegawai;
 use App\Models\PptkSubkegiatanAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
+use App\Services\ReceiptService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class SppdKelurahanKecamatanRekeningTest extends TestCase
@@ -471,5 +473,114 @@ class SppdKelurahanKecamatanRekeningTest extends TestCase
             'bulan' => 10,
             'terkunci_bulan' => '70000.00',
         ]);
+    }
+
+    public function test_skpd_admin_cannot_move_sppd_rekening_to_wrong_unit_direction_and_create_draft_guards_cross_unit(): void
+    {
+        [$kecamatan, $kelurahanA, $kelurahanB, $rekSppdKec, $rekAtkKec] = $this->seedUnitsAndRekening();
+
+        $rekSppdKelA = AnggaranRekening::create([
+            'unit_kerja_id' => $kelurahanA->id,
+            'tahun_anggaran' => 2026,
+            'kode_sub_kegiatan' => '7.01.02.2.01.03',
+            'nama_sub_kegiatan' => 'SPPD Kelurahan A',
+            'kode_rekening' => '5.1.02.04.01.0003',
+            'nama_rekening' => 'Belanja Perjalanan Dinas Kelurahan A',
+            'kategori_belanja' => 'B.4',
+            'pagu_dpa' => 3000000,
+        ]);
+
+        $rekSppdKelB = AnggaranRekening::create([
+            'unit_kerja_id' => $kelurahanB->id,
+            'tahun_anggaran' => 2026,
+            'kode_sub_kegiatan' => '7.01.02.2.01.04',
+            'nama_sub_kegiatan' => 'SPPD Kelurahan B',
+            'kode_rekening' => '5.1.02.04.01.0003',
+            'nama_rekening' => 'Belanja Perjalanan Dinas Kelurahan B',
+            'kategori_belanja' => 'B.4',
+            'pagu_dpa' => 3000000,
+        ]);
+
+        $verifikator = User::factory()->create(['role' => 'VERIFIKATOR', 'unit_kerja_id' => $kecamatan->id]);
+
+        $sppdKec = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-SPPD-KEC-01',
+            'unit_kerja_id' => $kecamatan->id,
+            'anggaran_rekening_id' => $rekSppdKec->id,
+            'user_id' => $verifikator->id,
+            'bulan_anggaran' => 10,
+            'tanggal_transaksi' => '2026-10-19',
+            'uraian' => 'SPPD Kecamatan',
+            'nama_penerima' => 'Pegawai Kec',
+            'nominal_bruto' => 100000,
+            'total_pajak' => 0,
+            'nominal_neto' => 100000,
+            'status' => 'DRAFT',
+        ]);
+
+        // 1. Kecamatan -> Kelurahan ditolak 422 INVALID_REKENING_CROSS_UNIT
+        $this->actingAs($verifikator)
+            ->putJson("/api/v1/receipts/{$sppdKec->id}", [
+                'anggaran_rekening_id' => $rekSppdKelA->id,
+                'bulan_anggaran' => 10,
+                'tanggal_transaksi' => '2026-10-19',
+                'uraian' => 'Pindah ke Kel A',
+                'nama_penerima' => 'Pegawai Kec',
+                'items' => [['nama_barang' => 'Transpor', 'volume' => 1, 'satuan' => 'Keg', 'harga_satuan' => 100000]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'INVALID_REKENING_CROSS_UNIT');
+
+        $sppdKelA = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-SPPD-KELA-01',
+            'unit_kerja_id' => $kelurahanA->id,
+            'anggaran_rekening_id' => $rekSppdKelA->id,
+            'user_id' => $verifikator->id,
+            'bulan_anggaran' => 10,
+            'tanggal_transaksi' => '2026-10-19',
+            'uraian' => 'SPPD Kel A',
+            'nama_penerima' => 'Pegawai Kel A',
+            'nominal_bruto' => 100000,
+            'total_pajak' => 0,
+            'nominal_neto' => 100000,
+            'status' => 'DRAFT',
+        ]);
+
+        // 2. Kelurahan A -> Kelurahan B ditolak 422 INVALID_REKENING_CROSS_UNIT
+        $this->actingAs($verifikator)
+            ->putJson("/api/v1/receipts/{$sppdKelA->id}", [
+                'anggaran_rekening_id' => $rekSppdKelB->id,
+                'bulan_anggaran' => 10,
+                'tanggal_transaksi' => '2026-10-19',
+                'uraian' => 'Pindah ke Kel B',
+                'nama_penerima' => 'Pegawai Kel A',
+                'items' => [['nama_barang' => 'Transpor', 'volume' => 1, 'satuan' => 'Keg', 'harga_satuan' => 100000]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'INVALID_REKENING_CROSS_UNIT');
+
+        // 3. SPPD Kelurahan A -> SPPD Kecamatan tetap diizinkan (200)
+        $this->actingAs($verifikator)
+            ->putJson("/api/v1/receipts/{$sppdKelA->id}", [
+                'anggaran_rekening_id' => $rekSppdKec->id,
+                'bulan_anggaran' => 10,
+                'tanggal_transaksi' => '2026-10-19',
+                'uraian' => 'Pindah ke SPPD Kec',
+                'nama_penerima' => 'Pegawai Kel A',
+                'items' => [['nama_barang' => 'Transpor', 'volume' => 1, 'satuan' => 'Keg', 'harga_satuan' => 100000]],
+            ])
+            ->assertOk();
+
+        // 4. ReceiptService::createDraft() menolak lintas unit non-SPPD
+        $this->expectException(ValidationException::class);
+        app(ReceiptService::class)->createDraft([
+            'unit_kerja_id' => $kelurahanA->id,
+            'anggaran_rekening_id' => $rekAtkKec->id,
+            'bulan_anggaran' => 10,
+            'tanggal_transaksi' => '2026-10-19',
+            'uraian' => 'ATK Lintas Unit',
+            'nama_penerima' => 'Toko',
+            'items' => [['nama_barang' => 'Kertas', 'volume' => 1, 'satuan' => 'Rim', 'harga_satuan' => 50000]],
+        ], [], $verifikator);
     }
 }
