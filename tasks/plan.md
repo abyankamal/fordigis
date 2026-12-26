@@ -39,9 +39,10 @@ Phase 2: Tooling Test Frontend & Hygiene Backend (Tasks 5–8)    Phase 4: Konsi
    └── [Checkpoint 2: Pint + Full Relevant Tests + npm run test:js]
           │
           ▼
-Phase 3: Sentralisasi & Refactor Service Inti (Tasks 9–10)
+Phase 3: Sentralisasi & Refactor Service Inti (Tasks 9–10B)
    ├── Task 9: Sentralisasi normalisasi kategori B.1–B.6 (#9)
-   └── Task 10: Ekstrak TaxSettlementService & BundleDocumentService (#10)
+   ├── Task 10A: Ekstrak TaxSettlementService dari ReceiptService (#10)
+   └── Task 10B: Ekstrak BundleDocumentService dari SettlementService (#10)
    └── [Checkpoint 3 (Final): Pint + Full PHPUnit + npm run test:js + npm run build]
 ```
 
@@ -49,7 +50,7 @@ Phase 3: Sentralisasi & Refactor Service Inti (Tasks 9–10)
 - Tasks 1, 2, 3, dan 4 saling independen dan dapat dikerjakan paralel atau berurutan.
 - Task 5 harus selesai sesudah Task 1 agar test `useTableQuery` langsung memverifikasi perbaikan `popstate`.
 - Task 9 harus selesai sebelum Task 10 agar `ReceiptService` sudah bersih sebelum diekstrak.
-- Task 10 harus dikerjakan **setelah** Task 4 agar guard `isKelurahanScoped()` langsung dipindahkan ke satu helper bersama di `BundleDocumentService`.
+- **Task 10A & 10B** masing-masing dieksekusi dalam slice/commit terpisah; **Task 10B** dikerjakan setelah Task 4 agar guard `isKelurahanScoped()` langsung dipindahkan ke satu helper bersama di `BundleDocumentService`.
 - Task 11 bergantung pada Task 7 agar perubahan di `ReceiptDetailDrawer.vue` dan `Receipts/Index.vue` tidak bentrok.
 
 ---
@@ -76,7 +77,8 @@ Phase 3: Sentralisasi & Refactor Service Inti (Tasks 9–10)
 
 ### Phase 3: Sentralisasi & Refactor Service Inti
 - [ ] **Task 9:** Sentralisasi normalisasi kategori belanja `B.1`–`B.6` dengan guard input kosong *(Temuan #9)*
-- [ ] **Task 10:** Ekstrak `TaxSettlementService` dan `BundleDocumentService` *(Temuan #10)*
+- [ ] **Task 10A:** Ekstrak `TaxSettlementService` dari `ReceiptService` *(Temuan #10)*
+- [ ] **Task 10B:** Ekstrak `BundleDocumentService` dari `SettlementService` *(Temuan #10)*
 
 ### Phase 4: Konsistensi Frontend & Verifikasi Akhir
 - [ ] **Task 11:** Konsistenkan penggunaan `receiptService.js` di `ReceiptDetailDrawer.vue`, `Receipts/Edit.vue`, dan `Receipts/Index.vue` *(Temuan #12)*

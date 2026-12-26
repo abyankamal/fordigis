@@ -280,33 +280,52 @@ Ganti blok `match` kategori lokal di `TaxCalculationService`, `VerificationServi
 
 ---
 
-### Task 10: Ekstrak `TaxSettlementService` & `BundleDocumentService`
+### Task 10A: Ekstrak `TaxSettlementService` dari `ReceiptService`
 **Temuan:** `#10` (*Should fix*)  
 **Description:**
-Pecah tanggung jawab besar dari `ReceiptService` dan `SettlementService` tanpa mengubah kontrak API atau skema database:
-1. Buat `TaxSettlementService.php` berisi `recordTaxSettlement()` + dependency `AuditTrailService` (perbaiki PHPDoc return type agar sesuai `['pajak' => ...]` / `['error' => ...]`), perbarui `ReceiptApiController.php`.
-2. Buat `BundleDocumentService.php` berisi `uploadBundleDocument()`, `deleteBundleDocument()`, `getBundleDocumentForPreview()`, `resolveChecklistForBundle()`, `defaultChecklistBagianA`, serta satu sumber kebenaran `assertCanAccessUnitBundle()` & `assertCanMutateUnitBundle()` (termasuk fix null-safety #4). Injeksikan secara nullable `?BundleDocumentService $bundleDocumentService = null` ke `SettlementService::__construct`.
+Pindahkan `recordTaxSettlement()` beserta dependency `AuditTrailService` dari `ReceiptService` ke `TaxSettlementService` baru tanpa mengubah kontrak API atau skema database, dan perbaiki PHPDoc return type agar sesuai implementasi aktual (`['pajak' => ...]` atau `['error' => ...]`).
 
 **Acceptance criteria:**
+- [ ] `TaxSettlementService::recordTaxSettlement()` menangani transaksi setoran pajak (Kode Billing/NTPN) dengan PHPDoc return type yang akurat.
 - [ ] `ReceiptApiController::taxSettlement()` memanggil `TaxSettlementService::recordTaxSettlement()`.
-- [ ] `SettlementApiController` memanggil `BundleDocumentService` untuk upload/delete/preview dokumen bundel, dan `SettlementService` mendelegasikan checklist & guard unit ke service yang sama.
+- [ ] Seluruh kontrak JSON & status HTTP tidak berubah.
+
+**Verification:**
+- [ ] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/BundleNtpnGateTest.php tests/Feature/TaxSettlementAndSbmIntegrationTest.php --compact`
+- [ ] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+
+**Dependencies:** Task 9  
+**Files likely touched:**
+- `fordigis-app/app/Services/TaxSettlementService.php` (baru)
+- `fordigis-app/app/Services/ReceiptService.php`
+- `fordigis-app/app/Http/Controllers/Api/ReceiptApiController.php`
+
+**Estimated scope:** Small (3 files)
+
+---
+
+### Task 10B: Ekstrak `BundleDocumentService` dari `SettlementService`
+**Temuan:** `#10` (*Should fix*)  
+**Description:**
+Pindahkan `uploadBundleDocument()`, `deleteBundleDocument()`, `getBundleDocumentForPreview()`, `resolveChecklistForBundle()`, `defaultChecklistBagianA`, serta satu sumber kebenaran `assertCanAccessUnitBundle()` & `assertCanMutateUnitBundle()` (termasuk fix null-safety #4) dari `SettlementService` ke `BundleDocumentService`. Injeksikan secara nullable `?BundleDocumentService $bundleDocumentService = null` ke `SettlementService::__construct`.
+
+**Acceptance criteria:**
+- [ ] `SettlementApiController` memanggil `BundleDocumentService` untuk upload/delete/preview dokumen bundel.
+- [ ] `SettlementService` mendelegasikan checklist & guard unit ke `BundleDocumentService` melalui constructor nullable (kompatibel dengan instansiasi langsung).
 - [ ] Tidak ada duplikasi `assertCanAccessUnitBundle()` / `assertCanMutateUnitBundle()`.
 - [ ] Seluruh kontrak JSON & status HTTP tidak berubah.
 
 **Verification:**
-- [ ] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/BundleNtpnGateTest.php tests/Feature/TaxSettlementAndSbmIntegrationTest.php tests/Feature/Settlement/BundleDocumentConfigTest.php tests/Feature/Settlement/SettlementBundlingTest.php tests/Feature/Settlement/KelurahanLpjBppTest.php --compact`
+- [ ] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Settlement/BundleDocumentConfigTest.php tests/Feature/Settlement/SettlementBundlingTest.php tests/Feature/Settlement/KelurahanLpjBppTest.php --compact`
 - [ ] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
 
-**Dependencies:** Task 4, Task 9  
+**Dependencies:** Task 4  
 **Files likely touched:**
-- `fordigis-app/app/Services/TaxSettlementService.php` (baru)
 - `fordigis-app/app/Services/BundleDocumentService.php` (baru)
-- `fordigis-app/app/Services/ReceiptService.php`
 - `fordigis-app/app/Services/SettlementService.php`
-- `fordigis-app/app/Http/Controllers/Api/ReceiptApiController.php`
 - `fordigis-app/app/Http/Controllers/Api/SettlementApiController.php`
 
-**Estimated scope:** Large (6 files — pisah commit `TaxSettlementService` dan `BundleDocumentService` bila dieksekusi)
+**Estimated scope:** Small (3 files)
 
 ---
 
