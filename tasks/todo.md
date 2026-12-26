@@ -13,13 +13,13 @@
 Perbaiki `syncStateFromUrl()` dan `handlePopState()` di `useTableQuery.js` agar navigasi Back/Forward browser tidak memicu `ReferenceError`, tidak membiarkan timer debounce basi menimpa state, tidak menghapus query param asing di URL, dan hapus hook `onBeforeUnmount` duplikat.
 
 **Acceptance criteria:**
-- [ ] `syncStateFromUrl()` menggunakan `defaultPerPage` (bukan `initialPerPage`), `Object.keys(state.filters)` (bukan `filterKeys`), membatasi `per_page` pada rentang integer `1..100`, dan memakai `initialFilters.search ?? ''` sebagai fallback `search`.
-- [ ] `syncStateFromUrl()` membersihkan `searchTimer` (`clearTimeout` + set `null`) dan mengembalikan `suppressWatch = false` melalui `nextTick()` di dalam blok `finally`.
-- [ ] `handlePopState()` memanggil `executeQuery({ replace: true, syncUrl: false })` sehingga tidak memanggil `window.history.replaceState(...)` ulang saat navigasi history.
-- [ ] Hanya ada satu blok `onBeforeUnmount` yang membersihkan `popstate` listener sekaligus `searchTimer`.
+- [x] `syncStateFromUrl()` menggunakan `defaultPerPage` (bukan `initialPerPage`), `Object.keys(state.filters)` (bukan `filterKeys`), membatasi `per_page` pada rentang integer `1..100`, dan memakai `initialFilters.search ?? ''` sebagai fallback `search`.
+- [x] `syncStateFromUrl()` membersihkan `searchTimer` (`clearTimeout` + set `null`) dan mengembalikan `suppressWatch = false` melalui `nextTick()` di dalam blok `finally`.
+- [x] `handlePopState()` memanggil `executeQuery({ replace: true, syncUrl: false })` sehingga tidak memanggil `window.history.replaceState(...)` ulang saat navigasi history.
+- [x] Hanya ada satu blok `onBeforeUnmount` yang membersihkan `popstate` listener sekaligus `searchTimer`.
 
 **Verification:**
-- [ ] Build frontend: `cd fordigis-app && npm run build`
+- [x] Build frontend: `cd fordigis-app && npm run build`
 - [ ] Diverifikasi otomatis oleh `useTableQuery.test.js` pada Task 5
 - [ ] Manual check: Di halaman Penugasan SPPD, ubah filter/halaman lalu tekan Back dan Forward browser tanpa error di Console
 

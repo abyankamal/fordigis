@@ -1,4 +1,4 @@
-import { reactive, ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { reactive, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { useLatestRequest } from '@/Composables/useLatestRequest';
 
@@ -69,12 +69,14 @@ export function useTableQuery(options = {}) {
         }
     }
 
-    async function executeQuery({ replace = false } = {}) {
+    async function executeQuery({ replace = false, syncUrl = true } = {}) {
         const params = buildQueryParams();
         const reqSeq = queryRequest.start();
 
         if (typeof onFetch === 'function') {
-            syncBrowserUrl(params, replace);
+            if (syncUrl) {
+                syncBrowserUrl(params, replace);
+            }
             isLoading.value = true;
             try {
                 await onFetch(params);
@@ -128,13 +130,6 @@ export function useTableQuery(options = {}) {
         { deep: true },
     );
 
-    onBeforeUnmount(() => {
-        if (searchTimer) {
-            clearTimeout(searchTimer);
-            searchTimer = null;
-        }
-    });
-
     function setPage(page) {
         const nextPage = Number(page);
         if (Number.isNaN(nextPage) || nextPage < 1 || nextPage === state.page) {
@@ -173,23 +168,31 @@ export function useTableQuery(options = {}) {
 
     function syncStateFromUrl() {
         if (typeof window === 'undefined') return;
+        if (searchTimer) {
+            clearTimeout(searchTimer);
+            searchTimer = null;
+        }
         const urlParams = new URLSearchParams(window.location.search);
         suppressWatch = true;
-        state.search = urlParams.get('search') ?? '';
-        state.page = Math.max(1, Number(urlParams.get('page') ?? 1) || 1);
-        state.per_page = Math.max(1, Number(urlParams.get('per_page') ?? initialPerPage) || initialPerPage);
-        filterKeys.forEach((key) => {
-            state.filters[key] = urlParams.get(key) ?? initialFilters[key] ?? '';
-        });
-        Promise.resolve().then(() => {
-            suppressWatch = false;
-        });
+        try {
+            state.search = urlParams.get('search') ?? initialFilters.search ?? '';
+            state.page = Math.max(1, Math.floor(Number(urlParams.get('page') ?? 1) || 1));
+            const rawPerPage = Number(urlParams.get('per_page') ?? defaultPerPage) || defaultPerPage;
+            state.per_page = Math.min(100, Math.max(1, Math.floor(rawPerPage)));
+            Object.keys(state.filters).forEach((key) => {
+                state.filters[key] = urlParams.get(key) ?? initialFilters[key] ?? '';
+            });
+        } finally {
+            nextTick(() => {
+                suppressWatch = false;
+            });
+        }
     }
 
     function handlePopState() {
         if (typeof onFetch === 'function') {
             syncStateFromUrl();
-            executeQuery({ replace: true });
+            executeQuery({ replace: true, syncUrl: false });
         }
     }
 
@@ -203,7 +206,10 @@ export function useTableQuery(options = {}) {
         if (typeof window !== 'undefined' && typeof onFetch === 'function') {
             window.removeEventListener('popstate', handlePopState);
         }
-        if (searchTimer) clearTimeout(searchTimer);
+        if (searchTimer) {
+            clearTimeout(searchTimer);
+            searchTimer = null;
+        }
     });
 
     return {
