@@ -87,13 +87,13 @@ Samakan aturan rekening lintas unit di `ReceiptApiController::update()`, `Receip
 Cegah BPP Kelurahan memodifikasi bundel non-`LPJ_BPP` (misalnya `SPP_GU` yang dibuat dengan `unit_kerja_id` kelurahan) dengan menambahkan pengecekan `$actor && $actor->isKelurahanScoped() && $bundle->jenis_bundel !== 'LPJ_BPP'` di `SettlementService::assertCanMutateUnitBundle()`.
 
 **Acceptance criteria:**
-- [ ] `assertCanMutateUnitBundle(?User $actor, ...)` melempar `ForbiddenActionException` jika `$actor && $actor->isKelurahanScoped() && $bundle->jenis_bundel !== 'LPJ_BPP'`.
-- [ ] Pemanggilan dengan `$actor = null` tidak memicu PHP Error / null-pointer.
-- [ ] Test regresi memastikan BPP Kelurahan mendapat HTTP `403` saat mencoba `unbundle`, `submit-ppk`, atau `upload-document` pada bundel `SPP_GU` yang memiliki `unit_kerja_id` kelurahannya.
+- [x] `assertCanMutateUnitBundle(?User $actor, ...)` melempar `ForbiddenActionException` jika `$actor && $actor->isKelurahanScoped() && $bundle->jenis_bundel !== 'LPJ_BPP'`.
+- [x] Pemanggilan dengan `$actor = null` tidak memicu PHP Error / null-pointer.
+- [x] Test regresi memastikan BPP Kelurahan mendapat HTTP `403` saat mencoba `unbundle`, `submit-ppk`, atau `upload-document` pada bundel `SPP_GU` yang memiliki `unit_kerja_id` kelurahannya.
 
 **Verification:**
-- [ ] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Settlement/SettlementBundlingTest.php tests/Feature/Settlement/KelurahanLpjBppTest.php --compact`
-- [ ] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Settlement/SettlementBundlingTest.php tests/Feature/Settlement/KelurahanLpjBppTest.php --compact`
+- [x] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
 
 **Dependencies:** None  
 **Files likely touched:**
@@ -105,9 +105,9 @@ Cegah BPP Kelurahan memodifikasi bundel non-`LPJ_BPP` (misalnya `SPP_GU` yang di
 ---
 
 ## Checkpoint 1: Phase 1 (Must Fix)
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus
-- [ ] Test regresi Tasks 2, 3, dan 4 lulus
-- [ ] `cd fordigis-app && npm run build` lulus
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus
+- [x] Test regresi Tasks 2, 3, dan 4 lulus
+- [x] `cd fordigis-app && npm run build` lulus
 
 ---
 

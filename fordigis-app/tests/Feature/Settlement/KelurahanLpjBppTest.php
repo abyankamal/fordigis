@@ -311,4 +311,39 @@ class KelurahanLpjBppTest extends TestCase
             ->postJson("/api/v1/bundles/{$bundlePataruman->id}/unbundle/{$this->kuitansiPataruman->id}")
             ->assertStatus(403);
     }
+
+    public function test_bpp_kelurahan_cannot_mutate_spp_gu_bundle_assigned_to_own_unit(): void
+    {
+        $bundleGu = PengajuanSpj::create([
+            'nomor_bundel' => 'BND-SPP_GU/PTR/2026/01',
+            'unit_kerja_id' => $this->kelurahanPataruman->id,
+            'user_id' => $this->bppPataruman->id,
+            'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
+            'bulan_periode' => 1,
+            'status_bundel' => 'DRAFT',
+        ]);
+
+        PengajuanSpjItem::create([
+            'pengajuan_spj_id' => $bundleGu->id,
+            'kuitansi_id' => $this->kuitansiPataruman->id,
+            'no_urut_ordner' => 1,
+            'status_item' => 'AKTIF',
+        ]);
+
+        $this->actingAs($this->bppPataruman)
+            ->postJson("/api/v1/bundles/{$bundleGu->id}/unbundle/{$this->kuitansiPataruman->id}")
+            ->assertStatus(403);
+
+        $this->actingAs($this->bppPataruman)
+            ->postJson("/api/v1/bundles/{$bundleGu->id}/submit-ppk")
+            ->assertStatus(403);
+
+        $this->actingAs($this->bppPataruman)
+            ->postJson("/api/v1/bundles/{$bundleGu->id}/documents", [
+                'kode_dokumen' => 'A_01',
+                'external_url' => 'https://example.com/dokumen.pdf',
+            ])
+            ->assertStatus(403);
+    }
 }

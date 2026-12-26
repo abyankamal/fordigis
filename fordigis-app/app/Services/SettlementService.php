@@ -894,6 +894,10 @@ class SettlementService
             && ($actor->unit_kerja_id === null || (int) $bundle->unit_kerja_id !== (int) $actor->unit_kerja_id)) {
             throw new ForbiddenActionException('Bundel LPJ_BPP hanya dapat diubah oleh BPP Kelurahan pemilik bundel.');
         }
+
+        if ($actor && $actor->isKelurahanScoped() && $bundle->jenis_bundel !== 'LPJ_BPP') {
+            throw new ForbiddenActionException('Pengguna Kelurahan hanya berwenang mengubah bundel berjenis LPJ_BPP.');
+        }
     }
 
     /**
