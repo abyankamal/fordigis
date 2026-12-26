@@ -1,51 +1,107 @@
-# Rencana Eksekusi: Remediasi Temuan Code Review Tasks 1–12 (`fordigis-app`)
+# Rencana Eksekusi: Perbaikan 12 Temuan Audit SI-TALITI (`fordigis-app`)
 
-**Spec Referensi:** [post-audit-review-remediation-spec.md](file:///Users/muhammadabyankamal/proyek/fordigis/docs/specs/post-audit-review-remediation-spec.md)  
+**Plan Artifact:** [implementation_plan.md](file:///Users/muhammadabyankamal/.gemini/antigravity/brain/6d7bcad6-1eca-42dd-b585-36ef4dd14724/implementation_plan.md)  
 **Checklist Task:** [todo.md](file:///Users/muhammadabyankamal/proyek/fordigis/tasks/todo.md)  
-**Environment:** Backend & PHPUnit via container `fordigis-app-sitaliti.app-1` (`pgsql`), validasi Compose & build frontend (`npm run build`) di host macOS.
+**Environment:** Backend & PHPUnit via container `fordigis-app-sitaliti.app-1` (`pgsql`), frontend build & Vitest (`npm run test:js`, `npm run build`) di host macOS.
 
 ---
 
-## 1. Peta Fase & Ketergantungan (Phase 1 – Phase 3)
+## 1. Ringkasan & Keputusan Arsitektur
 
-Eksekusi dibagi menjadi **3 Fase** dan **5 Task** berurutan mulai dari **Phase 1 / Task 1**, dengan paralelisme aman antara Fase 1, Fase 2, dan Task 4 di Fase 3:
+Rencana ini menindaklanjuti seluruh **12 temuan audit menyeluruh** pada `fordigis-app` (4 *Must Fix*, 6 *Should Fix*, 2 *Nice to Have*) dan telah diperkuat dengan **11 temuan adversarial review** sebelum kode ditulis.
+
+- **Temuan #7 (`MENUNGGU_LURAH`):** Dihapus menyeluruh dari UI, backend, dan penyesuaian test lama, disertai migrasi data pengaman untuk memindahkan baris historis `MENUNGGU_LURAH` ke `MENUNGGU_VERIFIKASI`. Kolom historis `lurah_user_id` pada guard hapus user/virgin draft **tetap dipertahankan**.
+- **Temuan #5 (Test runner frontend):** Menggunakan **Vitest + `happy-dom` + `@vue/test-utils`** sebagai `devDependencies` dengan konfigurasi `vitest.config.js` terpisah dan alias `@` eksplisit ke `resources/js`.
+- **Temuan #10 (Refactor service inti):** Memecah `TaxSettlementService` dari `ReceiptService` dan `BundleDocumentService` dari `SettlementService` tanpa mengubah kontrak API atau skema database, menggunakan injeksi konstruktor nullable agar kompatibel dengan instansiasi langsung.
+- **Temuan #9 (Normalisasi kategori):** Memanfaatkan `AnggaranRekening::normalizeKategoriBelanja()` dengan menjaga perilaku kategori kosong/null di tiap pemanggil agar tidak diam-diam berubah menjadi `B.1`/`B1_ATK`.
+
+---
+
+## 2. Peta Fase & Ketergantungan (Phase 1 – Phase 4)
+
+Eksekusi dibagi menjadi **4 Fase** dan **11 Task** berurutan mulai dari **Phase 1 / Task 1**:
 
 ```text
-Phase 1: Infra & Keamanan Deployment Produksi (Task 1)
-   │  [Must fix #1, #2 — independen]
-   ├── [Checkpoint 1: docker compose -f docker-compose.prod.yml config -q]
-   │
-   ├───────────────────────────────────────────────────────────┐
-   ▼                                                           ▼
-Phase 2: Test Regresi, Security Guard SPPD & Query (Tasks 2–3) Phase 3: Race Guard & UX Frontend (Tasks 4–5)
-   │  [Task 2 (#3, #4) lalu Task 3 (#7, #8)]                   │  [Task 4 (#5) lalu Task 5 (#6, #9 + Final Verify)]
-   ├── [Checkpoint 2: Pint + Targeted SPPD/Audit/SLA Tests]    │
-   │                                                           │
-   └─────────────────────────────┬─────────────────────────────┘
-                                 ▼
-               Checkpoint 3 (Final): Pint + Full PHPUnit + npm run build
+Phase 1: Must Fix Keamanan, Data & Crash Navigasi (Tasks 1–4)
+   ├── Task 1: Fix useTableQuery.js Back/Forward crash + duplicate unmount (#1, #11)
+   ├── Task 2: Batas max, decimal:0,2 & agregat SPPD Assignment (#2)
+   ├── Task 3: Guard lintas unit SPPD saat create & update kuitansi (#3)
+   └── Task 4: Guard null-safe isKelurahanScoped di SettlementService (#4)
+   └── [Checkpoint 1: Pint + Targeted Backend Tests + npm run build]
+          │
+          ├──────────────────────────────────────────────────────────┐
+          ▼                                                          ▼
+Phase 2: Tooling Test Frontend & Hygiene Backend (Tasks 5–8)    Phase 4: Konsistensi Frontend (Task 11)
+   ├── Task 5: Setup Vitest + happy-dom & test composables (#5)     └── Task 11: Gunakan receiptService.js
+   ├── Task 6: Hapus override ensureVerifierSkpd lokal (#6)              secara konsisten (#12)
+   ├── Task 7: Hapus menyeluruh MENUNGGU_LURAH + migrasi (#7)
+   └── Task 8: Hapus macro mati paginateFromRequest (#8)
+   └── [Checkpoint 2: Pint + Full Relevant Tests + npm run test:js]
+          │
+          ▼
+Phase 3: Sentralisasi & Refactor Service Inti (Tasks 9–10)
+   ├── Task 9: Sentralisasi normalisasi kategori B.1–B.6 (#9)
+   └── Task 10: Ekstrak TaxSettlementService & BundleDocumentService (#10)
+   └── [Checkpoint 3 (Final): Pint + Full PHPUnit + npm run test:js + npm run build]
 ```
+
+**Catatan paralelisme:**
+- Tasks 1, 2, 3, dan 4 saling independen dan dapat dikerjakan paralel atau berurutan.
+- Task 5 harus selesai sesudah Task 1 agar test `useTableQuery` langsung memverifikasi perbaikan `popstate`.
+- Task 9 harus selesai sebelum Task 10 agar `ReceiptService` sudah bersih sebelum diekstrak.
+- Task 10 harus dikerjakan **setelah** Task 4 agar guard `isKelurahanScoped()` langsung dipindahkan ke satu helper bersama di `BundleDocumentService`.
+- Task 11 bergantung pada Task 7 agar perubahan di `ReceiptDetailDrawer.vue` dan `Receipts/Index.vue` tidak bentrok.
 
 ---
 
-## 2. Detail Desain & Risiko per Fase
+## 3. Daftar Task Ringkas
 
-### Phase 1: Infra & Keamanan Deployment Produksi (Task 1)
-- **Fokus:** Mencegah hilangnya akses lampiran/foto upload lama saat deploy produksi serta mencegah `.env` dan artefak host ikut masuk ke image Docker.
-- **Urutan:**
-  - **Task 1 (`#1`, `#2`):** Ubah volume `fordigis-storage:/var/www/html/storage/app` menjadi bind mount `./storage/app:/var/www/html/storage/app` di `fordigis-app/docker-compose.prod.yml` dan buat `fordigis-app/.dockerignore`.
-- **Risiko & Mitigasi:** Pastikan path bind mount `./storage/app` konsisten di `fordigis.app`, `fordigis.scheduler`, dan `fordigis.queue`, `chown -R` pada `storage/app` hanya dijalankan bila UID belum `33` agar tidak memicu boot timeout, dan `.dockerignore` mengecualikan `bootstrap/cache/*.php` sambil mempertahankan `.env.production.example`.
+### Phase 1: Must Fix Keamanan, Data & Crash Navigasi
+- [ ] **Task 1:** Perbaiki crash `popstate`, timer basi, dan duplikasi `onBeforeUnmount` di `useTableQuery.js` *(Temuan #1, #11)*
+- [ ] **Task 2:** Tambahkan batas `max`, presisi `decimal:0,2`, dan cek agregat nominal pada SPPD Assignment *(Temuan #2)*
+- [ ] **Task 3:** Perketat guard rekening lintas unit SPPD pada `updateReceipt()` dan `createDraft()` *(Temuan #3)*
+- [ ] **Task 4:** Blokir BPP Kelurahan mengubah bundel non-`LPJ_BPP` dengan guard null-safe *(Temuan #4)*
 
-### Phase 2: Keandalan Test, Security Guard SPPD & Query Backend (Tasks 2–3)
-- **Fokus:** Memastikan test regresi memverifikasi guard yang tepat, menghilangkan duplikasi pemeriksaan akses SPPD, dan menyederhanakan query tanggal & SLA.
-- **Urutan:**
-  - **Task 2 (`#3`, `#4`):** Perketat asersi `error.code`/pesan di `RemediationRegressionTest.php`, ekstrak `SppdScheduleService::sanitizeExcludeKuitansiId()`, dan ekstrak `assertNoForeignUnitPegawai()` di `SppdAssignmentApiController.php`.
-  - **Task 3 (`#7`, `#8`):** Hapus cabang `whereDate` non-`pgsql` di `ReceiptQueryService`, `RekapBelanjaOperasiReportService`, `SppdReportService`, dan `SppdScheduleService`, dan ubah deduplikasi SLA di `CheckSlaBreachCommand` ke query JSON `metadata->tenggat_sla`.
-- **Risiko & Mitigasi:** Periksa kembali seluruh test laporan & ekspor (`ReceiptApiTest`, `SppdScheduleConflictTest`, `RemediationRegressionTest`) setelah mengubah cabang query tanggal dan helper SPPD.
+### Checkpoint 1: Phase 1
+- [ ] Pint, test regresi Tasks 2–4, dan `npm run build` lulus
 
-### Phase 3: Konsolidasi Race Guard, UX Frontend & Verifikasi Akhir (Tasks 4–5)
-- **Fokus:** Menghapus duplikasi counter `++reqSeq`/`++requestId` di frontend lewat satu composable shared, merapikan UX paginasi/modal, dan menjalankan verifikasi penuh.
-- **Urutan:**
-  - **Task 4 (`#5`):** Buat `useLatestRequest.js` dan migrasikan 14 file JS/Vue (termasuk `useTableQuery.js` dan `useReceiptForm.js`) yang menggunakan guard sequence manual.
-  - **Task 5 (`#6`, `#9` + Verifikasi Akhir):** Sembunyikan selector `Baris:` di `GovPagination.vue` bila `perPageOptions.length <= 1` dan dukung `hideOnSinglePage`, rapikan penerusan objek paginator di `Pegawai/Index.vue`, `Sppd/Index.vue`, dan `Budget/Manage.vue`, tambahkan snapshot `isFormDirty` + `:closeable="!isFormDirty && !saving"` + `:disabled="saving"` pada tombol `Batal` di modal `Pegawai/Index.vue`, lalu jalankan verifikasi akhir penuh (`pint --test`, `php artisan test --compact`, `npm run build`).
-- **Risiko & Mitigasi:** Pastikan di `RAKSelectorModal.vue`, `Users/Index.vue`, `RekapBelanjaOperasi/Index.vue`, `MasterRekapBelanjaOperasi/Index.vue`, dan `Budget/Manage.vue` yang memiliki >1 loader independen masing-masing membuat instance `useLatestRequest()` terpisah agar tidak saling membatalkan.
+### Phase 2: Tooling Test Frontend & Pembersihan Kode Mati
+- [ ] **Task 5:** Pasang Vitest + `happy-dom` dan buat unit test `useTableQuery`, `useLatestRequest`, `apiError` *(Temuan #5)*
+- [ ] **Task 6:** Hapus method duplikat `ensureVerifierSkpd()` di `MasterComplianceApiController` *(Temuan #6)*
+- [ ] **Task 7:** Hapus menyeluruh `MENUNGGU_LURAH` (migrasi, backend, frontend, dan test) *(Temuan #7)*
+- [ ] **Task 8:** Hapus macro mati `paginateFromRequest` dan `PaginationMacroTest.php` *(Temuan #8)*
+
+### Checkpoint 2: Phase 2
+- [ ] Pint, test regresi Tasks 6–8, dan `npm run test:js` lulus
+
+### Phase 3: Sentralisasi & Refactor Service Inti
+- [ ] **Task 9:** Sentralisasi normalisasi kategori belanja `B.1`–`B.6` dengan guard input kosong *(Temuan #9)*
+- [ ] **Task 10:** Ekstrak `TaxSettlementService` dan `BundleDocumentService` *(Temuan #10)*
+
+### Phase 4: Konsistensi Frontend & Verifikasi Akhir
+- [ ] **Task 11:** Konsistenkan penggunaan `receiptService.js` di `ReceiptDetailDrawer.vue`, `Receipts/Edit.vue`, dan `Receipts/Index.vue` *(Temuan #12)*
+
+### Checkpoint 3: Final
+- [ ] `./vendor/bin/pint --test` lulus (0 error)
+- [ ] `php artisan test` lulus (`0 failed`)
+- [ ] `npm run test:js` lulus
+- [ ] `npm run build` lulus
+
+---
+
+## 4. Risiko & Mitigasi
+
+| Risiko | Dampak | Mitigasi |
+|---|---|---|
+| Kategori belanja kosong/null berubah menjadi `B.1`/`B1_ATK` saat sentralisasi (#9) | Tinggi (kesalahan pajak/checklist) | Tambahkan guard eksplisit untuk input kosong/null di tiap pemanggil dan tulis unit test yang memastikan 0% pajak & error `InvalidArgumentException` tetap terjadi |
+| Pemindahan rekening non-SPPD Kelurahan ke SPPD Kecamatan lolos saat edit (#3) | Tinggi (merusak integritas unit & test eksisting) | Wajibkan cek `$sppdService->isSppdRekening($kuitansi->rekening)` sekaligus tipe unit asal `KELURAHAN` dan tujuan `KECAMATAN` SPPD; petakan error ke `INVALID_REKENING_CROSS_UNIT` |
+| Baris historis `MENUNGGU_LURAH` tersangkut tanpa status handler (#7) | Sedang | Sertakan migrasi data idempoten ke `MENUNGGU_VERIFIKASI` mengikuti pola `2026_12_10_000002_migrate_legacy_terverifikasi_status.php` |
+| Mengubah pesan error 403 di 5 endpoint `MasterComplianceApiController` (#6) | Rendah–Sedang | Teruskan pesan error eksisting sebagai argumen kedua trait `AuthorizesVerifierSkpd` pada kelima endpoint tersebut |
+| Duplikasi guard unit antara `SettlementService` dan `BundleDocumentService` (#10) | Sedang | Tempatkan guard tunggal (`assertCanAccessUnitBundle`, `assertCanMutateUnitBundle`) di `BundleDocumentService` dan injeksikan secara nullable ke `SettlementService` |
+| `vitest.config.js` gagal resolve alias `@` (#5) | Rendah | Definisikan `resolve.alias['@']` eksplisit ke `resources/js` dan `@vitejs/plugin-vue` |
+
+---
+
+## 5. Open Questions
+
+Tidak ada open question yang memblokir — seluruh keputusan desain sudah disetujui sebelum penulisan rencana ini.
