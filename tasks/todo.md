@@ -37,14 +37,14 @@ Perbaiki `syncStateFromUrl()` dan `handlePopState()` di `useTableQuery.js` agar 
 Tambahkan batas atas kolom `DECIMAL(15,2)` dan aturan presisi `decimal:0,2` pada `StoreSppdAssignmentRequest` (diwarisi `UpdateSppdAssignmentRequest`), serta validasi agregat total `biaya_items` lintas peserta agar input berlebih menghasilkan HTTP `422` alih-alih `SQLSTATE[22003]` (HTTP `500`).
 
 **Acceptance criteria:**
-- [ ] `peserta.*.dibayar_semula` memiliki rule `['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999999.99']`.
-- [ ] `peserta.*.biaya_items.*.nominal` memiliki rule `['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999999.99']`.
-- [ ] Validasi `withValidator()` menolak penjumlahan total `biaya_items` lintas peserta yang melebihi `9999999999999.99` (menggunakan integer sen / BCMath agar bebas rounding float).
-- [ ] Test regresi memastikan nilai melebihi batas, nilai > 2 desimal, dan total agregat berlebih mengembalikan HTTP `422`.
+- [x] `peserta.*.dibayar_semula` memiliki rule `['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999999.99']`.
+- [x] `peserta.*.biaya_items.*.nominal` memiliki rule `['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999999.99']`.
+- [x] Validasi `withValidator()` menolak penjumlahan total `biaya_items` lintas peserta yang melebihi `9999999999999.99` (menggunakan integer sen / BCMath agar bebas rounding float).
+- [x] Test regresi memastikan nilai melebihi batas, nilai > 2 desimal, dan total agregat berlebih mengembalikan HTTP `422`.
 
 **Verification:**
-- [ ] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/SppdAssignmentTest.php --compact`
-- [ ] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/SppdAssignmentTest.php --compact`
+- [x] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
 
 **Dependencies:** None  
 **Files likely touched:**

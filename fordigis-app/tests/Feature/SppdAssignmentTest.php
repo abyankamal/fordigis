@@ -419,4 +419,78 @@ class SppdAssignmentTest extends TestCase
         // PPTK_KEL ditolak 403 di halaman create SPPD
         $this->actingAs($pptkKel)->get('/sppd-assignments/create')->assertForbidden();
     }
+
+    public function test_rejects_sppd_assignment_nominal_overflow_precision_and_aggregate_limit(): void
+    {
+        $kecamatan = UnitKerja::create([
+            'kode_unit' => '7.01.0.00.0.00.41.0000',
+            'nama_unit' => 'Kecamatan Tarogong Kidul',
+            'tipe' => 'KECAMATAN',
+            'is_active' => true,
+        ]);
+
+        $operator = User::factory()->create([
+            'role' => 'BP',
+            'unit_kerja_id' => $kecamatan->id,
+        ]);
+
+        $pegawai = Pegawai::create([
+            'unit_kerja_id' => $kecamatan->id,
+            'status_kepegawaian' => 'ASN',
+            'nip' => '198501012010011009',
+            'nama' => 'Uji Batas Nominal',
+            'is_active' => true,
+        ]);
+
+        $basePayload = [
+            'maksud_perjalanan' => 'Uji Validasi Nominal',
+            'tempat_berangkat' => 'Kecamatan',
+            'tempat_tujuan' => 'Garut Kota',
+            'tanggal_berangkat' => '2026-10-20',
+            'tanggal_kembali' => '2026-10-20',
+        ];
+
+        // 1. dibayar_semula melebihi DECIMAL(15,2)
+        $this->actingAs($operator)->postJson('/api/v1/sppd-assignments', [
+            ...$basePayload,
+            'peserta' => [[
+                'pegawai_id' => $pegawai->id,
+                'dibayar_semula' => '10000000000000.00',
+            ]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['peserta.0.dibayar_semula']);
+
+        // 2. biaya_items nominal melebihi DECIMAL(15,2)
+        $this->actingAs($operator)->postJson('/api/v1/sppd-assignments', [
+            ...$basePayload,
+            'peserta' => [[
+                'pegawai_id' => $pegawai->id,
+                'biaya_items' => [
+                    ['uraian_biaya' => 'Transpor', 'nominal' => '10000000000000.00'],
+                ],
+            ]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['peserta.0.biaya_items.0.nominal']);
+
+        // 3. biaya_items nominal melebihi 2 angka desimal
+        $this->actingAs($operator)->postJson('/api/v1/sppd-assignments', [
+            ...$basePayload,
+            'peserta' => [[
+                'pegawai_id' => $pegawai->id,
+                'biaya_items' => [
+                    ['uraian_biaya' => 'Transpor', 'nominal' => '1000.123'],
+                ],
+            ]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['peserta.0.biaya_items.0.nominal']);
+
+        // 4. Total agregat lintas biaya_items melebihi DECIMAL(15,2)
+        $this->actingAs($operator)->postJson('/api/v1/sppd-assignments', [
+            ...$basePayload,
+            'peserta' => [[
+                'pegawai_id' => $pegawai->id,
+                'biaya_items' => [
+                    ['uraian_biaya' => 'Biaya 1', 'nominal' => '6000000000000.00'],
+                    ['uraian_biaya' => 'Biaya 2', 'nominal' => '5000000000000.00'],
+                ],
+            ]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['peserta']);
+    }
 }

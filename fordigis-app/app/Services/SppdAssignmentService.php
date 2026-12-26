@@ -485,7 +485,7 @@ class SppdAssignmentService
     private function buildKuitansiSyncData(SppdAssignment $assignment): array
     {
         $items = [];
-        $totalBiaya = 0.0;
+        $totalBiaya = '0.00';
         foreach ($assignment->peserta as $peserta) {
             $nama = $peserta->pegawai?->nama ?? "Peserta #{$peserta->pegawai_id}";
             foreach ($peserta->biayaItems as $biaya) {
@@ -493,7 +493,12 @@ class SppdAssignmentService
                 if ($nominal <= 0) {
                     continue;
                 }
-                $totalBiaya += $nominal;
+                $totalBiaya = bcadd($totalBiaya, (string) $biaya->nominal, 2);
+                if (bccomp($totalBiaya, '9999999999999.99', 2) === 1) {
+                    throw ValidationException::withMessages([
+                        'peserta' => ['Total seluruh rincian biaya perjalanan dinas melebihi batas maksimum sistem (Rp 9.999.999.999.999,99).'],
+                    ]);
+                }
                 $items[] = [
                     'nama_barang' => "{$nama} - {$biaya->uraian_biaya}",
                     'volume' => 1,
@@ -518,7 +523,7 @@ class SppdAssignmentService
 
         return [
             'items' => $items,
-            'total_biaya' => $totalBiaya,
+            'total_biaya' => (float) $totalBiaya,
             'nama_penerima' => $namaPenerima,
             'golongan_asn' => $this->resolveGolonganAsn($assignment),
             'sppd_peserta' => $sppdPesertaPayload,
