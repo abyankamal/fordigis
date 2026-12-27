@@ -337,13 +337,13 @@ Pindahkan `uploadBundleDocument()`, `deleteBundleDocument()`, `getBundleDocument
 Hapus duplikasi URL `/api/v1/receipts/*` dan properti mati di `ReceiptDetailDrawer.vue`, `Receipts/Edit.vue`, dan `Receipts/Index.vue` dengan memakai method dari `receiptService.js`, lalu jalankan verifikasi akhir menyeluruh.
 
 **Acceptance criteria:**
-- [ ] Di `ReceiptDetailDrawer.vue`, properti `endpoint` mati dan `payload: {}` yang tidak dipakai pada `SUBMIT_PPTK` dihapus.
-- [ ] Di `Receipts/Edit.vue`, pemanggilan `axios.get('/api/v1/receipts/' + props.id)` diganti `receiptService.getReceipt(props.id)`, baris berikutnya disesuaikan ke `const data = res?.data;`, dan `import axios from 'axios';` yang tidak terpakai dihapus.
-- [ ] Di `Receipts/Index.vue`, `buildExportUrl()` manual diganti `receiptService.getExportUrl(exportParams)` **tanpa menyertakan `per_page`** dan tetap menyertakan `format`.
+- [x] Di `ReceiptDetailDrawer.vue`, properti `endpoint` mati dan `payload: {}` yang tidak dipakai pada `SUBMIT_PPTK` dihapus.
+- [x] Di `Receipts/Edit.vue`, pemanggilan `axios.get('/api/v1/receipts/' + props.id)` diganti `receiptService.getReceipt(props.id)`, baris berikutnya disesuaikan ke `const data = res?.data;`, dan `import axios from 'axios';` yang tidak terpakai dihapus.
+- [x] Di `Receipts/Index.vue`, `buildExportUrl()` manual diganti `receiptService.getExportUrl(exportParams)` **tanpa menyertakan `per_page`** dan tetap menyertakan `format`.
 
 **Verification:**
-- [ ] Build succeeds: `cd fordigis-app && npm run build`
-- [ ] Tests pass: `cd fordigis-app && npm run test:js`
+- [x] Build succeeds: `cd fordigis-app && npm run build`
+- [x] Tests pass: `cd fordigis-app && npm run test:js`
 - [ ] Manual check: Ekspor Excel/PDF/CSV di `/receipts` dan buka `/receipts/{id}/edit` untuk draft SPPD
 
 **Dependencies:** Task 7B  
@@ -357,7 +357,7 @@ Hapus duplikasi URL `/api/v1/receipts/*` dan properti mati di `ReceiptDetailDraw
 ---
 
 ## Checkpoint 3: Verifikasi Akhir
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus (0 error)
-- [ ] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact` lulus (`0 failed`)
-- [ ] `cd fordigis-app && npm run test:js` lulus
-- [ ] `cd fordigis-app && npm run build` lulus tanpa error
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus (0 error)
+- [x] `docker exec fordigis-app-sitaliti.app-1 php artisan test --compact` lulus (`0 failed`)
+- [x] `cd fordigis-app && npm run test:js` lulus
+- [x] `cd fordigis-app && npm run build` lulus tanpa error

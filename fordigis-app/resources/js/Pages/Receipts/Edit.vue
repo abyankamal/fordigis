@@ -3,7 +3,6 @@ import { ref, computed, watch, onMounted } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { useToast } from '@/Composables/useToast';
 import { useConfirm } from '@/Composables/useConfirm';
-import axios from 'axios';
 import GovAppLayout from '@/Layouts/GovAppLayout.vue';
 import GovCard from '@/Components/UI/GovCard.vue';
 import GovButton from '@/Components/UI/GovButton.vue';
@@ -101,8 +100,8 @@ const { confirm } = useConfirm();
 async function loadReceiptData() {
     isLoading.value = true;
     try {
-        const res = await axios.get(`/api/v1/receipts/${props.id}`);
-        const data = res.data?.data;
+        const res = await receiptService.getReceipt(props.id);
+        const data = res?.data;
         receipt.value = data;
 
         sppdPeserta.value = Array.isArray(data.sppd_peserta)

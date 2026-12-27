@@ -10,6 +10,7 @@ import ReceiptDetailDrawer from '@/Pages/Receipts/Partials/ReceiptDetailDrawer.v
 import { formatRupiah } from '@/Utils/currency';
 import { formatTanggalIndo, NAMA_BULAN } from '@/Utils/date';
 import { getStatusMeta } from '@/Constants/workflowStatus';
+import { receiptService } from '@/Services/receiptService';
 
 const page = usePage();
 const currentUser = computed(() => page.props.auth?.user);
@@ -240,19 +241,18 @@ function resetFilter() {
 
 // URL Ekspor Rekapitulasi Data
 function buildExportUrl(format) {
-    const params = new URLSearchParams();
-    params.append('format', format);
-    if (activeTab.value) params.append('status', activeTab.value);
-    if (selectedUnit.value) params.append('unit_kerja_id', selectedUnit.value);
-    if (selectedKategori.value) params.append('kategori_belanja', selectedKategori.value);
-    if (selectedBulan.value) params.append('bulan_anggaran', selectedBulan.value);
-    if (selectedSubKegiatan.value) params.append('kode_sub_kegiatan', selectedSubKegiatan.value);
-    if (selectedRekening.value) params.append('kode_rekening', selectedRekening.value);
-    if (tanggalDari.value) params.append('tanggal_dari', tanggalDari.value);
-    if (tanggalSampai.value) params.append('tanggal_sampai', tanggalSampai.value);
-    if (searchQuery.value) params.append('search', searchQuery.value);
-
-    return `/api/v1/receipts/export?${params.toString()}`;
+    return receiptService.getExportUrl({
+        format,
+        status: activeTab.value,
+        unit_kerja_id: selectedUnit.value,
+        kategori_belanja: selectedKategori.value,
+        bulan_anggaran: selectedBulan.value,
+        kode_sub_kegiatan: selectedSubKegiatan.value,
+        kode_rekening: selectedRekening.value,
+        tanggal_dari: tanggalDari.value,
+        tanggal_sampai: tanggalSampai.value,
+        search: searchQuery.value,
+    });
 }
 
 function handleExport(format) {
