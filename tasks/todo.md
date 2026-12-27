@@ -286,13 +286,13 @@ Ganti blok `match` kategori lokal di `TaxCalculationService`, `VerificationServi
 Pindahkan `recordTaxSettlement()` beserta dependency `AuditTrailService` dari `ReceiptService` ke `TaxSettlementService` baru tanpa mengubah kontrak API atau skema database, dan perbaiki PHPDoc return type agar sesuai implementasi aktual (`['pajak' => ...]` atau `['error' => ...]`).
 
 **Acceptance criteria:**
-- [ ] `TaxSettlementService::recordTaxSettlement()` menangani transaksi setoran pajak (Kode Billing/NTPN) dengan PHPDoc return type yang akurat.
-- [ ] `ReceiptApiController::taxSettlement()` memanggil `TaxSettlementService::recordTaxSettlement()`.
-- [ ] Seluruh kontrak JSON & status HTTP tidak berubah.
+- [x] `TaxSettlementService::recordTaxSettlement()` menangani transaksi setoran pajak (Kode Billing/NTPN) dengan PHPDoc return type yang akurat.
+- [x] `ReceiptApiController::taxSettlement()` memanggil `TaxSettlementService::recordTaxSettlement()`.
+- [x] Seluruh kontrak JSON & status HTTP tidak berubah.
 
 **Verification:**
-- [ ] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/BundleNtpnGateTest.php tests/Feature/TaxSettlementAndSbmIntegrationTest.php --compact`
-- [ ] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/BundleNtpnGateTest.php tests/Feature/TaxSettlementAndSbmIntegrationTest.php --compact`
+- [x] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
 
 **Dependencies:** Task 9  
 **Files likely touched:**

@@ -13,6 +13,7 @@ use App\Services\ReceiptExportService;
 use App\Services\ReceiptQueryService;
 use App\Services\ReceiptService;
 use App\Services\SppdScheduleService;
+use App\Services\TaxSettlementService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,8 @@ class ReceiptApiController extends Controller
     public function __construct(
         protected ReceiptService $receiptService,
         protected ReceiptQueryService $receiptQueryService,
-        protected ReceiptExportService $receiptExportService
+        protected ReceiptExportService $receiptExportService,
+        protected TaxSettlementService $taxSettlementService
     ) {}
 
     /**
@@ -663,7 +665,7 @@ class ReceiptApiController extends Controller
         }
         unset($entry);
 
-        $result = $this->receiptService->recordTaxSettlement($kuitansi, $items, $user, $allowedStatuses);
+        $result = $this->taxSettlementService->recordTaxSettlement($kuitansi, $items, $user, $allowedStatuses);
 
         if (isset($result['error'])) {
             return $this->errorResponse(
