@@ -228,11 +228,11 @@ Hapus seluruh referensi `MENUNGGU_LURAH` dan counter `menunggu_lurah` dari UI se
 Hapus registrasi macro `paginateFromRequest` di `AppServiceProvider.php` beserta import builder yang tidak terpakai, lalu hapus file `tests/Feature/PaginationMacroTest.php`.
 
 **Acceptance criteria:**
-- [ ] Tidak ada lagi referensi `paginateFromRequest` di `app/` maupun `tests/`.
-- [ ] `tests/Feature/PaginationMacroTest.php` terhapus.
+- [x] Tidak ada lagi referensi `paginateFromRequest` di `app/` maupun `tests/`.
+- [x] `tests/Feature/PaginationMacroTest.php` terhapus.
 
 **Verification:**
-- [ ] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
 
 **Dependencies:** None  
 **Files likely touched:**
@@ -244,9 +244,9 @@ Hapus registrasi macro `paginateFromRequest` di `AppServiceProvider.php` beserta
 ---
 
 ## Checkpoint 2: Phase 2 (Tooling & Pembersihan)
-- [ ] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus
-- [ ] Test Tasks 6, 7A, dan seluruh test `Kelurahan*` lulus
-- [ ] `cd fordigis-app && npm run test:js && npm run build` lulus
+- [x] `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test` lulus
+- [x] Test Tasks 6, 7A, dan seluruh test `Kelurahan*` lulus
+- [x] `cd fordigis-app && npm run test:js && npm run build` lulus
 
 ---
 
