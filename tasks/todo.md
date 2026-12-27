@@ -20,7 +20,7 @@ Perbaiki `syncStateFromUrl()` dan `handlePopState()` di `useTableQuery.js` agar 
 
 **Verification:**
 - [x] Build frontend: `cd fordigis-app && npm run build`
-- [ ] Diverifikasi otomatis oleh `useTableQuery.test.js` pada Task 5
+- [x] Diverifikasi otomatis oleh `useTableQuery.test.js` pada Task 5
 - [ ] Manual check: Di halaman Penugasan SPPD, ubah filter/halaman lalu tekan Back dan Forward browser tanpa error di Console
 
 **Dependencies:** None  
@@ -119,14 +119,14 @@ Cegah BPP Kelurahan memodifikasi bundel non-`LPJ_BPP` (misalnya `SPP_GU` yang di
 Tambahkan `vitest`, `happy-dom`, dan `@vue/test-utils` ke `devDependencies`, buat `vitest.config.js` dengan alias `@` eksplisit dan plugin Vue, tambahkan skrip `"test:js": "vitest run"`, dan tulis unit test untuk `useTableQuery.js`, `useLatestRequest.js`, dan `apiError.js`.
 
 **Acceptance criteria:**
-- [ ] `vitest.config.js` mendefinisikan `plugins: [vue()]`, `resolve.alias['@']` ke `resources/js`, `environment: 'happy-dom'`, dan `globals: true`.
-- [ ] `useTableQuery.test.js` dijalankan di dalam host komponen Vue dengan mock `@inertiajs/vue3`, menguji `PopStateEvent` (no `ReferenceError`, timer debounce basi dibersihkan, watcher aktif lagi setelah `nextTick`, query param tak dikenal tidak terhapus).
-- [ ] `useLatestRequest.test.js` menguji skenario latest-request-wins dan `invalidate()`.
-- [ ] `apiError.test.js` menguji error Laravel nested, `error.message`, dan fallback.
+- [x] `vitest.config.js` mendefinisikan `plugins: [vue()]`, `resolve.alias['@']` ke `resources/js`, `environment: 'happy-dom'`, dan `globals: true`.
+- [x] `useTableQuery.test.js` dijalankan di dalam host komponen Vue dengan mock `@inertiajs/vue3`, menguji `PopStateEvent` (no `ReferenceError`, timer debounce basi dibersihkan, watcher aktif lagi setelah `nextTick`, query param tak dikenal tidak terhapus).
+- [x] `useLatestRequest.test.js` menguji skenario latest-request-wins dan `invalidate()`.
+- [x] `apiError.test.js` menguji error Laravel nested, `error.message`, dan fallback.
 
 **Verification:**
-- [ ] Tests pass: `cd fordigis-app && npm run test:js`
-- [ ] Build succeeds: `cd fordigis-app && npm run build`
+- [x] Tests pass: `cd fordigis-app && npm run test:js`
+- [x] Build succeeds: `cd fordigis-app && npm run build`
 
 **Dependencies:** Task 1  
 **Files likely touched:**
