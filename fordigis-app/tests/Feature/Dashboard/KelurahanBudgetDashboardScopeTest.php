@@ -241,7 +241,7 @@ class KelurahanBudgetDashboardScopeTest extends TestCase
         $this->assertContains('7.01.03.2.02.0003', $codes);
 
         // Queue counts Pataruman (kuitansi Pataruman masuk MENUNGGU_VERIFIKASI; kuitansi Kecamatan tidak boleh terhitung)
-        $this->assertEquals(0, $data['queue_counts']['menunggu_lurah']);
+        $this->assertArrayNotHasKey('menunggu_lurah', $data['queue_counts']);
         $this->assertEquals(1, $data['queue_counts']['menunggu_verifikasi']);
 
         // Recent activities hanya mencatat kuitansi Pataruman
@@ -560,7 +560,7 @@ class KelurahanBudgetDashboardScopeTest extends TestCase
             ->has('unitKerjaList', 1)
             ->where('unitKerjaList.0.id', $this->pataruman->id)
             ->where('filters.unit_kerja_id', $this->pataruman->id)
-            ->has('tabCounts.menunggu_lurah')
+            ->missing('tabCounts.menunggu_lurah')
         );
     }
 }

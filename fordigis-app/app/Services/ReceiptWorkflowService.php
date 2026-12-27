@@ -286,7 +286,7 @@ class ReceiptWorkflowService
                 throw new ForbiddenActionException('Hanya pembuat kuitansi yang dapat menarik kembali kuitansi ini ke DRAFT.');
             }
 
-            if (! in_array($kuitansi->status, ['MENUNGGU_PPTK', 'MENUNGGU_LURAH', 'MENUNGGU_VERIFIKASI'], true)) {
+            if (! in_array($kuitansi->status, ['MENUNGGU_PPTK', 'MENUNGGU_VERIFIKASI'], true)) {
                 throw new InvalidArgumentException("Kuitansi berstatus '{$kuitansi->status}' tidak dapat ditarik kembali ke DRAFT.");
             }
 

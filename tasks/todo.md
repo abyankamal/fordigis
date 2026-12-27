@@ -169,14 +169,14 @@ Hapus method lokal `private function ensureVerifierSkpd(Request $request)` di `M
 Tambahkan migrasi data idempoten untuk memindahkan sisa baris `kuitansi` berstatus `MENUNGGU_LURAH` ke `MENUNGGU_VERIFIKASI`, lalu hapus konstanta/cabang/counter `MENUNGGU_LURAH` di `BudgetApiController`, `ReceiptQueryService`, `ReceiptWorkflowService`, dan `VerificationService`. Pertahankan guard kolom historis `lurah_user_id`.
 
 **Acceptance criteria:**
-- [ ] Migrasi baru memindahkan seluruh baris `kuitansi` berstatus `MENUNGGU_LURAH` ke `MENUNGGU_VERIFIKASI` (mengikuti pola `2026_12_10_000002_migrate_legacy_terverifikasi_status.php`).
-- [ ] `pending_lurah_count`, `queue_counts.menunggu_lurah`, dan `tabCounts.menunggu_lurah` tidak lagi dikembalikan oleh API/Inertia.
-- [ ] Cabang `MENUNGGU_LURAH` di `recallByOperator()` dan `VerificationService::processAction()` dihapus, namun pengecekan kolom historis `lurah_user_id` di `User::canDeleteReceipt()`, `ReceiptService::deleteReceipt()`, dan `UserManagementApiController::destroy()` tetap utuh.
-- [ ] Test `KelurahanBudgetDashboardScopeTest.php` dan `KelurahanLurahWorkflowTest.php` diperbarui dan lulus.
+- [x] Migrasi baru memindahkan seluruh baris `kuitansi` berstatus `MENUNGGU_LURAH` ke `MENUNGGU_VERIFIKASI` (mengikuti pola `2026_12_10_000002_migrate_legacy_terverifikasi_status.php`).
+- [x] `pending_lurah_count`, `queue_counts.menunggu_lurah`, dan `tabCounts.menunggu_lurah` tidak lagi dikembalikan oleh API/Inertia.
+- [x] Cabang `MENUNGGU_LURAH` di `recallByOperator()` dan `VerificationService::processAction()` dihapus, namun pengecekan kolom historis `lurah_user_id` di `User::canDeleteReceipt()`, `ReceiptService::deleteReceipt()`, dan `UserManagementApiController::destroy()` tetap utuh.
+- [x] Test `KelurahanBudgetDashboardScopeTest.php` dan `KelurahanLurahWorkflowTest.php` diperbarui dan lulus.
 
 **Verification:**
-- [ ] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Dashboard/KelurahanBudgetDashboardScopeTest.php tests/Feature/Workflow/KelurahanLurahWorkflowTest.php tests/Feature/Workflow/KelurahanVerificationScopeTest.php --compact`
-- [ ] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Dashboard/KelurahanBudgetDashboardScopeTest.php tests/Feature/Workflow/KelurahanLurahWorkflowTest.php tests/Feature/Workflow/KelurahanVerificationScopeTest.php --compact`
+- [x] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
 
 **Dependencies:** None  
 **Files likely touched:**

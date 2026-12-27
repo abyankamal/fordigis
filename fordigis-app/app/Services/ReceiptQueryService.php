@@ -47,7 +47,6 @@ class ReceiptQueryService
             'semua' => (int) $countsByStatus->sum(),
             'draft' => (int) ($countsByStatus['DRAFT'] ?? 0),
             'menunggu_pptk' => (int) ($countsByStatus['MENUNGGU_PPTK'] ?? 0),
-            'menunggu_lurah' => (int) ($countsByStatus['MENUNGGU_LURAH'] ?? 0),
             'menunggu_verifikasi' => (int) ($countsByStatus['MENUNGGU_VERIFIKASI'] ?? 0),
             'revisi_minor' => (int) ($countsByStatus['REVISI_MINOR'] ?? 0),
             'siap_bundel' => (int) ($countsByStatus['LOLOS_VERIFIKASI'] ?? 0) + (int) ($countsByStatus['TERVERIFIKASI'] ?? 0),

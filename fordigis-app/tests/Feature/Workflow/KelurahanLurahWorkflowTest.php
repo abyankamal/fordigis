@@ -282,7 +282,7 @@ class KelurahanLurahWorkflowTest extends TestCase
             'nominal_bruto' => 1500000,
             'total_pajak' => 0,
             'nominal_neto' => 1500000,
-            'status' => 'MENUNGGU_LURAH',
+            'status' => 'MENUNGGU_VERIFIKASI',
         ]);
 
         // Kunci pagu
@@ -360,7 +360,7 @@ class KelurahanLurahWorkflowTest extends TestCase
             'nominal_bruto' => 500000,
             'total_pajak' => 0,
             'nominal_neto' => 500000,
-            'status' => 'MENUNGGU_LURAH',
+            'status' => 'MENUNGGU_VERIFIKASI',
         ]);
 
         // Lurah Sukagalih mencoba approve Pataruman -> rute tidak aktif (404) & akses baca lintas kelurahan ditolak (403)
@@ -404,7 +404,7 @@ class KelurahanLurahWorkflowTest extends TestCase
         $verificationService = app(VerificationService::class);
 
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Kuitansi harus diotorisasi oleh Lurah terlebih dahulu sebelum dapat diverifikasi.');
+        $this->expectExceptionMessage("Kuitansi berstatus 'MENUNGGU_LURAH' tidak dapat diproses verifikasi.");
 
         $verificationService->processAction(
             (string) $kuitansi->id,

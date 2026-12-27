@@ -79,7 +79,6 @@ class BudgetApiController extends Controller
             ->pluck('total', 'status');
 
         $pendingPptkCount = (int) ($statusCounts['MENUNGGU_PPTK'] ?? 0);
-        $pendingLurahCount = (int) ($statusCounts['MENUNGGU_LURAH'] ?? 0);
         $pendingVerificationCount = (int) ($statusCounts['MENUNGGU_VERIFIKASI'] ?? 0);
         $revisiMinorCount = (int) ($statusCounts['REVISI_MINOR'] ?? 0);
         $revisiMayorCount = (int) ($statusCounts['REVISI_MAYOR'] ?? 0);
@@ -90,7 +89,6 @@ class BudgetApiController extends Controller
 
         $queueCounts = [
             'menunggu_pptk' => $pendingPptkCount,
-            'menunggu_lurah' => $pendingLurahCount,
             'menunggu_verifikasi' => $pendingVerificationCount,
             'revisi_minor' => $revisiMinorCount,
             'revisi_mayor' => $revisiMayorCount,
@@ -106,7 +104,6 @@ class BudgetApiController extends Controller
             'sisa_pagu' => $sisaPagu,
             'persentase_realisasi' => $persentaseRealisasi,
             'pending_pptk_count' => $pendingPptkCount,
-            'pending_lurah_count' => $pendingLurahCount,
             'pending_verification_count' => $pendingVerificationCount,
             'active_revisions_count' => $activeRevisionsCount,
             'verified_count' => $verifiedCount,
