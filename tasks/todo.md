@@ -258,15 +258,15 @@ Hapus registrasi macro `paginateFromRequest` di `AppServiceProvider.php` beserta
 Ganti blok `match` kategori lokal di `TaxCalculationService`, `VerificationService`, `ReceiptService`, dan `MasterDataApiController` dengan panggilan ke `AnggaranRekening::normalizeKategoriBelanja()`, sambil memastikan input kosong/null dan prefix tak dikenal tidak diam-diam berubah menjadi `B.1`/`B1_ATK`.
 
 **Acceptance criteria:**
-- [ ] `AnggaranRekening::normalizeKategoriBelanja()` tidak mencocokkan prefix yang tidak disengaja (mis. `B10`).
-- [ ] `TaxCalculationService::calculateTax()` tetap jatuh ke `default` (0% pajak) untuk kategori kosong/null.
-- [ ] `ReceiptService::resolveCukupKuitansiFlag()` tetap melempar `InvalidArgumentException` untuk kategori kosong/null.
-- [ ] `MasterDataApiController::checklist('')` dan `VerificationService::normalizeChecklistCategory('')` tetap tidak mengembalikan checklist `B.1`.
-- [ ] Ditambahkan test unit untuk keempat skenario edge-case di atas.
+- [x] `AnggaranRekening::normalizeKategoriBelanja()` tidak mencocokkan prefix yang tidak disengaja (mis. `B10`).
+- [x] `TaxCalculationService::calculateTax()` tetap jatuh ke `default` (0% pajak) untuk kategori kosong/null.
+- [x] `ReceiptService::resolveCukupKuitansiFlag()` tetap melempar `InvalidArgumentException` untuk kategori kosong/null.
+- [x] `MasterDataApiController::checklist('')` dan `VerificationService::normalizeChecklistCategory('')` tetap tidak mengembalikan checklist `B.1`.
+- [x] Ditambahkan test unit untuk keempat skenario edge-case di atas.
 
 **Verification:**
-- [ ] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Unit/Services/TaxCalculationTest.php tests/Feature/ChecklistSeederTest.php tests/Feature/Receipt/ReceiptTaxOptionsPersistenceTest.php --compact`
-- [ ] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Unit/Services/TaxCalculationTest.php tests/Feature/ChecklistSeederTest.php tests/Feature/Receipt/ReceiptTaxOptionsPersistenceTest.php --compact`
+- [x] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
 
 **Dependencies:** None  
 **Files likely touched:**

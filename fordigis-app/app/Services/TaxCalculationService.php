@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\TaxCalculationServiceInterface;
+use App\Models\AnggaranRekening;
 use App\Models\MasterTarifPajak;
 use InvalidArgumentException;
 
@@ -65,15 +66,7 @@ class TaxCalculationService implements TaxCalculationServiceInterface
         }
 
         // Normalisasi kode kategori belanja format RAK (B.1 s.d. B.6) ke kode perhitungan internal
-        $normalizedCategory = match (strtoupper(trim($kategoriChecklist))) {
-            'B.1', 'B1', 'B1_ATK' => 'B1_ATK',
-            'B.2', 'B2', 'B2_MAMIN' => 'B2_MAMIN',
-            'B.3', 'B3', 'B3_HONOR' => 'B3_HONOR',
-            'B.4', 'B4', 'B4_PERJADIN' => 'B4_PERJADIN',
-            'B.5', 'B5', 'B5_PEMELIHARAAN', 'B5_MODAL' => 'B5_PEMELIHARAAN',
-            'B.6', 'B6', 'B6_MODAL', 'B6_LAINNYA' => 'B6_MODAL',
-            default => $kategoriChecklist,
-        };
+        $normalizedCategory = AnggaranRekening::normalizeKategoriBelanja($kategoriChecklist, longFormat: true, defaultToB1: false);
 
         switch ($normalizedCategory) {
             case 'B1_ATK':

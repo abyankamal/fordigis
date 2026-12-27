@@ -71,18 +71,18 @@ class AnggaranRekening extends Model
     /**
      * Normalisasi kode kategori belanja (B.1..B.6) ke format pendek ('B.1') atau panjang ('B1_ATK').
      */
-    public static function normalizeKategoriBelanja(?string $kategori, bool $longFormat = false): string
+    public static function normalizeKategoriBelanja(?string $kategori, bool $longFormat = false, bool $defaultToB1 = true): string
     {
         $upper = strtoupper(trim((string) $kategori));
 
         $short = match (true) {
-            str_starts_with($upper, 'B.1'), str_starts_with($upper, 'B1') => 'B.1',
-            str_starts_with($upper, 'B.2'), str_starts_with($upper, 'B2') => 'B.2',
-            str_starts_with($upper, 'B.3'), str_starts_with($upper, 'B3') => 'B.3',
-            str_starts_with($upper, 'B.4'), str_starts_with($upper, 'B4') => 'B.4',
-            str_starts_with($upper, 'B.5'), str_starts_with($upper, 'B5') => 'B.5',
-            str_starts_with($upper, 'B.6'), str_starts_with($upper, 'B6') => 'B.6',
-            default => $upper !== '' ? $upper : 'B.1',
+            preg_match('/^B\.?1(?:_|$)/', $upper) === 1 => 'B.1',
+            preg_match('/^B\.?2(?:_|$)/', $upper) === 1 => 'B.2',
+            preg_match('/^B\.?3(?:_|$)/', $upper) === 1 => 'B.3',
+            preg_match('/^B\.?4(?:_|$)/', $upper) === 1 => 'B.4',
+            preg_match('/^B\.?5(?:_|$)/', $upper) === 1 => 'B.5',
+            preg_match('/^B\.?6(?:_|$)/', $upper) === 1 => 'B.6',
+            default => $upper !== '' ? $upper : ($defaultToB1 ? 'B.1' : ''),
         };
 
         if (! $longFormat) {

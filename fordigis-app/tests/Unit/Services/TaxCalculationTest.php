@@ -3,6 +3,7 @@
 namespace Tests\Unit\Services;
 
 use App\Contracts\TaxCalculationServiceInterface;
+use App\Models\AnggaranRekening;
 use App\Models\MasterTarifPajak;
 use Tests\TestCase;
 
@@ -408,5 +409,24 @@ class TaxCalculationTest extends TestCase
             'golongan_asn' => 'NON_ASN',
             'pph21_custom_rate' => 1.5,
         ]);
+    }
+
+    public function test_normalize_kategori_edge_cases_and_empty_category_tax(): void
+    {
+        // Prefix tidak disengaja (B10) tidak boleh dinormalisasi menjadi B.1
+        $this->assertSame('B10', AnggaranRekening::normalizeKategoriBelanja('B10', defaultToB1: false));
+        $this->assertSame('B10', AnggaranRekening::normalizeKategoriBelanja('B10', longFormat: true, defaultToB1: false));
+
+        // Alias historis tetap dipetakan dengan benar
+        $this->assertSame('B.5', AnggaranRekening::normalizeKategoriBelanja('B5_MODAL', defaultToB1: false));
+        $this->assertSame('B.6', AnggaranRekening::normalizeKategoriBelanja('B6_LAINNYA', defaultToB1: false));
+
+        // Kategori kosong tetap kosong bila defaultToB1: false
+        $this->assertSame('', AnggaranRekening::normalizeKategoriBelanja('', defaultToB1: false));
+
+        // Kategori kosong di TaxCalculationService tetap 0% pajak (bukan B1_ATK)
+        $res = $this->service->calculateTax('', 3000000.0, ['has_npwp' => true]);
+        $this->assertEquals(0.0, $res['total_pajak']);
+        $this->assertEquals(3000000.0, $res['nilai_neto']);
     }
 }

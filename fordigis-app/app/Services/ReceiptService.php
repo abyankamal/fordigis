@@ -1001,13 +1001,7 @@ class ReceiptService
             return false;
         }
 
-        $raw = strtoupper(trim((string) $rekening->kategori_belanja));
-        $normalized = match (true) {
-            str_starts_with($raw, 'B1'), str_starts_with($raw, 'B.1') => 'B.1',
-            str_starts_with($raw, 'B2'), str_starts_with($raw, 'B.2') => 'B.2',
-            str_starts_with($raw, 'B5'), str_starts_with($raw, 'B.5') => 'B.5',
-            default => $raw,
-        };
+        $normalized = AnggaranRekening::normalizeKategoriBelanja((string) $rekening->kategori_belanja, defaultToB1: false);
 
         if (! in_array($normalized, ['B.1', 'B.2', 'B.5'], true)) {
             throw new InvalidArgumentException("Mode Belanja Rutin / Cukup Kuitansi hanya didukung untuk kategori B.1, B.2, dan B.5 (diterima: {$rekening->kategori_belanja}).");

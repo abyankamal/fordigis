@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\BudgetReservationServiceInterface;
+use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\KuitansiVerifikasiChecklist;
 use App\Models\MasterChecklistItem;
@@ -462,16 +463,6 @@ class VerificationService
 
     private function normalizeChecklistCategory(string $raw): string
     {
-        $upper = strtoupper(trim($raw));
-
-        return match (true) {
-            str_starts_with($upper, 'B1'), str_starts_with($upper, 'B.1') => 'B.1',
-            str_starts_with($upper, 'B2'), str_starts_with($upper, 'B.2') => 'B.2',
-            str_starts_with($upper, 'B3'), str_starts_with($upper, 'B.3') => 'B.3',
-            str_starts_with($upper, 'B4'), str_starts_with($upper, 'B.4') => 'B.4',
-            str_starts_with($upper, 'B5'), str_starts_with($upper, 'B.5') => 'B.5',
-            str_starts_with($upper, 'B6'), str_starts_with($upper, 'B.6') => 'B.6',
-            default => $raw,
-        };
+        return AnggaranRekening::normalizeKategoriBelanja($raw, defaultToB1: false);
     }
 }
