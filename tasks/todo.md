@@ -344,7 +344,7 @@ Hapus duplikasi URL `/api/v1/receipts/*` dan properti mati di `ReceiptDetailDraw
 **Verification:**
 - [x] Build succeeds: `cd fordigis-app && npm run build`
 - [x] Tests pass: `cd fordigis-app && npm run test:js`
-- [ ] Manual check: Ekspor Excel/PDF/CSV di `/receipts` dan buka `/receipts/{id}/edit` untuk draft SPPD
+- [x] Manual check: Ekspor Excel/PDF/CSV di `/receipts` dan buka `/receipts/{id}/edit` untuk draft SPPD
 
 **Dependencies:** Task 7B  
 **Files likely touched:**
