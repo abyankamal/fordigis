@@ -7,6 +7,7 @@ use App\Exceptions\PaguOverlimitException;
 use App\Http\Controllers\Concerns\StreamsPrivateFiles;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponseTrait;
+use App\Services\BundleDocumentService;
 use App\Services\SettlementService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,8 @@ class SettlementApiController extends Controller
     use StreamsPrivateFiles;
 
     public function __construct(
-        protected SettlementService $settlementService
+        protected SettlementService $settlementService,
+        protected BundleDocumentService $bundleDocumentService
     ) {}
 
     /**
@@ -260,7 +262,7 @@ class SettlementApiController extends Controller
         ]);
 
         try {
-            $uploaded = $this->settlementService->uploadBundleDocument(
+            $uploaded = $this->bundleDocumentService->uploadBundleDocument(
                 $id,
                 $validated['kode_dokumen'],
                 $request->file('file'),
@@ -295,7 +297,7 @@ class SettlementApiController extends Controller
         }
 
         try {
-            $this->settlementService->deleteBundleDocument($id, $kodeDokumen, $user);
+            $this->bundleDocumentService->deleteBundleDocument($id, $kodeDokumen, $user);
 
             return $this->successResponse(null, 'Dokumen bundel berhasil dihapus.');
         } catch (ModelNotFoundException) {
@@ -320,7 +322,7 @@ class SettlementApiController extends Controller
         }
 
         try {
-            $doc = $this->settlementService->getBundleDocumentForPreview($id, $kodeDokumen, $user);
+            $doc = $this->bundleDocumentService->getBundleDocumentForPreview($id, $kodeDokumen, $user);
         } catch (ForbiddenActionException $e) {
             abort(403, $e->getMessage());
         } catch (InvalidArgumentException $e) {

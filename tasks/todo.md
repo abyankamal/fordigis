@@ -310,14 +310,14 @@ Pindahkan `recordTaxSettlement()` beserta dependency `AuditTrailService` dari `R
 Pindahkan `uploadBundleDocument()`, `deleteBundleDocument()`, `getBundleDocumentForPreview()`, `resolveChecklistForBundle()`, `defaultChecklistBagianA`, serta satu sumber kebenaran `assertCanAccessUnitBundle()` & `assertCanMutateUnitBundle()` (termasuk fix null-safety #4) dari `SettlementService` ke `BundleDocumentService`. Injeksikan secara nullable `?BundleDocumentService $bundleDocumentService = null` ke `SettlementService::__construct`.
 
 **Acceptance criteria:**
-- [ ] `SettlementApiController` memanggil `BundleDocumentService` untuk upload/delete/preview dokumen bundel.
-- [ ] `SettlementService` mendelegasikan checklist & guard unit ke `BundleDocumentService` melalui constructor nullable (kompatibel dengan instansiasi langsung).
-- [ ] Tidak ada duplikasi `assertCanAccessUnitBundle()` / `assertCanMutateUnitBundle()`.
-- [ ] Seluruh kontrak JSON & status HTTP tidak berubah.
+- [x] `SettlementApiController` memanggil `BundleDocumentService` untuk upload/delete/preview dokumen bundel.
+- [x] `SettlementService` mendelegasikan checklist & guard unit ke `BundleDocumentService` melalui constructor nullable (kompatibel dengan instansiasi langsung).
+- [x] Tidak ada duplikasi `assertCanAccessUnitBundle()` / `assertCanMutateUnitBundle()`.
+- [x] Seluruh kontrak JSON & status HTTP tidak berubah.
 
 **Verification:**
-- [ ] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Settlement/BundleDocumentConfigTest.php tests/Feature/Settlement/SettlementBundlingTest.php tests/Feature/Settlement/KelurahanLpjBppTest.php --compact`
-- [ ] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/Settlement/BundleDocumentConfigTest.php tests/Feature/Settlement/SettlementBundlingTest.php tests/Feature/Settlement/KelurahanLpjBppTest.php --compact`
+- [x] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
 
 **Dependencies:** Task 4  
 **Files likely touched:**
