@@ -146,13 +146,13 @@ Tambahkan `vitest`, `happy-dom`, dan `@vue/test-utils` ke `devDependencies`, bua
 Hapus method lokal `private function ensureVerifierSkpd(Request $request)` di `MasterComplianceApiController.php` agar trait `AuthorizesVerifierSkpd` tidak tertimpa, sambil mempertahankan pesan error 403 eksisting pada 5 endpoint yang belum mengirim argumen kedua.
 
 **Acceptance criteria:**
-- [ ] Method lokal `ensureVerifierSkpd()` dihapus dari `MasterComplianceApiController.php`.
-- [ ] `storeBundleDocument()` dan `updateBundleDocument()` menampilkan pesan error custom dari trait saat diakses role non-PPK.
-- [ ] Kelima endpoint lain (`index`, `updateSetting`, `upsertTaxRate`, `upsertSbmItem`, `bundleDocuments`) tetap mengembalikan pesan `'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengubah pengaturan kepatuhan.'`.
+- [x] Method lokal `ensureVerifierSkpd()` dihapus dari `MasterComplianceApiController.php`.
+- [x] `storeBundleDocument()` dan `updateBundleDocument()` menampilkan pesan error custom dari trait saat diakses role non-PPK.
+- [x] Kelima endpoint lain (`index`, `updateSetting`, `upsertTaxRate`, `upsertSbmItem`, `bundleDocuments`) tetap mengembalikan pesan `'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengubah pengaturan kepatuhan.'`.
 
 **Verification:**
-- [ ] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/ComplianceSettingsApiTest.php --compact`
-- [ ] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
+- [x] Tests pass: `docker exec fordigis-app-sitaliti.app-1 php artisan test tests/Feature/ComplianceSettingsApiTest.php --compact`
+- [x] Lint pass: `docker exec fordigis-app-sitaliti.app-1 ./vendor/bin/pint --test`
 
 **Dependencies:** None  
 **Files likely touched:**

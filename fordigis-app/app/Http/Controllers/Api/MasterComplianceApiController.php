@@ -24,7 +24,7 @@ class MasterComplianceApiController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+        if ($forbidden = $this->ensureVerifierSkpd($request, 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengubah pengaturan kepatuhan.')) {
             return $forbidden;
         }
 
@@ -48,7 +48,7 @@ class MasterComplianceApiController extends Controller
      */
     public function updateSetting(Request $request): JsonResponse
     {
-        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+        if ($forbidden = $this->ensureVerifierSkpd($request, 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengubah pengaturan kepatuhan.')) {
             return $forbidden;
         }
 
@@ -71,7 +71,7 @@ class MasterComplianceApiController extends Controller
      */
     public function upsertTaxRate(Request $request): JsonResponse
     {
-        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+        if ($forbidden = $this->ensureVerifierSkpd($request, 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengubah pengaturan kepatuhan.')) {
             return $forbidden;
         }
 
@@ -107,7 +107,7 @@ class MasterComplianceApiController extends Controller
      */
     public function upsertSbmItem(Request $request): JsonResponse
     {
-        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+        if ($forbidden = $this->ensureVerifierSkpd($request, 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengubah pengaturan kepatuhan.')) {
             return $forbidden;
         }
 
@@ -143,7 +143,7 @@ class MasterComplianceApiController extends Controller
      */
     public function bundleDocuments(Request $request): JsonResponse
     {
-        if ($forbidden = $this->ensureVerifierSkpd($request)) {
+        if ($forbidden = $this->ensureVerifierSkpd($request, 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengubah pengaturan kepatuhan.')) {
             return $forbidden;
         }
 
@@ -281,15 +281,5 @@ class MasterComplianceApiController extends Controller
         } while ($exists);
 
         return $candidate;
-    }
-
-    private function ensureVerifierSkpd(Request $request): ?JsonResponse
-    {
-        $user = $request->user();
-        if (! $user || (! $user->isVerifierSkpdRole() && ! $user->hasAnyRole(['VERIFIKATOR', 'SEKMAT']))) {
-            return $this->errorResponse('FORBIDDEN', 'Hanya PPK Kecamatan (Verifikator / Sekmat) yang berwenang mengubah pengaturan kepatuhan.', null, 403);
-        }
-
-        return null;
     }
 }
