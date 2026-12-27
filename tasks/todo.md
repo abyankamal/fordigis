@@ -198,14 +198,14 @@ Tambahkan migrasi data idempoten untuk memindahkan sisa baris `kuitansi` berstat
 Hapus seluruh referensi `MENUNGGU_LURAH` dan counter `menunggu_lurah` dari UI serta bersihkan cabang mati `role === 'LURAH'` di `Verification/Index.vue`.
 
 **Acceptance criteria:**
-- [ ] `workflowStatus.js` tidak lagi mengekspor `MENUNGGU_LURAH` di `WORKFLOW_STATUS`, `STATUS_LABELS`, dan `STATUS_VARIANTS`.
-- [ ] `Sppd/Index.vue` tidak lagi menampilkan opsi filter *Menunggu Lurah* maupun cabang badge-nya.
-- [ ] `ReceiptDetailDrawer.vue`, `Dashboard.vue`, `Receipts/Index.vue`, dan `budgetService.js` tidak lagi mereferensikan `MENUNGGU_LURAH` / `menunggu_lurah`.
-- [ ] `Verification/Index.vue` tidak lagi memiliki cabang mati `role === 'LURAH'` pada judul/pesan modal (baris 78–90).
+- [x] `workflowStatus.js` tidak lagi mengekspor `MENUNGGU_LURAH` di `WORKFLOW_STATUS`, `STATUS_LABELS`, dan `STATUS_VARIANTS`.
+- [x] `Sppd/Index.vue` tidak lagi menampilkan opsi filter *Menunggu Lurah* maupun cabang badge-nya.
+- [x] `ReceiptDetailDrawer.vue`, `Dashboard.vue`, `Receipts/Index.vue`, dan `budgetService.js` tidak lagi mereferensikan `MENUNGGU_LURAH` / `menunggu_lurah`.
+- [x] `Verification/Index.vue` tidak lagi memiliki cabang mati `role === 'LURAH'` pada judul/pesan modal (baris 78–90).
 
 **Verification:**
-- [ ] Build succeeds: `cd fordigis-app && npm run build`
-- [ ] Tests pass: `cd fordigis-app && npm run test:js`
+- [x] Build succeeds: `cd fordigis-app && npm run build`
+- [x] Tests pass: `cd fordigis-app && npm run test:js`
 - [ ] Manual check: Dropdown status di `/sppd-report` tidak memuat *Menunggu Lurah*
 
 **Dependencies:** Task 7A  

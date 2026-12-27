@@ -306,11 +306,9 @@ function handleGatekeeperSelected(context) {
                         <span class="text-xs text-ink-muted">berkas kuitansi</span>
                     </div>
                     <p class="text-xs text-ink-muted mt-2 tabular-nums">
-                        <template v-if="dashboardData.queue_counts?.menunggu_pptk || dashboardData.queue_counts?.menunggu_lurah || dashboardData.summary.active_revisions_count">
+                        <template v-if="dashboardData.queue_counts?.menunggu_pptk || dashboardData.summary.active_revisions_count">
                             <span v-if="dashboardData.queue_counts?.menunggu_pptk">{{ dashboardData.queue_counts.menunggu_pptk }} PPTK</span>
-                            <span v-if="dashboardData.queue_counts?.menunggu_pptk && (dashboardData.queue_counts?.menunggu_lurah || dashboardData.summary.active_revisions_count)"> · </span>
-                            <span v-if="dashboardData.queue_counts?.menunggu_lurah">{{ dashboardData.queue_counts.menunggu_lurah }} Lurah</span>
-                            <span v-if="dashboardData.queue_counts?.menunggu_lurah && dashboardData.summary.active_revisions_count"> · </span>
+                            <span v-if="dashboardData.queue_counts?.menunggu_pptk && dashboardData.summary.active_revisions_count"> · </span>
                             <span v-if="dashboardData.summary.active_revisions_count" class="text-semantic-warning-strong">{{ dashboardData.summary.active_revisions_count }} revisi</span>
                         </template>
                         <template v-else>

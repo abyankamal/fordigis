@@ -555,7 +555,7 @@ async function openRejectModal() {
                                     ['BPP', 'PPTK_KEC'].includes(userRole)
                                     && canMutateReceipt
                                     && Number(receipt.user_id) === Number(currentUser?.id)
-                                    && (['MENUNGGU_PPTK', 'MENUNGGU_LURAH'].includes(receipt.status) || (receipt.status === 'MENUNGGU_VERIFIKASI' && !receipt.tenggat_sla))
+                                    && (receipt.status === 'MENUNGGU_PPTK' || (receipt.status === 'MENUNGGU_VERIFIKASI' && !receipt.tenggat_sla))
                                 "
                                 @click="openActionModal('RECALL_DRAFT')"
                                 variant="danger"

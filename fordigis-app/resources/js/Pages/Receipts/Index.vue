@@ -27,7 +27,6 @@ const props = defineProps({
             semua: 0,
             draft: 0,
             menunggu_pptk: 0,
-            menunggu_lurah: 0,
             menunggu_verifikasi: 0,
             revisi_minor: 0,
             siap_bundel: 0,

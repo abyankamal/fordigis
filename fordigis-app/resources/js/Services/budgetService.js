@@ -18,7 +18,6 @@ export const budgetService = {
             summary: data.summary || data,
             queue_counts: data.queue_counts || data.summary?.queue_counts || {
                 menunggu_pptk: data.pending_pptk_count || 0,
-                menunggu_lurah: data.pending_lurah_count || 0,
                 menunggu_verifikasi: data.pending_verification_count || 0,
                 revisi_minor: 0,
                 revisi_mayor: 0,

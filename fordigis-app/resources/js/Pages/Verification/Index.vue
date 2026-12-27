@@ -74,18 +74,10 @@ async function openAuthModal(item, role, action) {
     const isReject = action === 'REJECT';
 
     await confirm({
-        title: isReject
-            ? role === 'LURAH'
-                ? 'Tolak Kuitansi (Lurah)?'
-                : 'Tolak Kuitansi (PPTK)?'
-            : role === 'LURAH'
-              ? 'Otorisasi Kuitansi (Lurah)?'
-              : 'Setujui Kuitansi (PPTK)?',
+        title: isReject ? 'Tolak Kuitansi (PPTK)?' : 'Setujui Kuitansi (PPTK)?',
         message: isReject
             ? 'Kuitansi akan dikembalikan ke draf Operator dan pagu anggaran kas dipulihkan.'
-            : role === 'LURAH'
-              ? 'Kuitansi akan diotorisasi dan diteruskan ke Tim Verifikator Kecamatan.'
-              : 'Kuitansi akan disetujui dan diteruskan ke tahapan selanjutnya.',
+            : 'Kuitansi akan disetujui dan diteruskan ke tahapan selanjutnya.',
         details: (item.nomor_kuitansi || item.id) ? `No. Kuitansi: ${item.nomor_kuitansi || item.id}` : '',
         variant: isReject ? 'danger' : 'primary',
         confirmText: isReject ? 'Tolak & Kembalikan' : 'Ya, Lanjutkan',
