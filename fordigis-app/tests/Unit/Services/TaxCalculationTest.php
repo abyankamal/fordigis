@@ -3,12 +3,19 @@
 namespace Tests\Unit\Services;
 
 use App\Contracts\TaxCalculationServiceInterface;
+use App\Http\Controllers\Api\MasterDataApiController;
 use App\Models\AnggaranRekening;
+use App\Models\MasterChecklistItem;
 use App\Models\MasterTarifPajak;
+use App\Services\ReceiptService;
+use App\Services\VerificationService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class TaxCalculationTest extends TestCase
 {
+    use RefreshDatabase;
+
     private TaxCalculationServiceInterface $service;
 
     protected function setUp(): void
@@ -428,5 +435,29 @@ class TaxCalculationTest extends TestCase
         $res = $this->service->calculateTax('', 3000000.0, ['has_npwp' => true]);
         $this->assertEquals(0.0, $res['total_pajak']);
         $this->assertEquals(3000000.0, $res['nilai_neto']);
+
+        // MasterDataApiController::checklist('') tidak mengembalikan checklist B.1
+        MasterChecklistItem::create([
+            'kategori_belanja' => 'B.1',
+            'kode_item' => 'DOC_B1_TEST',
+            'nama_item' => 'Test Item B.1',
+            'is_required' => true,
+            'is_active' => true,
+            'urutan' => 1,
+        ]);
+        $checklistResponse = app(MasterDataApiController::class)->checklist('');
+        $this->assertSame([], $checklistResponse->getData(true)['data']);
+
+        // VerificationService::normalizeChecklistCategory('') tetap kosong (bukan B.1)
+        $verifService = app(VerificationService::class);
+        $verifMethod = new \ReflectionMethod($verifService, 'normalizeChecklistCategory');
+        $this->assertSame('', $verifMethod->invoke($verifService, ''));
+
+        // ReceiptService::resolveCukupKuitansiFlag() tetap menolak kategori kosong
+        $receiptService = app(ReceiptService::class);
+        $flagMethod = new \ReflectionMethod($receiptService, 'resolveCukupKuitansiFlag');
+        $emptyRekening = new AnggaranRekening(['kategori_belanja' => '']);
+        $this->expectException(\InvalidArgumentException::class);
+        $flagMethod->invoke($receiptService, $emptyRekening, ['is_cukup_kuitansi' => true]);
     }
 }

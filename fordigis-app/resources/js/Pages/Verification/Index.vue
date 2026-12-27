@@ -69,7 +69,7 @@ const filterTabs = computed(() => {
     return items;
 });
 
-async function openAuthModal(item, role, action) {
+async function openAuthModal(item, action) {
     const targetId = item.kuitansi_id || item.id;
     const isReject = action === 'REJECT';
 
@@ -209,7 +209,7 @@ async function openAuthModal(item, role, action) {
                                     <template v-if="item.status === 'MENUNGGU_PPTK' && ['PPTK_KEC', 'PPTK_KEL'].includes(userRole)">
                                         <button
                                             type="button"
-                                            @click="openAuthModal(item, 'PPTK', 'APPROVE')"
+                                            @click="openAuthModal(item, 'APPROVE')"
                                             class="min-h-[44px] inline-flex items-center gap-1 px-3 rounded-lg text-xs font-semibold bg-semantic-success text-white hover:bg-semantic-success-hover focus-visible:ring-2 focus-visible:ring-semantic-success"
                                         >
                                             <Check class="w-3.5 h-3.5" :stroke-width="1.5" />
@@ -217,7 +217,7 @@ async function openAuthModal(item, role, action) {
                                         </button>
                                         <button
                                             type="button"
-                                            @click="openAuthModal(item, 'PPTK', 'REJECT')"
+                                            @click="openAuthModal(item, 'REJECT')"
                                             class="min-h-[44px] inline-flex items-center gap-1 px-3 rounded-lg text-xs font-semibold bg-semantic-danger text-white hover:bg-semantic-danger-hover focus-visible:ring-2 focus-visible:ring-semantic-danger"
                                         >
                                             <X class="w-3.5 h-3.5" :stroke-width="1.5" />
@@ -306,7 +306,7 @@ async function openAuthModal(item, role, action) {
                                             <button
                                                 v-if="['PPTK_KEC', 'PPTK_KEL'].includes(userRole)"
                                                 type="button"
-                                                @click="openAuthModal(item, 'PPTK', 'APPROVE')"
+                                                @click="openAuthModal(item, 'APPROVE')"
                                                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-semantic-success text-white hover:bg-semantic-success-hover shadow-subtle focus-visible:ring-2 focus-visible:ring-semantic-success"
                                                 title="Setujui dan teruskan ke tahapan berikutnya"
                                             >
@@ -316,7 +316,7 @@ async function openAuthModal(item, role, action) {
                                             <button
                                                 v-if="['PPTK_KEC', 'PPTK_KEL'].includes(userRole)"
                                                 type="button"
-                                                @click="openAuthModal(item, 'PPTK', 'REJECT')"
+                                                @click="openAuthModal(item, 'REJECT')"
                                                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-semantic-danger text-white hover:bg-semantic-danger-hover shadow-subtle focus-visible:ring-2 focus-visible:ring-semantic-danger"
                                                 title="Tolak dan pulihkan pagu kas"
                                             >

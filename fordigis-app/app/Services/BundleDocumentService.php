@@ -245,6 +245,20 @@ class BundleDocumentService
     }
 
     /**
+     * Memuat seluruh konfigurasi dokumen bundel terkelompok per jenis_bundel untuk mencegah N+1.
+     *
+     * @return Collection<string, Collection<int, MasterDokumenBundel>>
+     */
+    public function preloadConfigsByJenis(): Collection
+    {
+        return MasterDokumenBundel::query()
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('jenis_bundel');
+    }
+
+    /**
      * Meresolve checklist dokumen bundel: live untuk DRAFT/MENUNGGU_PPK, snapshot untuk DISETUJUI_PPK/SYNCED_SIPD.
      *
      * @return array<int, array<string, mixed>>

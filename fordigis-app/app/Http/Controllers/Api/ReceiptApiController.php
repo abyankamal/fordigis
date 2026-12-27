@@ -383,24 +383,6 @@ class ReceiptApiController extends Controller
             if ($user && $targetRekening && ! $user->canInputRekening($targetRekening)) {
                 return $this->errorResponse('FORBIDDEN', 'Anda tidak berwenang memindahkan kuitansi ke rekening unit kerja lain.', null, 403);
             }
-
-            if ($targetRekening && (int) $targetRekening->unit_kerja_id !== (int) $kuitansi->unit_kerja_id) {
-                $kuitansi->loadMissing(['unitKerja', 'rekening']);
-                try {
-                    $this->receiptService->assertValidCrossUnitRekening(
-                        (int) $kuitansi->unit_kerja_id,
-                        $targetRekening,
-                        $kuitansi->rekening
-                    );
-                } catch (ValidationException $e) {
-                    return $this->errorResponse(
-                        'INVALID_REKENING_CROSS_UNIT',
-                        $e->getMessage(),
-                        $e->errors(),
-                        422
-                    );
-                }
-            }
         }
 
         $attachments = $this->extractAttachmentsFromRequest($request);

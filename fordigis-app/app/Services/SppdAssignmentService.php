@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Requests\StoreSppdAssignmentRequest;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\SppdAssignment;
@@ -494,7 +495,7 @@ class SppdAssignmentService
                     continue;
                 }
                 $totalBiaya = bcadd($totalBiaya, (string) $biaya->nominal, 2);
-                if (bccomp($totalBiaya, '9999999999999.99', 2) === 1) {
+                if (bccomp($totalBiaya, StoreSppdAssignmentRequest::MAX_DECIMAL_15_2, 2) === 1) {
                     throw ValidationException::withMessages([
                         'peserta' => ['Total seluruh rincian biaya perjalanan dinas melebihi batas maksimum sistem (Rp 9.999.999.999.999,99).'],
                     ]);

@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Contracts\BudgetReservationServiceInterface;
 use App\Models\Kuitansi;
-use App\Models\MasterDokumenBundel;
 use App\Models\PengajuanSpj;
 use App\Models\PengajuanSpjItem;
 use App\Models\PengaturanKepatuhan;
@@ -588,11 +587,7 @@ class SettlementService
 
         $limit = min(max((int) ($filters['limit'] ?? 100), 1), 250);
         $bundles = $query->limit($limit)->get();
-        $preloadedConfigs = MasterDokumenBundel::query()
-            ->orderBy('urutan')
-            ->orderBy('id')
-            ->get()
-            ->groupBy('jenis_bundel');
+        $preloadedConfigs = $this->bundleDocumentService->preloadConfigsByJenis();
 
         return $bundles->map(function (PengajuanSpj $b) use ($preloadedConfigs) {
             return [
