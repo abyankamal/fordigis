@@ -28,10 +28,15 @@ class RakImporterService
      *     errors: array<int, string>
      * }
      */
-    public function importFromFile(string $filePath, int $tahunAnggaran = 2026): array
+    public function importFromFile(string $filePath, ?int $tahunAnggaran = null): array
     {
         if (! file_exists($filePath)) {
             throw new InvalidArgumentException("File RAK tidak ditemukan di: {$filePath}");
+        }
+
+        $tahunAnggaran ??= (int) date('Y');
+        if ($tahunAnggaran < 2020 || $tahunAnggaran > 2100) {
+            throw new InvalidArgumentException("Tahun anggaran tidak valid: {$tahunAnggaran}. Harus antara 2020 dan 2100.");
         }
 
         $parsedUnits = $this->parseXlsxFile($filePath);
@@ -41,7 +46,7 @@ class RakImporterService
         $totalRekening = 0;
         $totalPaguTahunan = 0.0;
 
-        DB::transaction(function () use ($parsedUnits, &$totalSubkegiatan, &$totalRekening, &$totalPaguTahunan) {
+        DB::transaction(function () use ($parsedUnits, $tahunAnggaran, &$totalSubkegiatan, &$totalRekening, &$totalPaguTahunan) {
             foreach ($parsedUnits as $unitData) {
                 $kodeUnit = $unitData['kode_unit'];
                 $namaUnit = $unitData['nama_unit'];
@@ -65,7 +70,7 @@ class RakImporterService
                     $seenAccountKeys = [];
                     foreach ($subkeg['accounts'] as $acc) {
                         $kodeRekening = $acc['kode'];
-                        $dedupKey = "{$unitKerja->id}|{$kodeSubkeg}|{$kodeRekening}";
+                        $dedupKey = "{$tahunAnggaran}|{$unitKerja->id}|{$kodeSubkeg}|{$kodeRekening}";
                         if (isset($seenAccountKeys[$dedupKey])) {
                             throw new InvalidArgumentException("Terdapat baris rekening duplikat pada file RAK: {$kodeRekening} ({$kodeSubkeg}).");
                         }
@@ -100,7 +105,8 @@ class RakImporterService
 
                         $kategori = $this->determineCategory($kodeRekening, $namaRekening);
 
-                        $rekeningModel = AnggaranRekening::where('unit_kerja_id', $unitKerja->id)
+                        $rekeningModel = AnggaranRekening::where('tahun_anggaran', $tahunAnggaran)
+                            ->where('unit_kerja_id', $unitKerja->id)
                             ->where('kode_sub_kegiatan', $kodeSubkeg)
                             ->where('kode_rekening', $kodeRekening)
                             ->lockForUpdate()
@@ -116,6 +122,7 @@ class RakImporterService
                             ]);
                         } else {
                             $rekeningModel = AnggaranRekening::create([
+                                'tahun_anggaran' => $tahunAnggaran,
                                 'unit_kerja_id' => $unitKerja->id,
                                 'kode_sub_kegiatan' => $kodeSubkeg,
                                 'kode_rekening' => $kodeRekening,

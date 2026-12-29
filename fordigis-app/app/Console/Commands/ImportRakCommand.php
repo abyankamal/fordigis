@@ -14,7 +14,7 @@ class ImportRakCommand extends Command
      */
     protected $signature = 'sitaliti:import-rak 
                             {file? : Path file Excel RAK (.xlsx)} 
-                            {--tahun=2026 : Tahun Anggaran RAK}';
+                            {--tahun= : Tahun Anggaran RAK (default tahun berjalan)}';
 
     /**
      * The console command description.
@@ -29,10 +29,13 @@ class ImportRakCommand extends Command
     public function handle(RakImporterService $importer): int
     {
         $fileArg = $this->argument('file');
-        $tahun = (int) $this->option('tahun');
+        $tahunOption = $this->option('tahun');
+        $tahun = ($tahunOption !== null && $tahunOption !== '') ? (int) $tahunOption : (int) date('Y');
 
-        if ($tahun !== (int) date('Y')) {
-            $this->warn("Catatan: parameter --tahun={$tahun} hanya informasional; tabel anggaran_rekening saat ini menyimpan satu tahun anggaran aktif.");
+        if ($tahun < 2020 || $tahun > 2100) {
+            $this->error("Tahun anggaran tidak valid: {$tahun}. Harus antara 2020 dan 2100.");
+
+            return self::FAILURE;
         }
 
         if (! $fileArg) {

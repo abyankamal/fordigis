@@ -40,6 +40,10 @@ class RekeningManagementApiController extends Controller
             $query->where('unit_kerja_id', (int) $request->input('unit_kerja_id'));
         }
 
+        if ($request->filled('tahun_anggaran')) {
+            $query->where('tahun_anggaran', (int) $request->input('tahun_anggaran'));
+        }
+
         if ($request->filled('q')) {
             $keyword = '%'.trim((string) $request->input('q')).'%';
             $query->where(function ($q) use ($keyword) {
@@ -69,13 +73,17 @@ class RekeningManagementApiController extends Controller
         $scopedUnitId = $this->resolveAuthorizedUnitId($request);
 
         $query = AnggaranRekening::query()
-            ->select('unit_kerja_id', 'kode_sub_kegiatan', 'nama_sub_kegiatan')
+            ->select('unit_kerja_id', 'tahun_anggaran', 'kode_sub_kegiatan', 'nama_sub_kegiatan')
             ->distinct();
 
         if ($scopedUnitId !== null) {
             $query->where('unit_kerja_id', $scopedUnitId);
         } elseif ($request->filled('unit_kerja_id')) {
             $query->where('unit_kerja_id', (int) $request->input('unit_kerja_id'));
+        }
+
+        if ($request->filled('tahun_anggaran')) {
+            $query->where('tahun_anggaran', (int) $request->input('tahun_anggaran'));
         }
 
         $items = $query->orderBy('kode_sub_kegiatan')->get();
@@ -92,6 +100,7 @@ class RekeningManagementApiController extends Controller
 
         $validated = $request->validate([
             'unit_kerja_id' => ['bail', 'required', 'integer', Rule::exists('master_unit_kerja', 'id')->where('is_active', true)],
+            'tahun_anggaran' => ['nullable', 'integer', 'between:2020,2100'],
             'kode_sub_kegiatan' => ['required', 'string', 'max:50', 'regex:/^7\.01(\.\d+){4}$/'],
             'nama_sub_kegiatan' => ['required', 'string', 'max:255'],
             'kode_rekening' => ['required', 'string', 'max:50', 'regex:/^5(\.\d+){5}$/'],
@@ -187,6 +196,7 @@ class RekeningManagementApiController extends Controller
         return [
             'id' => $r->id,
             'unit_kerja_id' => $r->unit_kerja_id,
+            'tahun_anggaran' => (int) $r->tahun_anggaran,
             'unit_kerja' => $r->unitKerja ? [
                 'id' => $r->unitKerja->id,
                 'kode_unit' => $r->unitKerja->kode_unit,

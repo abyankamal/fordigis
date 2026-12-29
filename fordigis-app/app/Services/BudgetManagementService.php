@@ -77,30 +77,43 @@ class BudgetManagementService
         $total = round(array_sum($alokasi), 2);
 
         $unitKerjaId = (int) $data['unit_kerja_id'];
+        $tahunAnggaran = isset($data['tahun_anggaran']) && $data['tahun_anggaran'] !== ''
+            ? (int) $data['tahun_anggaran']
+            : (int) date('Y');
+
+        if ($tahunAnggaran < 2020 || $tahunAnggaran > 2100) {
+            throw ValidationException::withMessages([
+                'tahun_anggaran' => ['Tahun anggaran harus antara 2020 dan 2100.'],
+            ]);
+        }
+
         $kodeSubkegiatan = trim((string) $data['kode_sub_kegiatan']);
         $kodeRekening = trim((string) $data['kode_rekening']);
 
-        $exists = AnggaranRekening::where('unit_kerja_id', $unitKerjaId)
+        $exists = AnggaranRekening::where('tahun_anggaran', $tahunAnggaran)
+            ->where('unit_kerja_id', $unitKerjaId)
             ->where('kode_sub_kegiatan', $kodeSubkegiatan)
             ->where('kode_rekening', $kodeRekening)
             ->exists();
 
         if ($exists) {
             throw ValidationException::withMessages([
-                'kode_rekening' => ["Kode rekening {$kodeRekening} sudah terdaftar pada subkegiatan {$kodeSubkegiatan}."],
+                'kode_rekening' => ["Kode rekening {$kodeRekening} sudah terdaftar pada subkegiatan {$kodeSubkegiatan} tahun {$tahunAnggaran}."],
             ]);
         }
 
         $namaSubkegiatan = $this->resolveSubkegiatanName(
             $unitKerjaId,
+            $tahunAnggaran,
             $kodeSubkegiatan,
             trim((string) $data['nama_sub_kegiatan'])
         );
 
         try {
-            return DB::transaction(function () use ($data, $unitKerjaId, $kodeSubkegiatan, $namaSubkegiatan, $kodeRekening, $alokasi, $total, $actor, $ipAddress) {
+            return DB::transaction(function () use ($data, $unitKerjaId, $tahunAnggaran, $kodeSubkegiatan, $namaSubkegiatan, $kodeRekening, $alokasi, $total, $actor, $ipAddress) {
                 $rekening = AnggaranRekening::create([
                     'unit_kerja_id' => $unitKerjaId,
+                    'tahun_anggaran' => $tahunAnggaran,
                     'kode_sub_kegiatan' => $kodeSubkegiatan,
                     'nama_sub_kegiatan' => $namaSubkegiatan,
                     'kode_rekening' => $kodeRekening,
@@ -258,9 +271,10 @@ class BudgetManagementService
         return $rounded;
     }
 
-    private function resolveSubkegiatanName(int $unitKerjaId, string $kodeSubkegiatan, string $fallback): string
+    private function resolveSubkegiatanName(int $unitKerjaId, int $tahunAnggaran, string $kodeSubkegiatan, string $fallback): string
     {
-        $sameUnit = AnggaranRekening::where('unit_kerja_id', $unitKerjaId)
+        $sameUnit = AnggaranRekening::where('tahun_anggaran', $tahunAnggaran)
+            ->where('unit_kerja_id', $unitKerjaId)
             ->where('kode_sub_kegiatan', $kodeSubkegiatan)
             ->whereNotNull('nama_sub_kegiatan')
             ->where('nama_sub_kegiatan', '!=', '')
@@ -270,7 +284,8 @@ class BudgetManagementService
             return $sameUnit;
         }
 
-        $otherUnit = AnggaranRekening::where('kode_sub_kegiatan', $kodeSubkegiatan)
+        $otherUnit = AnggaranRekening::where('tahun_anggaran', $tahunAnggaran)
+            ->where('kode_sub_kegiatan', $kodeSubkegiatan)
             ->whereNotNull('nama_sub_kegiatan')
             ->where('nama_sub_kegiatan', '!=', '')
             ->value('nama_sub_kegiatan');
