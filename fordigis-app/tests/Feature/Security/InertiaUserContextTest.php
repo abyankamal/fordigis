@@ -159,7 +159,7 @@ class InertiaUserContextTest extends TestCase
             ->where('auth.user.is_skpd_wide', true)
             ->where('auth.user.is_read_only', false)
             ->where('auth.user.can_input_cross_unit', true)
-            ->where('auth.user.can_auto_finalize_receipt', true)
+            ->where('auth.user.can_auto_finalize_receipt', false)
         );
     }
 }

@@ -182,7 +182,7 @@ class RbacNoOperatorWorkflowTest extends TestCase
         $this->assertNull($draftBp->qr_token);
     }
 
-    public function test_kasubag_keuangan_can_input_cross_unit_and_auto_finalizes(): void
+    public function test_kasubag_keuangan_can_input_cross_unit_and_submits_to_verification_with_recall(): void
     {
         $this->actingAs($this->kasubag)
             ->postJson('/api/v1/receipts', $this->receiptPayload($this->rekKelurahanB->id, 'KW-KS-CROSS'))
@@ -192,11 +192,17 @@ class RbacNoOperatorWorkflowTest extends TestCase
         $this->actingAs($this->kasubag)
             ->postJson("/api/v1/receipts/{$draftCross->id}/submit")
             ->assertStatus(200)
-            ->assertJsonPath('data.status', 'LOLOS_VERIFIKASI');
+            ->assertJsonPath('data.status', 'MENUNGGU_VERIFIKASI');
 
         $draftCross->refresh();
-        $this->assertEquals($this->kasubag->id, $draftCross->verifikator_id);
-        $this->assertNotNull($draftCross->qr_token);
+        $this->assertNull($draftCross->verifikator_id);
+        $this->assertNull($draftCross->qr_token);
+
+        // Kasubag tetap dapat menarik kembali draft miliknya sendiri sebelum diverifikasi pejabat lain
+        $this->actingAs($this->kasubag)
+            ->postJson("/api/v1/receipts/{$draftCross->id}/recall", ['alasan' => 'Perlu perbaikan uraian'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'DRAFT');
     }
 
     public function test_both_bp_and_kasubag_can_verify_bpp_kelurahan_with_first_come_first_served(): void

@@ -7,7 +7,6 @@ use App\Exceptions\ForbiddenActionException;
 use App\Models\Kuitansi;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class ReceiptWorkflowService
@@ -96,39 +95,6 @@ class ReceiptWorkflowService
                 $kuitansi->bulan_anggaran,
                 (float) $kuitansi->nominal_bruto
             );
-
-            if ($actor?->canAutoFinalizeReceipt()) {
-                $qrToken = $kuitansi->qr_token ?: Str::uuid()->toString();
-
-                $kuitansi->update([
-                    'status' => 'LOLOS_VERIFIKASI',
-                    'tanggal_submit' => now(),
-                    'pptk_user_id' => $statusLama === 'REVISI_MAYOR' ? null : $kuitansi->pptk_user_id,
-                    'tanggal_pptk_approve' => $statusLama === 'REVISI_MAYOR' ? null : $kuitansi->tanggal_pptk_approve,
-                    'catatan_pptk' => $statusLama === 'REVISI_MAYOR' ? null : $kuitansi->catatan_pptk,
-                    'verifikator_id' => $actor->id,
-                    'tanggal_verifikasi' => now(),
-                    'catatan_verifikasi' => 'Difinalisasi otomatis saat pengajuan oleh pejabat berwenang.',
-                    'qr_token' => $qrToken,
-                    'tenggat_sla' => null,
-                ]);
-
-                $this->auditTrailService->log(
-                    $kuitansi,
-                    'AUTO_FINALIZED',
-                    $statusLama,
-                    'LOLOS_VERIFIKASI',
-                    'Kuitansi diajukan dan langsung difinalisasi (LOLOS_VERIFIKASI)',
-                    $actor,
-                    [
-                        'pagu_dikunci' => (float) $kuitansi->nominal_bruto,
-                        'bulan_anggaran' => $kuitansi->bulan_anggaran,
-                        'qr_token' => $qrToken,
-                    ]
-                );
-
-                return $kuitansi;
-            }
 
             $isDirectToVerification = (bool) $actor?->canSubmitDirectToVerification();
             $targetStatus = $isDirectToVerification ? 'MENUNGGU_VERIFIKASI' : 'MENUNGGU_PPTK';

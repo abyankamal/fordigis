@@ -548,7 +548,7 @@ async function openRejectModal() {
                             <!-- Aksi BPP / PPTK: Self-Recall ke DRAFT jika belum masuk siklus SLA Revisi Minor -->
                             <GovButton
                                 v-if="
-                                    ['BPP', 'PPTK_KEC'].includes(userRole)
+                                    ['BPP', 'PPTK_KEC', 'VERIFIKATOR', 'SEKMAT'].includes(userRole)
                                     && canMutateReceipt
                                     && Number(receipt.user_id) === Number(currentUser?.id)
                                     && (receipt.status === 'MENUNGGU_PPTK' || (receipt.status === 'MENUNGGU_VERIFIKASI' && !receipt.tenggat_sla))

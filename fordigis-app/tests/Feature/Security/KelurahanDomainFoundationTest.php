@@ -381,7 +381,7 @@ class KelurahanDomainFoundationTest extends TestCase
         $this->assertTrue($sekmat->canDeleteReceipt($kuitansi));
         $this->assertTrue($sekmat->canInputRekening($rekening));
         $this->assertTrue($sekmat->canVerifyReceipt());
-        $this->assertTrue($sekmat->canAutoFinalizeReceipt());
+        $this->assertFalse($sekmat->canAutoFinalizeReceipt());
 
         $bp = User::factory()->create([
             'role' => 'BP',

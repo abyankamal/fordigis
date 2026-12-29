@@ -63,6 +63,7 @@ class User extends Authenticatable
             'kuitansi.edit',
             'kuitansi.delete',
             'kuitansi.submit_pptk',
+            'kuitansi.recall',
             'verification.queue',
             'verification.audit',
             'verification.process_action',
@@ -311,7 +312,7 @@ class User extends Authenticatable
      */
     public function canAutoFinalizeReceipt(): bool
     {
-        return $this->isVerifierSkpdRole();
+        return false;
     }
 
     /**
@@ -319,7 +320,7 @@ class User extends Authenticatable
      */
     public function canSubmitDirectToVerification(): bool
     {
-        return in_array($this->role, ['PPTK_KEC', 'BP'], true);
+        return in_array($this->role, ['PPTK_KEC', 'BP', 'VERIFIKATOR', 'SEKMAT'], true);
     }
 
     /**
