@@ -45,7 +45,13 @@ const canMutateReceipt = computed(() => {
 
 const canDeleteReceipt = computed(() => Boolean(receipt.value?.can_delete));
 
-const canVerifyReceipt = computed(() => ['BP', 'VERIFIKATOR', 'SEKMAT'].includes(userRole.value));
+const canVerifyReceipt = computed(() => {
+    if (['VERIFIKATOR', 'SEKMAT'].includes(userRole.value)) return true;
+    if (userRole.value === 'BP') {
+        return receipt.value?.unit_kerja?.tipe === 'KELURAHAN';
+    }
+    return false;
+});
 
 const receipt = ref(null);
 const isLoading = ref(false);

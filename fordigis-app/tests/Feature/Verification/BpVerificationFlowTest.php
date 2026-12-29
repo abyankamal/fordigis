@@ -232,6 +232,34 @@ class BpVerificationFlowTest extends TestCase
             ->assertJsonPath('data.new_status', 'LOLOS_VERIFIKASI');
     }
 
+    public function test_bp_cannot_see_open_or_verify_kecamatan_receipt(): void
+    {
+        $pptkKec = User::factory()->create([
+            'unit_kerja_id' => $this->kecamatan->id,
+            'role' => 'PPTK_KEC',
+        ]);
+        $kecReceipt = $this->createDraftWithAttachment($pptkKec, $this->rekKecamatan, 'KW-KEC-ONLY-01');
+        $kecReceipt->update(['status' => 'MENUNGGU_VERIFIKASI']);
+
+        // 1. Tidak muncul di antrean verifikasi BP
+        $queueRes = $this->actingAs($this->bp)->getJson('/api/v1/verification/queue')->assertOk();
+        $ids = collect($queueRes->json('data'))->pluck('kuitansi_id')->all();
+        $this->assertNotContains($kecReceipt->id, $ids);
+
+        // 2. Ditolak 403 saat membuka workspace verifikasi
+        $this->actingAs($this->bp)->get("/verification/{$kecReceipt->id}/workspace")->assertStatus(403);
+
+        // 3. Ditolak 403 saat mencoba memproses verifikasi
+        $this->actingAs($this->bp)
+            ->postJson("/api/v1/verification/{$kecReceipt->id}/action", [
+                'action' => 'VERIFIED',
+                'notes' => 'Tidak boleh',
+                'checklist_results' => $this->requiredChecklistPayload(),
+            ])
+            ->assertStatus(403)
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+    }
+
     public function test_auto_check_rejects_invalid_nominal_or_tax_before_reserving_budget(): void
     {
         $workflowService = app(ReceiptWorkflowService::class);

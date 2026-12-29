@@ -136,9 +136,14 @@ class ReceiptWebController extends Controller
      */
     public function verificationWorkspace(Request $request, string|int $id): Response
     {
-        $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($id);
-        if (! $request->user()->canAccessReceipt($kuitansi)) {
+        $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($id, ['unitKerja']);
+        $user = $request->user();
+        if (! $user->canAccessReceipt($kuitansi)) {
             abort(403, 'Anda tidak memiliki hak akses untuk membuka ruang verifikasi kuitansi ini.');
+        }
+
+        if ($user->role === 'BP' && ! $user->isVerifierSkpdRole() && $kuitansi->unitKerja?->tipe !== 'KELURAHAN') {
+            abort(403, 'BP Kecamatan hanya berwenang memverifikasi kuitansi milik unit Kelurahan.');
         }
 
         return Inertia::render('Verification/Workspace', ['id' => $kuitansi->id]);

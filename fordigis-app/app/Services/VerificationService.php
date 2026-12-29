@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\BudgetReservationServiceInterface;
+use App\Exceptions\ForbiddenActionException;
 use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\KuitansiVerifikasiChecklist;
@@ -78,6 +79,10 @@ class VerificationService
                 $unitId !== false
                     ? $query->where('unit_kerja_id', $unitId)
                     : $query->whereRaw('1 = 0');
+            }
+
+            if ($user->role === 'BP' && ! $user->isVerifierSkpdRole()) {
+                $query->whereHas('unitKerja', fn (Builder $q) => $q->where('tipe', 'KELURAHAN'));
             }
 
             if ($user->isPptkRole() || in_array($role, ['PPTK_KEC', 'PPTK_KEL'], true)) {
@@ -247,10 +252,15 @@ class VerificationService
         $checklistResults = $payload['checklist_results'] ?? [];
 
         return DB::transaction(function () use ($kuitansiId, $action, $notes, $checklistResults, $verifierUserId) {
-            $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($kuitansiId, lockForUpdate: true);
+            $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($kuitansiId, ['unitKerja'], lockForUpdate: true);
 
             if ((string) $kuitansi->user_id === (string) $verifierUserId) {
                 throw new InvalidArgumentException('Pembuat kuitansi tidak diperbolehkan memverifikasi kuitansinya sendiri.');
+            }
+
+            $verifierUser = User::find($verifierUserId);
+            if ($verifierUser && $verifierUser->role === 'BP' && ! $verifierUser->isVerifierSkpdRole() && $kuitansi->unitKerja?->tipe !== 'KELURAHAN') {
+                throw new ForbiddenActionException('BP Kecamatan hanya berwenang memverifikasi kuitansi milik unit Kelurahan.');
             }
 
             // Anti-bypass guard: Kuitansi harus disetujui PPTK terlebih dahulu sebelum diverifikasi
@@ -263,7 +273,6 @@ class VerificationService
             }
 
             $statusLama = $kuitansi->status;
-            $verifierUser = User::find($verifierUserId);
             $kategori = $this->normalizeChecklistCategory($kuitansi->rekening?->kategori_belanja ?? 'B.1');
             $activeItems = MasterChecklistItem::where('kategori_belanja', $kategori)
                 ->where('is_active', true)

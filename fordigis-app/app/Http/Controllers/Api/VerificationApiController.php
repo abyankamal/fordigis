@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\ForbiddenActionException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponseTrait;
 use App\Models\Kuitansi;
@@ -135,6 +136,13 @@ class VerificationApiController extends Controller
                 $e->getMessage(),
                 $e->errors(),
                 422
+            );
+        } catch (ForbiddenActionException $e) {
+            return $this->errorResponse(
+                'FORBIDDEN',
+                $e->getMessage(),
+                null,
+                403
             );
         } catch (InvalidArgumentException $e) {
             return $this->errorResponse(
