@@ -19,6 +19,7 @@ class AnggaranRekening extends Model
      */
     protected $fillable = [
         'unit_kerja_id',
+        'tahun_anggaran',
         'kode_sub_kegiatan',
         'nama_sub_kegiatan',
         'kode_rekening',
@@ -35,6 +36,7 @@ class AnggaranRekening extends Model
     protected function casts(): array
     {
         return [
+            'tahun_anggaran' => 'integer',
             'pagu_murni' => 'decimal:2',
             'pagu_perubahan' => 'decimal:2',
             'is_leaf' => 'boolean',
