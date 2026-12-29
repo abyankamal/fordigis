@@ -245,6 +245,7 @@ class ReceiptLifecycleEndToEndTest extends TestCase
             ->postJson('/api/v1/bundles', [
                 'kuitansi_ids' => [$kuitansi->id],
                 'jenis_bundel' => 'SPP_GU',
+                'tahun_anggaran' => 2026,
             ]);
         $bundleRes->assertStatus(201);
         $bundleId = $bundleRes->json('data.id');
@@ -403,6 +404,7 @@ class ReceiptLifecycleEndToEndTest extends TestCase
             ->postJson('/api/v1/bundles', [
                 'kuitansi_ids' => [$kuitansi->id],
                 'jenis_bundel' => 'SPP_GU',
+                'tahun_anggaran' => 2026,
             ])
             ->assertStatus(201);
 

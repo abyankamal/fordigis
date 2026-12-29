@@ -103,15 +103,16 @@ class SettlementService
 
                     $receipts = ($numericIds === [] && $nomorList === [])
                         ? collect()
-                        : Kuitansi::where(function ($q) use ($numericIds, $nomorList) {
-                            if ($numericIds !== []) {
-                                $q->whereIn('id', $numericIds);
-                            }
-                            if ($nomorList !== []) {
-                                $method = $numericIds !== [] ? 'orWhereIn' : 'whereIn';
-                                $q->{$method}('nomor_kuitansi', $nomorList);
-                            }
-                        })
+                        : Kuitansi::with('rekening')
+                            ->where(function ($q) use ($numericIds, $nomorList) {
+                                if ($numericIds !== []) {
+                                    $q->whereIn('id', $numericIds);
+                                }
+                                if ($nomorList !== []) {
+                                    $method = $numericIds !== [] ? 'orWhereIn' : 'whereIn';
+                                    $q->{$method}('nomor_kuitansi', $nomorList);
+                                }
+                            })
                             ->orderBy('id', 'asc')
                             ->lockForUpdate()
                             ->get();
@@ -124,6 +125,18 @@ class SettlementService
                         if ($r->status !== 'LOLOS_VERIFIKASI') {
                             throw new InvalidArgumentException(
                                 "Kuitansi {$r->nomor_kuitansi} berstatus '{$r->status}', hanya kuitansi LOLOS_VERIFIKASI yang dapat dibundel."
+                            );
+                        }
+
+                        if (! $r->rekening) {
+                            throw new InvalidArgumentException(
+                                "Kuitansi {$r->nomor_kuitansi} tidak memiliki rekening anggaran yang valid."
+                            );
+                        }
+
+                        if ((int) $r->rekening->tahun_anggaran !== $tahun) {
+                            throw new InvalidArgumentException(
+                                "Kuitansi {$r->nomor_kuitansi} berasal dari tahun anggaran {$r->rekening->tahun_anggaran}, tidak sesuai dengan tahun bundel {$tahun}."
                             );
                         }
 

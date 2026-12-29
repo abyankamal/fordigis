@@ -48,7 +48,7 @@ class SettlementApiController extends Controller
             'kuitansi_ids' => ['required', 'array', 'min:1'],
             'kuitansi_ids.*' => ['required', 'integer'],
             'jenis_bundel' => ['nullable', 'string', 'in:SPP_GU,SPP_TU,SPP_LS,LPJ_BPP'],
-            'tahun_anggaran' => ['nullable', 'integer', 'min:2020'],
+            'tahun_anggaran' => ['nullable', 'integer', 'between:2020,2100'],
             'bulan_periode' => ['nullable', 'integer', 'between:1,12'],
             'unit_kerja_id' => ['nullable', 'integer', 'exists:master_unit_kerja,id'],
             'nomor_bundel' => ['nullable', 'string', 'max:60', 'not_regex:/^[0-9]+$/', Rule::unique('pengajuan_spj', 'nomor_bundel')],

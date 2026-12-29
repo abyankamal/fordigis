@@ -143,6 +143,7 @@ class SettlementBundlingTest extends TestCase
         $payload = [
             'kuitansi_ids' => [$kDraft->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ];
 
         $response = $this->actingAs($this->bppUser)
@@ -168,6 +169,7 @@ class SettlementBundlingTest extends TestCase
         $res1 = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k1->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ]);
         $res1->assertStatus(201);
 
@@ -175,6 +177,7 @@ class SettlementBundlingTest extends TestCase
         $res2 = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k1->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ]);
 
         $res2->assertStatus(422)
@@ -197,6 +200,7 @@ class SettlementBundlingTest extends TestCase
         $resCreate = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k1->id, $k2->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ]);
         $bundleId = $resCreate->json('data.id');
 
@@ -219,6 +223,7 @@ class SettlementBundlingTest extends TestCase
         $resNewBundle = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k1->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ]);
         $resNewBundle->assertStatus(201);
     }
@@ -247,6 +252,7 @@ class SettlementBundlingTest extends TestCase
         $resCreate = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ]);
         $bundleId = $resCreate->json('data.id');
 
@@ -312,6 +318,7 @@ class SettlementBundlingTest extends TestCase
         $resCreate = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ]);
         $resCreate->assertStatus(201);
         $bundleId = $resCreate->json('data.id');
@@ -338,6 +345,7 @@ class SettlementBundlingTest extends TestCase
         $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k2->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
             'unit_kerja_id' => 999999,
         ])->assertStatus(422);
     }
@@ -357,6 +365,7 @@ class SettlementBundlingTest extends TestCase
         $b1Id = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k1->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ])->json('data.id');
         $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$b1Id}/submit-ppk")->assertStatus(200);
         $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$b1Id}/approve-ppk", $this->seedRequiredBundleDocsAndChecklist($b1Id))->assertStatus(200);
@@ -375,6 +384,7 @@ class SettlementBundlingTest extends TestCase
         $b2Id = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k2->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ])->json('data.id');
         $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$b2Id}/submit-ppk")->assertStatus(200);
         $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$b2Id}/approve-ppk", $this->seedRequiredBundleDocsAndChecklist($b2Id))->assertStatus(200);
@@ -395,6 +405,7 @@ class SettlementBundlingTest extends TestCase
         $bId = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ])->json('data.id');
         $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bId}/submit-ppk")->assertStatus(200);
         $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$bId}/approve-ppk", $this->seedRequiredBundleDocsAndChecklist($bId))->assertStatus(200);
@@ -438,6 +449,7 @@ class SettlementBundlingTest extends TestCase
         $bId = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$kBulan10->id, $kBulan2->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ])->json('data.id');
         $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bId}/submit-ppk")->assertStatus(200);
         $this->actingAs($verifikator)->postJson("/api/v1/bundles/{$bId}/approve-ppk", $this->seedRequiredBundleDocsAndChecklist($bId))->assertStatus(200);
@@ -463,6 +475,7 @@ class SettlementBundlingTest extends TestCase
         $bundleId = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ])->assertStatus(201)->json('data.id');
 
         // 1. Tolak URL non-HTTPS dan pengiriman file + external_url bersamaan
@@ -522,6 +535,7 @@ class SettlementBundlingTest extends TestCase
         $bundleId = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ])->json('data.id');
 
         $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bundleId}/submit-ppk")->assertOk();
@@ -549,6 +563,7 @@ class SettlementBundlingTest extends TestCase
         $bundleId = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
         ])->json('data.id');
 
         $this->actingAs($this->bppUser)->postJson("/api/v1/bundles/{$bundleId}/submit-ppk")->assertOk();
@@ -612,6 +627,7 @@ class SettlementBundlingTest extends TestCase
         $first = $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k1->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
             'nomor_bundel' => 'SPP-GU/MANUAL/2026/001',
         ])->assertCreated();
 
@@ -621,12 +637,14 @@ class SettlementBundlingTest extends TestCase
         $this->actingAs($this->bppUser)->postJson('/api/v1/bundles', [
             'kuitansi_ids' => [$k2->id],
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
             'nomor_bundel' => 'SPP-GU/MANUAL/2026/001',
         ])->assertStatus(422);
 
         // Service-level status_bundel override diabaikan (tetap DRAFT)
         $createdByService = app(SettlementService::class)->createBundle([
             'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
             'nomor_bundel' => 'SPP-GU/MANUAL/2026/002',
             'status_bundel' => 'DISETUJUI_PPK',
         ], [$k2->id], $this->bppUser);
