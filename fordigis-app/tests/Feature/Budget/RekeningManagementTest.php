@@ -281,30 +281,28 @@ class RekeningManagementTest extends TestCase
             $this->actingAs($user)->postJson('/api/v1/budget-management/rekening', $validPayload)->assertStatus(403);
         }
 
-        // 3. BPP Kelurahan boleh mengelola unitnya sendiri, tapi ditolak (403) untuk unit lain
-        $otherUnit = UnitKerja::where('id', '!=', $kelurahan->id)->firstOrFail();
-        $rekeningOtherUnit = $this->service->createRekening(array_merge($validPayload, [
-            'unit_kerja_id' => $otherUnit->id,
+        // 3. BPP & BP tidak lagi berwenang mengelola pagu/rekening (403 pada GET/POST/PUT)
+        $rekeningOwnUnit = $this->service->createRekening(array_merge($validPayload, [
+            'unit_kerja_id' => $kelurahan->id,
             'kode_rekening' => '5.1.02.01.01.0067',
         ]));
 
-        foreach (['BPP'] as $role) {
-            $kelurahanUser = User::factory()->create([
-                'unit_kerja_id' => $kelurahan->id,
+        foreach (['BPP', 'BP'] as $role) {
+            $unitId = $role === 'BP' ? $kecamatan->id : $kelurahan->id;
+            $roleUser = User::factory()->create([
+                'unit_kerja_id' => $unitId,
                 'role' => $role,
             ]);
 
-            $this->actingAs($kelurahanUser)->getJson('/api/v1/budget-management/rekening')->assertStatus(200);
-            $this->actingAs($kelurahanUser)->getJson('/api/v1/budget-management/sub-activities')->assertStatus(200);
+            $this->actingAs($roleUser)->getJson('/api/v1/budget-management/rekening')->assertStatus(403);
+            $this->actingAs($roleUser)->getJson('/api/v1/budget-management/sub-activities')->assertStatus(403);
 
-            // Ditolak membuat rekening di unit lain
-            $this->actingAs($kelurahanUser)->postJson('/api/v1/budget-management/rekening', array_merge($validPayload, [
-                'unit_kerja_id' => $otherUnit->id,
+            $this->actingAs($roleUser)->postJson('/api/v1/budget-management/rekening', array_merge($validPayload, [
+                'unit_kerja_id' => $unitId,
                 'kode_rekening' => '5.1.02.01.01.0068',
             ]))->assertStatus(403);
 
-            // Ditolak mengubah rekening milik unit lain
-            $this->actingAs($kelurahanUser)->putJson("/api/v1/budget-management/rekening/{$rekeningOtherUnit->id}", [
+            $this->actingAs($roleUser)->putJson("/api/v1/budget-management/rekening/{$rekeningOwnUnit->id}", [
                 'alokasi' => array_fill(0, 12, 100000),
             ])->assertStatus(403);
         }

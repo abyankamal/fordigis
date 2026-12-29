@@ -156,18 +156,9 @@ class RekeningManagementApiController extends Controller
         $user = $request->user();
         abort_if(! $user, 403, 'Autentikasi diperlukan.');
         abort_if($user->isReadOnlyRole(), 403, 'Peran monitoring read-only tidak berwenang mengelola anggaran.');
+        abort_if(! $user->canInputCrossUnit(), 403, 'Hanya VERIFIKATOR atau SEKMAT yang berwenang mengelola anggaran.');
 
-        if ($user->canInputCrossUnit()) {
-            return null;
-        }
-
-        abort_if(
-            $user->unit_kerja_id === null,
-            403,
-            'Akun Anda belum terhubung dengan unit kerja sehingga tidak dapat mengelola anggaran.'
-        );
-
-        return (int) $user->unit_kerja_id;
+        return null;
     }
 
     /**

@@ -171,7 +171,7 @@ class ReceiptWebRouteTest extends TestCase
         $response->assertStatus(403);
     }
 
-    public function test_skpd_admin_and_unit_operator_or_lurah_can_access_budget_management_but_pptk_and_bpp_are_forbidden(): void
+    public function test_skpd_admin_can_access_budget_management_but_bpp_lurah_and_pptk_are_forbidden(): void
     {
         $this->actingAs($this->verifikator)
             ->get('/budget-management')
@@ -180,8 +180,7 @@ class ReceiptWebRouteTest extends TestCase
 
         $this->actingAs($this->operator)
             ->get('/budget-management')
-            ->assertStatus(200)
-            ->assertInertia(fn (Assert $page) => $page->component('Budget/Manage'));
+            ->assertStatus(403);
 
         $kelurahan = UnitKerja::where('tipe', 'KELURAHAN')->firstOrFail();
         $lurah = User::factory()->create([
@@ -195,8 +194,7 @@ class ReceiptWebRouteTest extends TestCase
 
         $this->actingAs($this->operator)
             ->get('/budget-management')
-            ->assertStatus(200)
-            ->assertInertia(fn (Assert $page) => $page->component('Budget/Manage'));
+            ->assertStatus(403);
 
         $pptk = User::factory()->create([
             'unit_kerja_id' => $kelurahan->id,

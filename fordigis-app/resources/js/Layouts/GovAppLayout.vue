@@ -123,7 +123,7 @@ const rawNavGroups = [
                 route: 'budget-management.index',
                 activeRoutes: ['budget-management.index'],
                 iconComponent: Wallet,
-                roles: ['VERIFIKATOR', 'SEKMAT', 'BP', 'BPP'],
+                roles: ['VERIFIKATOR', 'SEKMAT'],
             },
             {
                 name: 'Master Rekap Belanja Operasi',
