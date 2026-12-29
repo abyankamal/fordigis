@@ -44,6 +44,7 @@ class BudgetReservationService implements BudgetReservationServiceInterface
 
         return [
             'rekening_id' => $anggaranRekeningId,
+            'tahun_anggaran' => (int) $rekening->tahun_anggaran,
             'selected_month' => $bulanDipilih,
             'active_system_month' => $systemMonth,
             'is_future_month' => $isFutureMonth,

@@ -83,6 +83,7 @@ class RekapBelanjaOperasiReportApiController extends Controller
     private function validateFilters(Request $request, bool $withFormat = false): array
     {
         $rules = [
+            'tahun_anggaran' => ['nullable', 'integer', 'between:2020,2100'],
             'master_rekap_id' => ['nullable', 'string', 'max:32'],
             'unit_kerja_id' => ['nullable', 'integer', 'exists:master_unit_kerja,id'],
             'bulan_dari' => ['nullable', 'integer', 'min:1', 'max:12'],
@@ -99,6 +100,7 @@ class RekapBelanjaOperasiReportApiController extends Controller
         $request->validate($rules);
 
         return $request->only([
+            'tahun_anggaran',
             'master_rekap_id',
             'unit_kerja_id',
             'bulan_dari',

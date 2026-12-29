@@ -268,6 +268,10 @@ class RekapBelanjaOperasiReportService
             ->where('anggaran_rekening.is_leaf', true)
             ->where('anggaran_rekening.kode_rekening', 'like', '5.1.%');
 
+        if (! empty($filters['tahun_anggaran'])) {
+            $query->where('anggaran_rekening.tahun_anggaran', (int) $filters['tahun_anggaran']);
+        }
+
         if (! $user->isSkpdWide()) {
             if ($user->unit_kerja_id === null) {
                 $query->whereRaw('1 = 0');

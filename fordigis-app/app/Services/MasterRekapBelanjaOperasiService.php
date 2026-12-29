@@ -50,11 +50,15 @@ class MasterRekapBelanjaOperasiService
      *
      * @return array<int, array<string, mixed>>
      */
-    public function getRekeningOptions(?string $search = null, ?int $excludeMasterRekapId = null): array
+    public function getRekeningOptions(?string $search = null, ?int $excludeMasterRekapId = null, ?int $tahunAnggaran = null): array
     {
         $query = AnggaranRekening::query()
             ->where('is_leaf', true)
             ->where('kode_rekening', 'like', '5.1.%');
+
+        if ($tahunAnggaran !== null) {
+            $query->where('tahun_anggaran', $tahunAnggaran);
+        }
 
         if ($search !== null && trim($search) !== '') {
             $term = '%'.trim($search).'%';

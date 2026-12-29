@@ -47,6 +47,7 @@ class ReceiptApiController extends Controller
         $filters = $request->only([
             'status',
             'unit_kerja_id',
+            'tahun_anggaran',
             'bulan_anggaran',
             'kategori_belanja',
             'kode_sub_kegiatan',
@@ -80,6 +81,7 @@ class ReceiptApiController extends Controller
         $filters = $request->only([
             'status',
             'unit_kerja_id',
+            'tahun_anggaran',
             'bulan_anggaran',
             'kategori_belanja',
             'kode_sub_kegiatan',
@@ -507,6 +509,7 @@ class ReceiptApiController extends Controller
     private function validateReceiptFilters(Request $request, bool $withFormat = false): void
     {
         $rules = [
+            'tahun_anggaran' => ['nullable', 'integer', 'between:2020,2100'],
             'tanggal_dari' => ['nullable', 'date'],
             'tanggal_sampai' => ['nullable', 'date'],
         ];

@@ -30,6 +30,9 @@ class BudgetApiController extends Controller
     public function summary(Request $request): JsonResponse
     {
         $user = $request->user();
+        $tahunAnggaran = $request->filled('tahun_anggaran')
+            ? (int) $request->input('tahun_anggaran')
+            : (int) date('Y');
         $isScopedToOwnUnit = $user && ! $user->isSkpdWide();
         $targetUnitId = $isScopedToOwnUnit ? $user->unit_kerja_id : null;
         $isPptk = $user && ($user->isPptkRole() || $user->hasAnyRole(['PPTK_KEC', 'PPTK_KEL']));
@@ -37,8 +40,8 @@ class BudgetApiController extends Controller
         $filterByAssignedSubkegiatan = $isPptk;
         $hasEmptyPptkAssignments = $isPptk && $assignedSubkegiatanCodes === [];
 
-        // 0. Base Queries scoped by Unit & Subkegiatan PPTK bila non-SKPD-wide
-        $rekeningQuery = AnggaranRekening::query();
+        // 0. Base Queries scoped by Tahun Anggaran, Unit & Subkegiatan PPTK bila non-SKPD-wide
+        $rekeningQuery = AnggaranRekening::query()->where('tahun_anggaran', $tahunAnggaran);
         if ($isScopedToOwnUnit) {
             $rekeningQuery->where('unit_kerja_id', $targetUnitId);
         }
@@ -51,10 +54,7 @@ class BudgetApiController extends Controller
 
         $totalPagu = (float) (clone $rekeningQuery)->sum('pagu_perubahan');
 
-        $kasQuery = AnggaranKasBulanan::query();
-        if ($isScopedToOwnUnit || $filterByAssignedSubkegiatan) {
-            $kasQuery->whereIn('anggaran_rekening_id', $rekeningIds);
-        }
+        $kasQuery = AnggaranKasBulanan::query()->whereIn('anggaran_rekening_id', $rekeningIds);
         $kasTotals = (clone $kasQuery)
             ->selectRaw('COALESCE(SUM(terkunci_bulan), 0) as total_terkunci, COALESCE(SUM(realisasi_bulan), 0) as total_realisasi')
             ->first();
@@ -63,7 +63,8 @@ class BudgetApiController extends Controller
         $sisaPagu = max(0.0, $totalPagu - $totalTerkunci - $totalRealisasi);
         $persentaseRealisasi = $totalPagu > 0 ? round(($totalRealisasi / $totalPagu) * 100, 2) : 0;
 
-        $kuitansiQuery = Kuitansi::query();
+        $kuitansiQuery = Kuitansi::query()
+            ->whereHas('rekening', fn ($q) => $q->where('tahun_anggaran', $tahunAnggaran));
         if ($isScopedToOwnUnit) {
             $kuitansiQuery->where('unit_kerja_id', $targetUnitId);
         }
@@ -122,11 +123,7 @@ class BudgetApiController extends Controller
             SUM(alokasi_pagu) as target,
             SUM(realisasi_bulan) as realisasi,
             SUM(terkunci_bulan) as terkunci
-        ')->groupBy('bulan');
-
-        if ($isScopedToOwnUnit || $filterByAssignedSubkegiatan) {
-            $monthlySumsQuery->whereIn('anggaran_rekening_id', $rekeningIds);
-        }
+        ')->whereIn('anggaran_rekening_id', $rekeningIds)->groupBy('bulan');
 
         $monthlySums = $monthlySumsQuery->get()->keyBy('bulan');
 
@@ -167,8 +164,9 @@ class BudgetApiController extends Controller
         // 2. Agregasi Realisasi Unit Kerja (1 query agregasi SQL)
         $unitsQuery = UnitKerja::query()
             ->where('master_unit_kerja.is_active', true)
-            ->leftJoin('anggaran_rekening', function ($join) use ($filterByAssignedSubkegiatan, $assignedSubkegiatanCodes) {
-                $join->on('anggaran_rekening.unit_kerja_id', '=', 'master_unit_kerja.id');
+            ->leftJoin('anggaran_rekening', function ($join) use ($tahunAnggaran, $filterByAssignedSubkegiatan, $assignedSubkegiatanCodes) {
+                $join->on('anggaran_rekening.unit_kerja_id', '=', 'master_unit_kerja.id')
+                    ->where('anggaran_rekening.tahun_anggaran', '=', $tahunAnggaran);
                 if ($filterByAssignedSubkegiatan) {
                     $join->whereIn('anggaran_rekening.kode_sub_kegiatan', $assignedSubkegiatanCodes);
                 }
@@ -209,6 +207,7 @@ class BudgetApiController extends Controller
 
         // 3. Breakdown Subkegiatan (1 query agregasi SQL)
         $subKegiatanQuery = DB::table('anggaran_rekening')
+            ->where('anggaran_rekening.tahun_anggaran', $tahunAnggaran)
             ->leftJoinSub($kasPerRekeningSub, 'kas_agg', function ($join) {
                 $join->on('kas_agg.anggaran_rekening_id', '=', 'anggaran_rekening.id');
             })
@@ -293,10 +292,10 @@ class BudgetApiController extends Controller
         $rekeningCount = $rekeningIds->count();
 
         $meta = [
-            'fiscal_year' => (int) date('Y'),
+            'fiscal_year' => $tahunAnggaran,
             'district' => 'Kecamatan Tarogong Kidul',
             'district_code' => '32.05.01',
-            'dataset_name' => 'RAK Perubahan '.date('Y'),
+            'dataset_name' => 'RAK Perubahan '.$tahunAnggaran,
             'total_budget' => $totalPagu,
             'total_units' => $unitCount,
             'unit_count' => $unitCount,
@@ -349,7 +348,13 @@ class BudgetApiController extends Controller
     public function subActivities(Request $request): JsonResponse
     {
         $user = $request->user();
+        $tahunAnggaran = $request->filled('tahun_anggaran')
+            ? (int) $request->input('tahun_anggaran')
+            : null;
         $query = AnggaranRekening::query();
+        if ($tahunAnggaran !== null) {
+            $query->where('tahun_anggaran', $tahunAnggaran);
+        }
 
         $targetUnitId = null;
         if ($user && (! $user->isSkpdWide() || ($request->boolean('for_input') && ! $user->canInputCrossUnit()))) {
@@ -413,6 +418,7 @@ class BudgetApiController extends Controller
                 'rekening' => $items->map(function ($r) {
                     return [
                         'id' => $r->id,
+                        'tahun_anggaran' => (int) $r->tahun_anggaran,
                         'code' => $r->kode_rekening,
                         'name' => $r->nama_rekening,
                         'kategori' => $r->kategori_belanja ?? 'B.1',

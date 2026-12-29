@@ -86,13 +86,17 @@ class ReceiptQueryService
             $query->where('bulan_anggaran', (int) $filters['bulan_anggaran']);
         }
 
-        // 5. Filter Relasi Rekening (Kategori Belanja, Sub Kegiatan, Kode Rekening) dalam satu whereHas
-        $hasRekeningFilters = ! empty($filters['kategori_belanja'])
+        // 5. Filter Relasi Rekening (Tahun Anggaran, Kategori Belanja, Sub Kegiatan, Kode Rekening) dalam satu whereHas
+        $hasRekeningFilters = ! empty($filters['tahun_anggaran'])
+            || ! empty($filters['kategori_belanja'])
             || ! empty($filters['kode_sub_kegiatan'])
             || ! empty($filters['kode_rekening']);
 
         if ($hasRekeningFilters) {
             $query->whereHas('rekening', function (Builder $q) use ($filters) {
+                if (! empty($filters['tahun_anggaran'])) {
+                    $q->where('tahun_anggaran', (int) $filters['tahun_anggaran']);
+                }
                 if (! empty($filters['kategori_belanja'])) {
                     $q->where('kategori_belanja', $filters['kategori_belanja']);
                 }
