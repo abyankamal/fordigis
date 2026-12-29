@@ -341,7 +341,8 @@ class SppdScheduleService
 
         $newlyStoredPaths = [];
         $pathsToDeleteAfterCommit = [];
-        $tahun = date('Y');
+        $kuitansi->loadMissing('rekening');
+        $tahun = (string) ($kuitansi->rekening?->tahun_anggaran ?: date('Y'));
         $bulan = str_pad((string) ($kuitansi->bulan_anggaran ?: date('n')), 2, '0', STR_PAD_LEFT);
         $baseDir = "sppd-photos/{$tahun}/{$bulan}";
 

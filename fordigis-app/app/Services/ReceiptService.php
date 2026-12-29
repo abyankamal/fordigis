@@ -68,7 +68,7 @@ class ReceiptService
         }
         $totalBruto = round($totalBruto, 2);
 
-        $tahunAnggaran = $this->resolveTahunAnggaran($data);
+        $tahunAnggaran = $this->resolveTahunAnggaran($data, $rekening);
 
         // Kalkulasi Pajak
         $taxResult = $this->taxService->calculateTax($kategori, $totalBruto, [
@@ -123,7 +123,7 @@ class ReceiptService
             array_merge($data, $taxOptions)
         );
 
-        $tahun = date('Y');
+        $tahun = (string) $this->resolveTahunAnggaran($data, $rekening);
         $bulanStr = str_pad((string) $bulan, 2, '0', STR_PAD_LEFT);
         $prefix = "KW-{$tahun}-{$bulanStr}-";
 
@@ -316,6 +316,12 @@ class ReceiptService
 
             $rekening = AnggaranRekening::with('unitKerja')->findOrFail($targetRekeningId);
             $kuitansi->loadMissing(['unitKerja', 'rekening']);
+            if ($kuitansi->rekening && (int) $rekening->id !== (int) $kuitansi->anggaran_rekening_id
+                && (int) $rekening->tahun_anggaran !== (int) $kuitansi->rekening->tahun_anggaran) {
+                throw ValidationException::withMessages([
+                    'anggaran_rekening_id' => ["Kuitansi tidak dapat dipindahkan ke rekening dengan tahun anggaran berbeda ({$kuitansi->rekening->tahun_anggaran} → {$rekening->tahun_anggaran})."],
+                ]);
+            }
             $this->assertValidCrossUnitRekening((int) $kuitansi->unit_kerja_id, $rekening, $kuitansi->rekening);
             $linkedAssignment = SppdAssignment::where('kuitansi_id', $kuitansi->id)->first();
             if ($linkedAssignment !== null && empty($data['from_sppd_assignment_sync'])) {
@@ -433,7 +439,7 @@ class ReceiptService
 
             $this->syncReceiptItemsAndTaxes($kuitansi, $itemsToSave, $taxCalc, $isMinorRevision);
 
-            $tahun = date('Y');
+            $tahun = (string) $this->resolveTahunAnggaran($data, $rekening);
             $bulanStr = str_pad((string) $targetBulan, 2, '0', STR_PAD_LEFT);
             $newlyStoredPaths = [];
             try {
@@ -810,7 +816,7 @@ class ReceiptService
             ? filter_var($data['has_npwp'], FILTER_VALIDATE_BOOLEAN) && $npwp !== ''
             : $npwp !== '';
         $taxOptions = $this->resolveTaxOptions($data);
-        $tahunAnggaran = $this->resolveTahunAnggaran($data);
+        $tahunAnggaran = $this->resolveTahunAnggaran($data, $rekening);
 
         $taxCalc = $this->taxService->calculateTax($kategori, $totalBruto, [
             'has_npwp' => $hasNpwp,
@@ -880,8 +886,12 @@ class ReceiptService
      *
      * @param  array<string, mixed>  $data
      */
-    private function resolveTahunAnggaran(array $data): int
+    private function resolveTahunAnggaran(array $data, ?AnggaranRekening $rekening = null): int
     {
+        if ($rekening !== null && (int) $rekening->tahun_anggaran >= 2020) {
+            return (int) $rekening->tahun_anggaran;
+        }
+
         if (! empty($data['tahun_anggaran'])) {
             return (int) $data['tahun_anggaran'];
         }

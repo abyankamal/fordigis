@@ -38,7 +38,9 @@ class ControlSheetGeneratorService
             );
         }
 
-        $tahun = $kuitansi->tanggal_transaksi ? $kuitansi->tanggal_transaksi->format('Y') : date('Y');
+        $tahun = $kuitansi->rekening?->tahun_anggaran
+            ? (string) $kuitansi->rekening->tahun_anggaran
+            : ($kuitansi->tanggal_transaksi ? $kuitansi->tanggal_transaksi->format('Y') : date('Y'));
         $registerNumber = "LK-V2/{$kuitansi->nomor_kuitansi}/{$tahun}";
 
         return [
@@ -144,7 +146,9 @@ class ControlSheetGeneratorService
             'DRAFT' => 'Belum Diverifikasi',
         ];
 
-        $tahun = $kuitansi->tanggal_transaksi ? $kuitansi->tanggal_transaksi->format('Y') : date('Y');
+        $tahun = $kuitansi->rekening?->tahun_anggaran
+            ? (string) $kuitansi->rekening->tahun_anggaran
+            : ($kuitansi->tanggal_transaksi ? $kuitansi->tanggal_transaksi->format('Y') : date('Y'));
 
         return [
             'qr_token' => $kuitansi->qr_token,
