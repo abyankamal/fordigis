@@ -31,6 +31,7 @@ const listError = ref('');
 
 // Filters
 const filterUnitId = ref('');
+const filterTahunAnggaran = ref(String(new Date().getFullYear()));
 const searchQuery = ref('');
 
 const toast = useToast();
@@ -45,6 +46,7 @@ const selectedExistingSubkeg = ref('');
 
 const createDefaultForm = () => ({
     unit_kerja_id: '',
+    tahun_anggaran: Number(filterTahunAnggaran.value) || new Date().getFullYear(),
     kode_sub_kegiatan: '',
     nama_sub_kegiatan: '',
     kode_rekening: '',
@@ -82,6 +84,7 @@ async function fetchRekenings(page = 1) {
     try {
         const params = { page };
         if (filterUnitId.value) params.unit_kerja_id = filterUnitId.value;
+        if (filterTahunAnggaran.value) params.tahun_anggaran = filterTahunAnggaran.value;
         if (searchQuery.value.trim()) params.q = searchQuery.value.trim();
 
         const res = await window.axios.get('/api/v1/budget-management/rekening', { params });
@@ -293,6 +296,17 @@ async function submitEdit() {
                     </select>
 
                     <input
+                        v-model="filterTahunAnggaran"
+                        type="number"
+                        min="2020"
+                        max="2100"
+                        aria-label="Filter Tahun Anggaran"
+                        placeholder="Tahun"
+                        @change="fetchRekenings(1)"
+                        class="rounded-lg border-hairline text-sm text-ink-secondary py-2 px-3 sm:w-28 tabular-nums"
+                    />
+
+                    <input
                         v-model="searchQuery"
                         type="text"
                         aria-label="Cari kode rekening, uraian, atau subkegiatan"
@@ -326,7 +340,10 @@ async function submitEdit() {
                     <div v-for="row in rekenings" v-else :key="`mob-${row.id}`" class="p-4 space-y-2 text-xs">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
-                                <div class="font-mono font-bold text-ink">{{ row.kode_rekening }}</div>
+                                <div class="font-mono font-bold text-ink">
+                                    {{ row.kode_rekening }}
+                                    <span v-if="row.tahun_anggaran" class="ml-1 text-[11px] font-normal text-ink-muted">TA {{ row.tahun_anggaran }}</span>
+                                </div>
                                 <div class="text-ink-secondary">{{ row.nama_rekening }}</div>
                             </div>
                             <GovBadge variant="info">{{ row.kategori_belanja }}</GovBadge>
@@ -377,7 +394,10 @@ async function submitEdit() {
                                     <div class="text-xs text-ink-muted line-clamp-1">{{ row.nama_sub_kegiatan }}</div>
                                 </td>
                                 <td class="px-4 py-3">
-                                    <div class="font-mono text-xs font-bold text-ink">{{ row.kode_rekening }}</div>
+                                    <div class="font-mono text-xs font-bold text-ink">
+                                        {{ row.kode_rekening }}
+                                        <span v-if="row.tahun_anggaran" class="ml-1 text-[11px] font-normal text-ink-muted">TA {{ row.tahun_anggaran }}</span>
+                                    </div>
                                     <div class="text-xs text-ink-secondary">{{ row.nama_rekening }}</div>
                                 </td>
                                 <td class="px-4 py-3 text-center">

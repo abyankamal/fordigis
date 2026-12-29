@@ -161,19 +161,15 @@ async function loadBundles() {
     }
 }
 
-async function openCreateModal() {
-    newBundleForm.value.selected_kuitansi_ids = [];
-    newBundleForm.value.nomor_spp_sipd = '';
-    if (isKelurahanBpp.value) {
-        newBundleForm.value.jenis_bundel = 'LPJ_BPP';
-    } else {
-        newBundleForm.value.jenis_bundel = 'SPP_GU';
-    }
-    showCreateModal.value = true;
+async function loadVerifiedReceipts() {
     loadingReceipts.value = true;
     try {
         const res = await axios.get('/api/v1/receipts', {
-            params: { status: 'LOLOS_VERIFIKASI', per_page: 100 },
+            params: {
+                status: 'LOLOS_VERIFIKASI',
+                tahun_anggaran: newBundleForm.value.tahun_anggaran,
+                per_page: 100,
+            },
         });
         const payload = res.data?.data;
         const rows = Array.isArray(payload?.data) ? payload.data : (Array.isArray(payload) ? payload : []);
@@ -184,6 +180,27 @@ async function openCreateModal() {
     } finally {
         loadingReceipts.value = false;
     }
+}
+
+watch(
+    () => newBundleForm.value.tahun_anggaran,
+    async () => {
+        if (!showCreateModal.value) return;
+        newBundleForm.value.selected_kuitansi_ids = [];
+        await loadVerifiedReceipts();
+    }
+);
+
+async function openCreateModal() {
+    newBundleForm.value.selected_kuitansi_ids = [];
+    newBundleForm.value.nomor_spp_sipd = '';
+    if (isKelurahanBpp.value) {
+        newBundleForm.value.jenis_bundel = 'LPJ_BPP';
+    } else {
+        newBundleForm.value.jenis_bundel = 'SPP_GU';
+    }
+    showCreateModal.value = true;
+    await loadVerifiedReceipts();
 }
 
 async function handleCreateBundle() {

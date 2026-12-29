@@ -396,7 +396,7 @@ function handleConfirm() {
                             >
                                 <option value="" disabled>-- Pilih Rekening Belanja --</option>
                                 <option v-for="a in accounts" :key="a.id" :value="a.id">
-                                    [{{ a.kategori }}] {{ a.code }} - {{ a.name }}
+                                    {{ a.tahun_anggaran ? `[TA ${a.tahun_anggaran}] ` : '' }}[{{ a.kategori }}] {{ a.code }} - {{ a.name }}
                                 </option>
                             </select>
                         </div>

@@ -9,8 +9,10 @@ export const budgetService = {
     /**
      * Dapatkan ringkasan dashboard eksekutif
      */
-    async getDashboardSummary() {
-        const response = await axios.get(`${API_BASE}/summary`);
+    async getDashboardSummary(extraParams = {}) {
+        const response = await axios.get(`${API_BASE}/summary`, {
+            params: extraParams,
+        });
         const data = response.data?.data || {};
 
         return {
