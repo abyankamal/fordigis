@@ -121,4 +121,39 @@ class CheckSlaCommandTest extends TestCase
 
         $this->assertEquals(1, KuitansiRiwayat::where('kuitansi_id', $breached->id)->where('action', 'SLA_BREACHED')->count());
     }
+
+    public function test_auto_escalates_revisi_minor_past_five_weekdays_and_releases_budget(): void
+    {
+        Carbon::setTestNow('2026-03-20 12:00:00');
+
+        $overdue = $this->createKuitansiWithDeadline('REVISI_MINOR', now()->subWeekdays(6));
+        $kas = AnggaranKasBulanan::where('anggaran_rekening_id', $overdue->anggaran_rekening_id)
+            ->where('bulan', $overdue->bulan_anggaran)
+            ->first();
+        if ($kas) {
+            $kas->update(['terkunci_bulan' => (float) $overdue->nominal_bruto]);
+        }
+
+        $this->artisan('sitaliti:check-sla')
+            ->expectsOutputToContain('Eskalasi Otomatis')
+            ->assertExitCode(0);
+
+        $overdue->refresh();
+        $this->assertEquals('REVISI_MAYOR', $overdue->status);
+        $this->assertNull($overdue->tenggat_sla);
+        if ($kas) {
+            $this->assertEquals(0.0, (float) $kas->fresh()->terkunci_bulan);
+        }
+
+        $this->assertDatabaseHas('kuitansi_riwayat', [
+            'kuitansi_id' => $overdue->id,
+            'action' => 'SLA_AUTO_ESCALATED',
+            'status_lama' => 'REVISI_MINOR',
+            'status_baru' => 'REVISI_MAYOR',
+        ]);
+
+        // Jalankan ulang -> idempoten (tidak menambah baris atau melepas ulang)
+        $this->artisan('sitaliti:check-sla')->assertExitCode(0);
+        $this->assertEquals(1, KuitansiRiwayat::where('kuitansi_id', $overdue->id)->where('action', 'SLA_AUTO_ESCALATED')->count());
+    }
 }

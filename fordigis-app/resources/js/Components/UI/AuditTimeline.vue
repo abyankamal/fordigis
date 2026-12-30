@@ -56,6 +56,7 @@ const ACTION_CONFIG = {
     SP2D_SETTLED:         { icon: Banknote,     label: 'SP2D Cair / Lunas',       variant: 'success', dotClass: 'bg-semantic-success-soft text-semantic-success border-semantic-success-border' },
     SLA_BREACH:           { icon: Clock,        label: 'SLA Breach',              variant: 'danger',  dotClass: 'bg-semantic-danger-soft text-semantic-danger border-semantic-danger-border' },
     SLA_BREACHED:         { icon: Clock,        label: 'SLA Terlewati',           variant: 'danger',  dotClass: 'bg-semantic-danger-soft text-semantic-danger border-semantic-danger-border' },
+    SLA_AUTO_ESCALATED:   { icon: Ban,          label: 'Eskalasi Otomatis SLA',   variant: 'danger',  dotClass: 'bg-semantic-danger-soft text-semantic-danger border-semantic-danger-border' },
 };
 
 function getConfig(action) {
