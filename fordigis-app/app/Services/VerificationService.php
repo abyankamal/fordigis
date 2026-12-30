@@ -445,6 +445,76 @@ class VerificationService
     }
 
     /**
+     * Membatalkan status LOLOS_VERIFIKASI (khusus VERIFIKATOR/SEKMAT) untuk kuitansi yang belum masuk bundel SPJ aktif.
+     * Mengubah status ke REVISI_MAYOR, mengosongkan qr_token, melepas pagu terkunci, dan mencatat audit trail.
+     *
+     * @return array{success: bool, kuitansi_id: string, new_status: string, message: string}
+     */
+    public function revokeVerification(int|string $kuitansiId, string $alasan, User $actor): array
+    {
+        $trimmedReason = trim($alasan);
+        if (mb_strlen($trimmedReason, 'UTF-8') < 5) {
+            throw new InvalidArgumentException('Alasan pembatalan verifikasi minimal 5 karakter.');
+        }
+
+        return DB::transaction(function () use ($kuitansiId, $trimmedReason, $actor) {
+            if (! $actor->isVerifierSkpdRole()) {
+                throw new ForbiddenActionException('Hanya Verifikator atau Sekmat yang berwenang membatalkan hasil verifikasi.');
+            }
+
+            $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($kuitansiId, lockForUpdate: true);
+
+            if ($kuitansi->status !== 'LOLOS_VERIFIKASI') {
+                throw new InvalidArgumentException("Hanya kuitansi berstatus LOLOS_VERIFIKASI yang dapat dibatalkan verifikasinya. Status saat ini: {$kuitansi->status}.");
+            }
+
+            if ($kuitansi->activeSpjItem()->exists()) {
+                throw new InvalidArgumentException('Kuitansi yang sudah masuk ke dalam bundel SPJ aktif tidak dapat dibatalkan verifikasinya.');
+            }
+
+            if ((float) $kuitansi->nominal_bruto > 0) {
+                $this->budgetService->releaseBudget(
+                    (string) $kuitansi->anggaran_rekening_id,
+                    $kuitansi->bulan_anggaran,
+                    (float) $kuitansi->nominal_bruto
+                );
+            }
+
+            $oldQrToken = $kuitansi->qr_token;
+
+            $kuitansi->update([
+                'status' => 'REVISI_MAYOR',
+                'qr_token' => null,
+                'tenggat_sla' => null,
+                'catatan_verifikasi' => $trimmedReason,
+                'verifikator_id' => $actor->id,
+                'tanggal_verifikasi' => now(),
+            ]);
+
+            $this->auditTrailService->log(
+                $kuitansi,
+                'VERIFICATION_REVOKED',
+                'LOLOS_VERIFIKASI',
+                'REVISI_MAYOR',
+                $trimmedReason,
+                $actor,
+                [
+                    'pagu_dipulihkan' => (float) $kuitansi->nominal_bruto,
+                    'bulan_anggaran' => $kuitansi->bulan_anggaran,
+                    'revoked_qr_token' => $oldQrToken,
+                ]
+            );
+
+            return [
+                'success' => true,
+                'kuitansi_id' => (string) $kuitansi->id,
+                'new_status' => 'REVISI_MAYOR',
+                'message' => 'Hasil verifikasi dibatalkan, QR token dicabut, dan pagu anggaran telah dipulihkan.',
+            ];
+        });
+    }
+
+    /**
      * Menentukan ID butir checklist wajib yang berlaku efektif untuk suatu kuitansi.
      * Pada mode Belanja Rutin / Cukup Kuitansi, hanya butir kuitansi/bukti pembayaran yang wajib.
      *

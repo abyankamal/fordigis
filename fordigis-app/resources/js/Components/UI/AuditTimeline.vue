@@ -46,6 +46,7 @@ const ACTION_CONFIG = {
     LURAH_REJECTED:       { icon: XCircle,      label: 'Ditolak Lurah',           variant: 'danger',  dotClass: 'bg-semantic-danger-soft text-semantic-danger border-semantic-danger-border' },
     UNDER_REVIEW:         { icon: Search,       label: 'Sedang Diverifikasi',     variant: 'warning', dotClass: 'bg-semantic-warning-soft text-semantic-warning-strong border-semantic-warning-border' },
     VERIFIED:             { icon: BadgeCheck,   label: 'Lolos Verifikasi',        variant: 'success', dotClass: 'bg-semantic-success-soft text-semantic-success border-semantic-success-border' },
+    VERIFICATION_REVOKED: { icon: Ban,          label: 'Verifikasi Dibatalkan',   variant: 'danger',  dotClass: 'bg-semantic-danger-soft text-semantic-danger border-semantic-danger-border' },
     REVISION_MINOR:       { icon: RotateCcw,    label: 'Revisi Minor',            variant: 'warning', dotClass: 'bg-semantic-warning-soft text-semantic-warning-strong border-semantic-warning-border' },
     REVISION_MAJOR:       { icon: Ban,          label: 'Revisi Mayor',            variant: 'danger',  dotClass: 'bg-semantic-danger-soft text-semantic-danger border-semantic-danger-border' },
     REVISION_RESUBMITTED:       { icon: RefreshCw,    label: 'Revisi Dikirim Ulang',       variant: 'info',    dotClass: 'bg-accent-soft text-accent border-accent-border' },

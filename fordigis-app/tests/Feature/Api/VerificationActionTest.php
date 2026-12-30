@@ -8,6 +8,8 @@ use App\Models\AnggaranRekening;
 use App\Models\Kuitansi;
 use App\Models\KuitansiLampiran;
 use App\Models\MasterChecklistItem;
+use App\Models\PengajuanSpj;
+use App\Models\PengajuanSpjItem;
 use App\Models\UnitKerja;
 use App\Models\User;
 use App\Services\ControlSheetGeneratorService;
@@ -614,5 +616,101 @@ class VerificationActionTest extends TestCase
                     'message' => 'Pembuat kuitansi tidak diperbolehkan memverifikasi kuitansinya sendiri.',
                 ],
             ]);
+    }
+
+    public function test_revoke_verification_releases_budget_clears_qr_and_blocks_bp_or_bundled(): void
+    {
+        $bp = User::factory()->create([
+            'unit_kerja_id' => $this->unit->id,
+            'role' => 'BP',
+        ]);
+
+        // Kunci pagu untuk kuitansi LOLOS_VERIFIKASI
+        $kas = AnggaranKasBulanan::where('anggaran_rekening_id', $this->rekening->id)
+            ->where('bulan', 3)
+            ->firstOrFail();
+        $kas->update(['terkunci_bulan' => 500000.00]);
+
+        $kuitansi = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-REVOKE-001',
+            'unit_kerja_id' => $this->unit->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'user_id' => $this->creator->id,
+            'bulan_anggaran' => 3,
+            'tanggal_transaksi' => '2026-03-10',
+            'uraian' => 'Kuitansi salah setelah lolos',
+            'nama_penerima' => 'Toko Mitra',
+            'nominal_bruto' => 500000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 500000.00,
+            'status' => 'LOLOS_VERIFIKASI',
+            'qr_token' => 'qr-revoke-test-token',
+        ]);
+
+        // BP ditolak 403
+        $this->actingAs($bp)
+            ->postJson("/api/v1/verification/{$kuitansi->id}/revoke", ['alasan' => 'Coba batalkan'])
+            ->assertStatus(403)
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+
+        // VERIFIKATOR berhasil membatalkan
+        $this->actingAs($this->verifier)
+            ->postJson("/api/v1/verification/{$kuitansi->id}/revoke", ['alasan' => 'Nominal nota tidak sesuai bukti fisik'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.new_status', 'REVISI_MAYOR');
+
+        $kuitansi->refresh();
+        $this->assertEquals('REVISI_MAYOR', $kuitansi->status);
+        $this->assertNull($kuitansi->qr_token);
+        $this->assertEquals(0.00, (float) $kas->fresh()->terkunci_bulan);
+        $this->assertDatabaseHas('kuitansi_riwayat', [
+            'kuitansi_id' => $kuitansi->id,
+            'action' => 'VERIFICATION_REVOKED',
+            'status_lama' => 'LOLOS_VERIFIKASI',
+            'status_baru' => 'REVISI_MAYOR',
+        ]);
+
+        // Status non-LOLOS_VERIFIKASI ditolak 422
+        $this->actingAs($this->verifier)
+            ->postJson("/api/v1/verification/{$kuitansi->id}/revoke", ['alasan' => 'Batalkan ulang'])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'INVALID_ACTION');
+
+        // Bundled receipt ditolak 422
+        $kBundled = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-REVOKE-BND-001',
+            'unit_kerja_id' => $this->unit->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'user_id' => $this->creator->id,
+            'bulan_anggaran' => 3,
+            'tanggal_transaksi' => '2026-03-10',
+            'uraian' => 'Kuitansi sudah dibundel',
+            'nama_penerima' => 'Toko Mitra',
+            'nominal_bruto' => 250000.00,
+            'total_pajak' => 0.00,
+            'nominal_neto' => 250000.00,
+            'status' => 'LOLOS_VERIFIKASI',
+            'qr_token' => 'qr-revoke-bnd-token',
+        ]);
+        $bundle = PengajuanSpj::create([
+            'nomor_bundel' => 'BND-REV-001',
+            'unit_kerja_id' => $this->unit->id,
+            'user_id' => $this->creator->id,
+            'jenis_bundel' => 'SPP_GU',
+            'tahun_anggaran' => 2026,
+            'bulan_periode' => 3,
+            'status_bundel' => 'DRAFT',
+        ]);
+        PengajuanSpjItem::create([
+            'pengajuan_spj_id' => $bundle->id,
+            'kuitansi_id' => $kBundled->id,
+            'no_urut_ordner' => 1,
+            'status_item' => 'AKTIF',
+        ]);
+
+        $this->actingAs($this->verifier)
+            ->postJson("/api/v1/verification/{$kBundled->id}/revoke", ['alasan' => 'Sudah ada di bundel'])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'INVALID_ACTION');
     }
 }

@@ -95,6 +95,8 @@ Route::prefix('v1')->group(function () {
                 ->middleware('permission:verification.audit');
             Route::post('{id}/action', [VerificationApiController::class, 'processAction'])
                 ->middleware('permission:verification.process_action');
+            Route::post('{id}/revoke', [VerificationApiController::class, 'revoke'])
+                ->middleware('permission:verification.process_action');
         });
 
         // Bundles / Settlement Endpoints (Two-Tier Settlement: BPP & KPA)

@@ -155,4 +155,43 @@ class VerificationApiController extends Controller
             return $this->serverErrorResponse('VERIFICATION_ACTION_FAILED', $e);
         }
     }
+
+    /**
+     * Endpoint pembatalan hasil verifikasi (POST /api/v1/verification/{id}/revoke).
+     * Khusus VERIFIKATOR atau SEKMAT untuk kuitansi LOLOS_VERIFIKASI yang belum dibundel.
+     */
+    public function revoke(Request $request, string|int $id): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user) {
+            return $this->errorResponse('UNAUTHENTICATED', 'Sesi pengguna tidak valid.', null, 401);
+        }
+
+        if (! $user->isVerifierSkpdRole()) {
+            return $this->errorResponse(
+                'FORBIDDEN',
+                'Hanya Verifikator atau Sekmat yang berwenang membatalkan hasil verifikasi.',
+                null,
+                403
+            );
+        }
+
+        $validated = $request->validate([
+            'alasan' => ['required', 'string', 'min:5', 'max:2000'],
+        ]);
+
+        try {
+            $result = $this->verificationService->revokeVerification($id, $validated['alasan'], $user);
+
+            return $this->successResponse($result, $result['message']);
+        } catch (ModelNotFoundException $e) {
+            return $this->errorResponse('RECEIPT_NOT_FOUND', 'Kuitansi tidak ditemukan.', null, 404);
+        } catch (ForbiddenActionException $e) {
+            return $this->errorResponse('FORBIDDEN', $e->getMessage(), null, 403);
+        } catch (InvalidArgumentException $e) {
+            return $this->errorResponse('INVALID_ACTION', $e->getMessage(), null, 422);
+        } catch (Throwable $e) {
+            return $this->serverErrorResponse('VERIFICATION_REVOKE_FAILED', $e);
+        }
+    }
 }
