@@ -8,12 +8,15 @@ use App\Models\PengajuanSpj;
 use App\Models\PengajuanSpjItem;
 use App\Models\PengaturanKepatuhan;
 use App\Models\User;
+use App\Services\Concerns\GeneratesSequentialNumber;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class SettlementService
 {
+    use GeneratesSequentialNumber;
+
     protected AuditTrailService $auditTrailService;
 
     protected BundleDocumentService $bundleDocumentService;
@@ -88,7 +91,9 @@ class SettlementService
                     $data,
                     $isAutoNumber
                 ) {
-                    $nomorBundel = $isAutoNumber ? $this->generateNextNomorBundel($prefix) : (string) $data['nomor_bundel'];
+                    $nomorBundel = $isAutoNumber
+                        ? $this->generateSequentialNumber(PengajuanSpj::class, 'nomor_bundel', $prefix)
+                        : (string) $data['nomor_bundel'];
                     // 1. Validasi seluruh kuitansi: harus LOLOS_VERIFIKASI dan belum aktif di bundel lain
                     $numericIds = [];
                     $nomorList = [];
@@ -217,13 +222,6 @@ class SettlementService
         }
 
         throw new \RuntimeException('Gagal membuat nomor bundel unik setelah beberapa percobaan.');
-    }
-
-    private function isAutoNumberUniqueViolation(QueryException $e, string $column): bool
-    {
-        $isUniqueCode = in_array((string) $e->getCode(), ['23000', '23505'], true);
-
-        return $isUniqueCode && str_contains($e->getMessage(), $column);
     }
 
     /**
@@ -684,41 +682,6 @@ class SettlementService
             'checklist_bagian_a' => $this->bundleDocumentService->resolveChecklistForBundle($bundle),
             'items' => $bundle->activeItems,
         ];
-    }
-
-    /**
-     * Menghasilkan nomor bundel berikutnya yang unik secara berurutan di dalam transaksi.
-     */
-    private function generateNextNomorBundel(string $prefix): string
-    {
-        if (DB::getDriverName() === 'pgsql') {
-            DB::statement('SELECT pg_advisory_xact_lock(hashtext(?))', [$prefix]);
-        }
-
-        $prefixLen = strlen($prefix);
-        $maxSeq = 0;
-        $existingNumbers = PengajuanSpj::query()
-            ->where('nomor_bundel', 'like', "{$prefix}%")
-            ->pluck('nomor_bundel');
-
-        foreach ($existingNumbers as $nomor) {
-            if (is_string($nomor) && str_starts_with($nomor, $prefix)) {
-                $suffix = substr($nomor, $prefixLen);
-                if (ctype_digit($suffix)) {
-                    $maxSeq = max($maxSeq, (int) $suffix);
-                }
-            }
-        }
-
-        $nextSeq = $maxSeq + 1;
-
-        do {
-            $candidate = $prefix.str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
-            $exists = PengajuanSpj::query()->where('nomor_bundel', $candidate)->exists();
-            $nextSeq++;
-        } while ($exists);
-
-        return $candidate;
     }
 
     private function formatPeriode(int $bulan, int $tahun): string

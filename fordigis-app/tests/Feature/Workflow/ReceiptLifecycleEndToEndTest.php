@@ -269,6 +269,13 @@ class ReceiptLifecycleEndToEndTest extends TestCase
                 'uploaded_by' => $this->bpp->id,
             ]);
         }
+        $kuitansi->pajak()
+            ->where('kode_pajak', '!=', 'BEA_METERAI')
+            ->get()
+            ->each(function ($pajak, int $idx): void {
+                $pajak->update(['ntpn' => 'E2ENTPN2026'.str_pad((string) ($idx + 1), 3, '0', STR_PAD_LEFT)]);
+            });
+
         $this->actingAs($this->verifikator)->postJson("/api/v1/bundles/{$bundleId}/approve-ppk", [
             'checklist_bagian_a' => array_map(
                 fn (string $code): array => ['id' => $code, 'checked' => true],

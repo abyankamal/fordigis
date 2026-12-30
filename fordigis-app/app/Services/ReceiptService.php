@@ -12,6 +12,7 @@ use App\Models\KuitansiPajak;
 use App\Models\SppdAssignment;
 use App\Models\UnitKerja;
 use App\Models\User;
+use App\Services\Concerns\GeneratesSequentialNumber;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,8 @@ use Throwable;
 
 class ReceiptService
 {
+    use GeneratesSequentialNumber;
+
     protected AuditTrailService $auditTrailService;
 
     protected SppdScheduleService $sppdService;
@@ -152,7 +155,9 @@ class ReceiptService
                     $isAutoNumber,
                     &$newlyStoredPaths
                 ) {
-                    $nomorKuitansi = $isAutoNumber ? $this->generateNextNomorKuitansi($prefix) : (string) $data['nomor_kuitansi'];
+                    $nomorKuitansi = $isAutoNumber
+                        ? $this->generateSequentialNumber(Kuitansi::class, 'nomor_kuitansi', $prefix)
+                        : (string) $data['nomor_kuitansi'];
 
                     $kuitansi = Kuitansi::create([
                         'nomor_kuitansi' => $nomorKuitansi,
@@ -226,23 +231,6 @@ class ReceiptService
         }
 
         throw new \RuntimeException('Gagal membuat nomor kuitansi unik setelah beberapa percobaan.');
-    }
-
-    private function isAutoNumberUniqueViolation(QueryException $e, string $column): bool
-    {
-        $isUniqueCode = in_array((string) $e->getCode(), ['23000', '23505'], true);
-        if (! $isUniqueCode) {
-            return false;
-        }
-
-        $msg = $e->getMessage();
-        if (str_contains($msg, $column)) {
-            return true;
-        }
-
-        return $column === 'uq_rekening_file_hash'
-            && str_contains($msg, 'anggaran_rekening_id')
-            && str_contains($msg, 'file_hash');
     }
 
     /**
@@ -653,41 +641,6 @@ class ReceiptService
                 });
             }
         });
-    }
-
-    /**
-     * Menghasilkan nomor kuitansi berikutnya yang unik secara berurutan di dalam transaksi.
-     */
-    private function generateNextNomorKuitansi(string $prefix): string
-    {
-        if (DB::getDriverName() === 'pgsql') {
-            DB::statement('SELECT pg_advisory_xact_lock(hashtext(?))', [$prefix]);
-        }
-
-        $prefixLen = strlen($prefix);
-        $maxSeq = 0;
-        $existingNumbers = Kuitansi::query()
-            ->where('nomor_kuitansi', 'like', "{$prefix}%")
-            ->pluck('nomor_kuitansi');
-
-        foreach ($existingNumbers as $nomor) {
-            if (is_string($nomor) && str_starts_with($nomor, $prefix)) {
-                $suffix = substr($nomor, $prefixLen);
-                if (ctype_digit($suffix)) {
-                    $maxSeq = max($maxSeq, (int) $suffix);
-                }
-            }
-        }
-
-        $nextSeq = $maxSeq + 1;
-
-        do {
-            $candidate = $prefix.str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
-            $exists = Kuitansi::query()->where('nomor_kuitansi', $candidate)->exists();
-            $nextSeq++;
-        } while ($exists);
-
-        return $candidate;
     }
 
     /**
