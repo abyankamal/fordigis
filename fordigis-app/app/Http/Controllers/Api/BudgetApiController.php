@@ -245,19 +245,22 @@ class BudgetApiController extends Controller
             ];
         })->values()->all();
 
-        // 4. Aktivitas Terkini dari KuitansiRiwayat
+        // 4. Aktivitas Terkini dari KuitansiRiwayat (scoped per tahun anggaran)
         $recentQuery = KuitansiRiwayat::with(['kuitansi.unitKerja', 'kuitansi.rekening', 'user'])
             ->latest('id');
 
         if ($hasEmptyPptkAssignments) {
             $recentQuery->whereRaw('1 = 0');
-        } elseif ($isScopedToOwnUnit || $filterByAssignedSubkegiatan) {
-            $recentQuery->whereHas('kuitansi', function ($q) use ($user, $isScopedToOwnUnit, $targetUnitId, $filterByAssignedSubkegiatan, $assignedSubkegiatanCodes) {
+        } else {
+            $recentQuery->whereHas('kuitansi', function ($q) use ($user, $tahunAnggaran, $isScopedToOwnUnit, $targetUnitId, $filterByAssignedSubkegiatan, $assignedSubkegiatanCodes) {
+                $q->whereHas('rekening', function ($rq) use ($user, $tahunAnggaran, $filterByAssignedSubkegiatan, $assignedSubkegiatanCodes) {
+                    $rq->where('tahun_anggaran', $tahunAnggaran);
+                    if ($filterByAssignedSubkegiatan) {
+                        $rq->visibleToPptk($user, $assignedSubkegiatanCodes);
+                    }
+                });
                 if ($isScopedToOwnUnit) {
                     $q->where('unit_kerja_id', $targetUnitId);
-                }
-                if ($filterByAssignedSubkegiatan) {
-                    $q->whereHas('rekening', fn ($rq) => $rq->visibleToPptk($user, $assignedSubkegiatanCodes));
                 }
             });
         }

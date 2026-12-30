@@ -46,7 +46,7 @@ class VerificationApiController extends Controller
      */
     public function getDetail(Request $request, string|int $id): JsonResponse
     {
-        $kuitansi = Kuitansi::resolveByIdOrNumber($id);
+        $kuitansi = Kuitansi::resolveByIdOrNumber($id, ['unitKerja']);
 
         if (! $kuitansi) {
             return $this->errorResponse(
@@ -62,6 +62,15 @@ class VerificationApiController extends Controller
             return $this->errorResponse(
                 'FORBIDDEN',
                 'Anda tidak memiliki hak akses untuk detail verifikasi kuitansi ini.',
+                null,
+                403
+            );
+        }
+
+        if ($user && $user->role === 'BP' && ! $user->isVerifierSkpdRole() && $kuitansi->unitKerja?->tipe !== 'KELURAHAN') {
+            return $this->errorResponse(
+                'FORBIDDEN',
+                'BP Kecamatan hanya berwenang memverifikasi kuitansi milik unit Kelurahan.',
                 null,
                 403
             );

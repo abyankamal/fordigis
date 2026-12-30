@@ -192,6 +192,32 @@ async function openActionModal(mode) {
     });
 }
 
+// Aksi Pembatalan Verifikasi (khusus VERIFIKATOR / SEKMAT)
+async function openRevokeModal() {
+    if (!receipt.value) return;
+
+    await confirm({
+        title: 'Batalkan Hasil Verifikasi?',
+        message: 'Status kuitansi akan dikembalikan ke REVISI_MAYOR, QR token dicabut, dan pagu anggaran yang terkunci akan dipulihkan.',
+        variant: 'danger',
+        confirmText: 'Ya, Batalkan Verifikasi',
+        requireReason: true,
+        reasonLabel: 'Alasan Pembatalan Verifikasi',
+        reasonPlaceholder: 'Tuliskan alasan pembatalan minimal 5 karakter...',
+        minReasonLength: 5,
+        onConfirm: async (reason) => {
+            const res = await window.axios.post(`/api/v1/verification/${receipt.value.id}/revoke`, {
+                alasan: reason,
+            });
+            if (res?.data?.success) {
+                toast.success('Hasil verifikasi berhasil dibatalkan.');
+                emit('refresh');
+                await fetchReceiptDetail(receipt.value.id);
+            }
+        },
+    });
+}
+
 // Aksi Penolakan (PPTK)
 async function openRejectModal() {
     if (!receipt.value) return;
@@ -597,6 +623,17 @@ async function openRejectModal() {
                                 Buka Workspace Verifikasi
                             </GovButton>
                         </Link>
+
+                        <!-- Pembatalan Verifikasi (khusus VERIFIKATOR / SEKMAT) untuk kuitansi LOLOS_VERIFIKASI -->
+                        <GovButton
+                            v-if="['VERIFIKATOR', 'SEKMAT'].includes(userRole) && receipt.status === 'LOLOS_VERIFIKASI'"
+                            @click="openRevokeModal"
+                            variant="danger"
+                            size="sm"
+                            :disabled="isActionLoading"
+                        >
+                            Batalkan Verifikasi
+                        </GovButton>
 
                         <!-- Unduh PDF Lembar Kendali jika Lolos Verifikasi, Dibundel, atau Selesai SP2D -->
                         <GovButton

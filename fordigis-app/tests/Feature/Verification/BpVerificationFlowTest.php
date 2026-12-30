@@ -251,8 +251,12 @@ class BpVerificationFlowTest extends TestCase
         $ids = collect($queueRes->json('data'))->pluck('kuitansi_id')->all();
         $this->assertNotContains($kecReceipt->id, $ids);
 
-        // 2. Ditolak 403 saat membuka workspace verifikasi
+        // 2. Ditolak 403 saat membuka workspace verifikasi & detail API
         $this->actingAs($this->bp)->get("/verification/{$kecReceipt->id}/workspace")->assertStatus(403);
+        $this->actingAs($this->bp)
+            ->getJson("/api/v1/verification/{$kecReceipt->id}")
+            ->assertStatus(403)
+            ->assertJsonPath('error.code', 'FORBIDDEN');
 
         // 3. Ditolak 403 saat mencoba memproses verifikasi
         $this->actingAs($this->bp)

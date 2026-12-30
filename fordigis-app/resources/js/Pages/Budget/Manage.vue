@@ -112,7 +112,10 @@ async function fetchSubActivities(unitId) {
     loadingSubActivities.value = true;
     try {
         const res = await window.axios.get('/api/v1/budget-management/sub-activities', {
-            params: { unit_kerja_id: unitId },
+            params: {
+                unit_kerja_id: unitId,
+                tahun_anggaran: form.value.tahun_anggaran,
+            },
         });
         if (!subActivitiesRequest.isCurrent(reqSeq)) return;
         subActivities.value = res.data?.data ?? [];
@@ -127,8 +130,8 @@ async function fetchSubActivities(unitId) {
 }
 
 watch(
-    () => form.value.unit_kerja_id,
-    async (newUnitId) => {
+    () => [form.value.unit_kerja_id, form.value.tahun_anggaran],
+    async ([newUnitId]) => {
         selectedExistingSubkeg.value = '';
         form.value.kode_sub_kegiatan = '';
         form.value.nama_sub_kegiatan = '';
@@ -452,8 +455,8 @@ async function submitEdit() {
                 </div>
 
                 <form id="budget-create-form" @submit.prevent="submitCreate" class="space-y-4">
-                    <!-- Unit Kerja & Kategori -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Unit Kerja, Tahun Anggaran & Kategori -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
                             <label for="budget-unit" class="block text-xs font-semibold text-ink mb-1">Unit Kerja <span class="text-semantic-danger">*</span></label>
                             <select id="budget-unit" v-model="form.unit_kerja_id" required :disabled="!isSkpdWide" class="w-full rounded-lg border-hairline text-sm py-2 px-3 disabled:bg-raised disabled:text-ink-secondary">
@@ -463,6 +466,20 @@ async function submitEdit() {
                                 </option>
                             </select>
                             <p v-if="formErrors.unit_kerja_id" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.unit_kerja_id[0] }}</p>
+                        </div>
+
+                        <div>
+                            <label for="budget-tahun" class="block text-xs font-semibold text-ink mb-1">Tahun Anggaran <span class="text-semantic-danger">*</span></label>
+                            <input
+                                id="budget-tahun"
+                                v-model.number="form.tahun_anggaran"
+                                type="number"
+                                min="2020"
+                                max="2100"
+                                required
+                                class="w-full rounded-lg border-hairline text-sm py-2 px-3 tabular-nums"
+                            />
+                            <p v-if="formErrors.tahun_anggaran" role="alert" class="mt-1 text-xs text-semantic-danger">{{ formErrors.tahun_anggaran[0] }}</p>
                         </div>
 
                         <div>
