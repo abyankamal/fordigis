@@ -429,4 +429,86 @@ class TaxSettlementAndSbmIntegrationTest extends TestCase
             ])
             ->assertOk();
     }
+
+    public function test_tax_settlement_rejects_duplicate_ntpn_cross_receipt_and_in_batch(): void
+    {
+        $k1 = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-NTPN-DUP-001',
+            'unit_kerja_id' => $this->kecamatan->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'user_id' => $this->bp->id,
+            'bulan_anggaran' => 3,
+            'tanggal_transaksi' => '2026-03-10',
+            'uraian' => 'Belanja NTPN 1',
+            'nama_penerima' => 'CV Satu',
+            'nominal_bruto' => 3000000,
+            'total_pajak' => 300000,
+            'nominal_neto' => 2700000,
+            'status' => 'LOLOS_VERIFIKASI',
+        ]);
+        $p1 = KuitansiPajak::create([
+            'kuitansi_id' => $k1->id,
+            'kode_pajak' => 'PPN_11',
+            'nama_pajak' => 'PPN 11%',
+            'tarif' => 0.11,
+            'nominal' => 300000,
+        ]);
+
+        $k2 = Kuitansi::create([
+            'nomor_kuitansi' => 'KW-NTPN-DUP-002',
+            'unit_kerja_id' => $this->kecamatan->id,
+            'anggaran_rekening_id' => $this->rekening->id,
+            'user_id' => $this->bp->id,
+            'bulan_anggaran' => 3,
+            'tanggal_transaksi' => '2026-03-11',
+            'uraian' => 'Belanja NTPN 2',
+            'nama_penerima' => 'CV Dua',
+            'nominal_bruto' => 3000000,
+            'total_pajak' => 300000,
+            'nominal_neto' => 2700000,
+            'status' => 'LOLOS_VERIFIKASI',
+        ]);
+        $p2a = KuitansiPajak::create([
+            'kuitansi_id' => $k2->id,
+            'kode_pajak' => 'PPN_11',
+            'nama_pajak' => 'PPN 11%',
+            'tarif' => 0.11,
+            'nominal' => 250000,
+        ]);
+        $p2b = KuitansiPajak::create([
+            'kuitansi_id' => $k2->id,
+            'kode_pajak' => 'PPH22_NPWP',
+            'nama_pajak' => 'PPh 22',
+            'tarif' => 0.015,
+            'nominal' => 50000,
+        ]);
+
+        // Set NTPN pada k1 berhasil
+        $this->actingAs($this->bp)
+            ->postJson("/api/v1/receipts/{$k1->id}/tax-settlement", [
+                'kuitansi_pajak_id' => $p1->id,
+                'ntpn' => 'UNIKNTPN202601',
+            ])
+            ->assertOk();
+
+        // NTPN sama (beda huruf besar/kecil & spasi) pada k2 ditolak 422 DUPLICATE_NTPN
+        $this->actingAs($this->bp)
+            ->postJson("/api/v1/receipts/{$k2->id}/tax-settlement", [
+                'kuitansi_pajak_id' => $p2a->id,
+                'ntpn' => '  unikntpn202601  ',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'DUPLICATE_NTPN');
+
+        // NTPN ganda di dalam satu batch pengajuan ditolak 422 DUPLICATE_NTPN
+        $this->actingAs($this->bp)
+            ->postJson("/api/v1/receipts/{$k2->id}/tax-settlement", [
+                'settlements' => [
+                    ['kuitansi_pajak_id' => $p2a->id, 'ntpn' => 'BATCHNTPN2026'],
+                    ['kuitansi_pajak_id' => $p2b->id, 'ntpn' => 'batchntpn2026'],
+                ],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'DUPLICATE_NTPN');
+    }
 }

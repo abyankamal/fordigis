@@ -651,4 +651,18 @@ class SettlementBundlingTest extends TestCase
 
         $this->assertSame('DRAFT', $createdByService->status_bundel);
     }
+
+    public function test_bundle_rejects_receipt_from_different_fiscal_year(): void
+    {
+        $k2026 = $this->createKuitansiLolos('KW-TA2026-BND', 1000000.00);
+
+        $this->actingAs($this->bppUser)
+            ->postJson('/api/v1/bundles', [
+                'kuitansi_ids' => [$k2026->id],
+                'jenis_bundel' => 'SPP_GU',
+                'tahun_anggaran' => 2027,
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'BUNDLE_CREATION_FAILED');
+    }
 }

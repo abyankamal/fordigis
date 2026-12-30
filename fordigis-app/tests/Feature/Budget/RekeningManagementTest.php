@@ -8,6 +8,7 @@ use App\Models\UnitKerja;
 use App\Models\User;
 use App\Services\BudgetManagementService;
 use App\Services\BudgetReservationService;
+use App\Services\ReceiptService;
 use Database\Seeders\UnitKerjaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -426,5 +427,40 @@ class RekeningManagementTest extends TestCase
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['alokasi']);
+    }
+
+    public function test_duplicate_rekening_is_scoped_by_tahun_anggaran_and_receipt_uses_rekening_year(): void
+    {
+        $base = [
+            'unit_kerja_id' => $this->unit->id,
+            'kode_sub_kegiatan' => '7.01.01.2.01.0099',
+            'nama_sub_kegiatan' => 'Subkegiatan Multi Tahun',
+            'kode_rekening' => '5.1.02.01.01.0099',
+            'nama_rekening' => 'Belanja ATK Multi Tahun',
+            'kategori_belanja' => 'B.1',
+            'alokasi' => array_fill(0, 12, 500000),
+        ];
+
+        $rek2026 = $this->service->createRekening(array_merge($base, ['tahun_anggaran' => 2026]));
+        $rek2027 = $this->service->createRekening(array_merge($base, ['tahun_anggaran' => 2027]));
+
+        $this->assertNotSame($rek2026->id, $rek2027->id);
+        $this->assertSame(2026, $rek2026->tahun_anggaran);
+        $this->assertSame(2027, $rek2027->tahun_anggaran);
+
+        // ReceiptService menggunakan tahun dari rekening (2027) meski tanggal transaksi / jam server 2026
+        $user = User::factory()->create(['unit_kerja_id' => $this->unit->id, 'role' => 'BPP']);
+        $draft = app(ReceiptService::class)->createDraft([
+            'anggaran_rekening_id' => $rek2027->id,
+            'bulan_anggaran' => 1,
+            'tanggal_transaksi' => '2026-12-30',
+            'uraian' => 'Belanja awal 2027',
+            'nama_penerima' => 'Toko Test',
+            'items' => [
+                ['nama_barang' => 'Kertas A4', 'volume' => 1, 'satuan' => 'Rim', 'harga_satuan' => 50000],
+            ],
+        ], [], $user);
+
+        $this->assertStringStartsWith('KW-2027-01-', $draft->nomor_kuitansi);
     }
 }

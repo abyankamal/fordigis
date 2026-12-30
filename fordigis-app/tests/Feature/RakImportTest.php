@@ -188,4 +188,52 @@ class RakImportTest extends TestCase
             @unlink($tmpPath);
         }
     }
+
+    public function test_import_rak_2027_does_not_carry_over_2026_realization(): void
+    {
+        $this->seed(UnitKerjaSeeder::class);
+
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setCellValue('A4', '7.01.0.00.0.00.41.0000');
+        $sheet->setCellValue('B4', 'Kecamatan Tarogong Kidul');
+        $sheet->setCellValue('A5', '7.01.01.2.01.0001');
+        $sheet->setCellValue('B5', 'Sub Kegiatan Uji Multi Tahun');
+        $sheet->setCellValue('A6', '5.1.02.01.01.0024');
+        $sheet->setCellValue('B6', 'Belanja Alat Tulis Kantor');
+        $sheet->setCellValue('C6', 10000000);
+        $sheet->setCellValue('E6', 10000000);
+
+        $tmpPath = sys_get_temp_dir().'/rak-2027-test-'.uniqid().'.xlsx';
+        (new Xlsx($spreadsheet))->save($tmpPath);
+
+        try {
+            $importer = app(RakImporterService::class);
+            $importer->importFromFile($tmpPath, 2026);
+
+            $rek2026 = AnggaranRekening::where('tahun_anggaran', 2026)
+                ->where('kode_rekening', '5.1.02.01.01.0024')
+                ->firstOrFail();
+
+            AnggaranKasBulanan::where('anggaran_rekening_id', $rek2026->id)
+                ->where('bulan', 1)
+                ->update(['realisasi_bulan' => 9000000.00]);
+
+            $importer->importFromFile($tmpPath, 2027);
+
+            $rek2027 = AnggaranRekening::where('tahun_anggaran', 2027)
+                ->where('kode_rekening', '5.1.02.01.01.0024')
+                ->firstOrFail();
+
+            $this->assertNotSame($rek2026->id, $rek2027->id);
+            $kas2027 = AnggaranKasBulanan::where('anggaran_rekening_id', $rek2027->id)
+                ->where('bulan', 1)
+                ->firstOrFail();
+            $this->assertEquals(0.0, (float) $kas2027->realisasi_bulan);
+            $this->assertEquals(0.0, (float) $kas2027->terkunci_bulan);
+            $this->assertEquals(9000000.0, (float) AnggaranKasBulanan::where('anggaran_rekening_id', $rek2026->id)->where('bulan', 1)->value('realisasi_bulan'));
+        } finally {
+            @unlink($tmpPath);
+        }
+    }
 }
