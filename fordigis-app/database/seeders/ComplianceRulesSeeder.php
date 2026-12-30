@@ -148,7 +148,7 @@ class ComplianceRulesSeeder extends Seeder
                 'description' => 'Wajibkan Kode Billing & NTPN pada seluruh kuitansi berpajak sebelum pengesahan PPK-SKPD untuk bundel SPP_GU.',
             ],
             'ntpn_gate_lpj_bpp' => [
-                'value' => 'false',
+                'value' => 'true',
                 'description' => 'Wajibkan Kode Billing & NTPN sebelum pengesahan PPK-SKPD untuk bundel LPJ_BPP.',
             ],
             'sbm_soft_warning_enabled' => [

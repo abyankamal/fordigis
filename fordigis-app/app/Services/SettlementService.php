@@ -330,7 +330,7 @@ class SettlementService
             }
 
             $gateKey = $bundle->jenis_bundel === 'LPJ_BPP' ? 'ntpn_gate_lpj_bpp' : 'ntpn_gate_spp_gu';
-            if (PengaturanKepatuhan::isEnabled($gateKey, false)) {
+            if (PengaturanKepatuhan::isEnabled($gateKey, true)) {
                 $unsettledReceipts = [];
                 foreach ($bundle->activeItems as $item) {
                     $kuitansi = $item->kuitansi;
