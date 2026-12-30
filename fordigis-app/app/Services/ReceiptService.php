@@ -590,25 +590,8 @@ class ReceiptService
         DB::transaction(function () use ($kuitansiId) {
             $kuitansi = Kuitansi::resolveOrFailByIdOrNumber($kuitansiId, lockForUpdate: true);
 
-            if ($kuitansi->status !== 'DRAFT') {
-                throw new InvalidArgumentException("Hanya kuitansi berstatus DRAFT yang dapat dihapus. Status saat ini: {$kuitansi->status}.");
-            }
-
-            if ($kuitansi->spjItems()->exists() || ! empty($kuitansi->qr_token)) {
-                throw new InvalidArgumentException('Kuitansi yang pernah masuk bundel SPJ atau memiliki QR Code tidak dapat dihapus.');
-            }
-
-            if (
-                $kuitansi->pptk_user_id !== null
-                || $kuitansi->lurah_user_id !== null
-                || $kuitansi->verifikator_id !== null
-                || $kuitansi->tanggal_verifikasi !== null
-                || $kuitansi->tenggat_sla !== null
-                || $kuitansi->checklistVerifikasi()->exists()
-                || $kuitansi->pajak()->where(fn ($q) => $q->whereNotNull('ntpn')->orWhereNotNull('bukti_setor_path'))->exists()
-                || $kuitansi->riwayat()->whereNotIn('action', ['DRAFT_CREATED', 'RECEIPT_UPDATED', 'ATTACHMENT_DELETED'])->exists()
-            ) {
-                throw new InvalidArgumentException('Kuitansi yang pernah diajukan atau diproses dalam alur verifikasi tidak dapat dihapus demi keutuhan jejak audit.');
+            if (($reason = $kuitansi->nonVirginReason()) !== null) {
+                throw new InvalidArgumentException($reason);
             }
 
             $paths = array_merge(

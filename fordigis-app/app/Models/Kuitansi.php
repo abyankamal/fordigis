@@ -188,6 +188,45 @@ class Kuitansi extends Model
     }
 
     /**
+     * Mengembalikan alasan bila kuitansi bukan virgin draft (tidak boleh dihapus), atau null bila aman dihapus.
+     */
+    public function nonVirginReason(): ?string
+    {
+        if ($this->status !== 'DRAFT') {
+            return "Hanya kuitansi berstatus DRAFT yang dapat dihapus. Status saat ini: {$this->status}.";
+        }
+
+        if ($this->spjItems()->exists() || ! empty($this->qr_token)) {
+            return 'Kuitansi yang pernah masuk bundel SPJ atau memiliki QR Code tidak dapat dihapus.';
+        }
+
+        $hasTaxSettlement = $this->relationLoaded('pajak')
+            ? $this->pajak->contains(fn ($p): bool => $p->ntpn !== null || $p->bukti_setor_path !== null)
+            : $this->pajak()->where(function ($q) {
+                $q->whereNotNull('ntpn')->orWhereNotNull('bukti_setor_path');
+            })->exists();
+
+        $hasWorkflowHistory = $this->relationLoaded('riwayat')
+            ? $this->riwayat->contains(fn ($r): bool => ! in_array($r->action, ['DRAFT_CREATED', 'RECEIPT_UPDATED', 'ATTACHMENT_DELETED'], true))
+            : $this->riwayat()->whereNotIn('action', ['DRAFT_CREATED', 'RECEIPT_UPDATED', 'ATTACHMENT_DELETED'])->exists();
+
+        if (
+            $this->pptk_user_id !== null
+            || $this->lurah_user_id !== null
+            || $this->verifikator_id !== null
+            || $this->tanggal_verifikasi !== null
+            || $this->tenggat_sla !== null
+            || $this->checklistVerifikasi()->exists()
+            || $hasTaxSettlement
+            || $hasWorkflowHistory
+        ) {
+            return 'Kuitansi yang pernah diajukan atau diproses dalam alur verifikasi tidak dapat dihapus demi keutuhan jejak audit.';
+        }
+
+        return null;
+    }
+
+    /**
      * URL preview foto keberangkatan rombongan SPPD.
      */
     protected function sppdFotoUrl(): Attribute

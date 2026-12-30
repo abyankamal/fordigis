@@ -380,31 +380,7 @@ class User extends Authenticatable
             return false;
         }
 
-        if ($kuitansi->status !== 'DRAFT' || ! empty($kuitansi->qr_token)) {
-            return false;
-        }
-
-        $hasTaxSettlement = $kuitansi->relationLoaded('pajak')
-            ? $kuitansi->pajak->contains(fn ($p): bool => $p->ntpn !== null || $p->bukti_setor_path !== null)
-            : $kuitansi->pajak()->where(function ($q) {
-                $q->whereNotNull('ntpn')->orWhereNotNull('bukti_setor_path');
-            })->exists();
-
-        $hasWorkflowHistory = $kuitansi->relationLoaded('riwayat')
-            ? $kuitansi->riwayat->contains(fn ($r): bool => ! in_array($r->action, ['DRAFT_CREATED', 'RECEIPT_UPDATED', 'ATTACHMENT_DELETED'], true))
-            : $kuitansi->riwayat()->whereNotIn('action', ['DRAFT_CREATED', 'RECEIPT_UPDATED', 'ATTACHMENT_DELETED'])->exists();
-
-        if (
-            $kuitansi->pptk_user_id !== null
-            || $kuitansi->lurah_user_id !== null
-            || $kuitansi->verifikator_id !== null
-            || $kuitansi->tanggal_verifikasi !== null
-            || $kuitansi->tenggat_sla !== null
-            || $kuitansi->spjItems()->exists()
-            || $kuitansi->checklistVerifikasi()->exists()
-            || $hasTaxSettlement
-            || $hasWorkflowHistory
-        ) {
+        if ($kuitansi->nonVirginReason() !== null) {
             return false;
         }
 
