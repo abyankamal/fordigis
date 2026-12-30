@@ -195,7 +195,7 @@ class ReceiptWorkflowService
             }
 
             if ($actor !== null && (int) $kuitansi->user_id === (int) $actor->id) {
-                throw new InvalidArgumentException('Pembuat kuitansi tidak diperbolehkan menyetujui kuitansinya sendiri sebagai PPTK.');
+                throw new InvalidArgumentException('Pembuat kuitansi tidak diperbolehkan menolak kuitansinya sendiri sebagai PPTK.');
             }
 
             if ($actor !== null && ! $actor->canAccessReceipt($kuitansi)) {

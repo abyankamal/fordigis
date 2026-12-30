@@ -117,7 +117,10 @@ class ReceiptService
         $targetUnitId = (int) ($data['unit_kerja_id'] ?? $rekening->unit_kerja_id);
         $this->assertValidCrossUnitRekening($targetUnitId, $rekening);
         $bulan = (int) ($data['bulan_anggaran'] ?? (int) date('n'));
-        $userId = $user?->id ?? (int) ($data['user_id'] ?? 1);
+        $userId = $user?->id ?? (isset($data['user_id']) ? (int) $data['user_id'] : 0);
+        if ($userId <= 0) {
+            throw new InvalidArgumentException('Pembuat kuitansi (user_id) wajib valid.');
+        }
 
         $processedAttachments = $this->prepareAttachments($attachments, $rekening->id);
         $taxOptions = $this->resolveTaxOptions($data);
