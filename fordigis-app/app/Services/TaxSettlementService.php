@@ -8,6 +8,7 @@ use App\Models\PengajuanSpj;
 use App\Models\PengajuanSpjItem;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -95,6 +96,37 @@ class TaxSettlementService
                     }
                 }
 
+                // Validasi duplikat NTPN (dalam batch & lintas kuitansi) sebelum simpan file atau update DB
+                $seenNormalizedNtpns = [];
+                foreach ($items as $entry) {
+                    $pajakId = (int) $entry['kuitansi_pajak_id'];
+                    $normalizedNtpn = mb_strtolower(trim((string) $entry['ntpn']), 'UTF-8');
+                    if ($normalizedNtpn === '') {
+                        continue;
+                    }
+
+                    if (isset($seenNormalizedNtpns[$normalizedNtpn])) {
+                        return [
+                            'code' => 'DUPLICATE_NTPN',
+                            'message' => "Nomor NTPN '{$entry['ntpn']}' duplikat dalam satu pengajuan setoran pajak.",
+                            'status' => 422,
+                        ];
+                    }
+                    $seenNormalizedNtpns[$normalizedNtpn] = $pajakId;
+
+                    $existsElsewhere = KuitansiPajak::whereRaw('BTRIM(LOWER(ntpn)) = ?', [$normalizedNtpn])
+                        ->where('id', '!=', $pajakId)
+                        ->exists();
+
+                    if ($existsElsewhere) {
+                        return [
+                            'code' => 'DUPLICATE_NTPN',
+                            'message' => "Nomor NTPN '{$entry['ntpn']}' sudah digunakan pada baris setoran pajak lain.",
+                            'status' => 422,
+                        ];
+                    }
+                }
+
                 foreach ($items as $entry) {
                     $pajak = $taxRows->get((int) $entry['kuitansi_pajak_id']);
                     $file = $entry['bukti_setor'] ?? null;
@@ -146,6 +178,23 @@ class TaxSettlementService
             }
 
             return ['pajak' => $kuitansi->pajak()->orderBy('id')->get()];
+        } catch (QueryException $e) {
+            foreach ($newlyStoredPaths as $path) {
+                Storage::disk('local')->delete($path);
+            }
+
+            $sqlState = $e->errorInfo[0] ?? $e->getCode();
+            if (in_array((string) $sqlState, ['23000', '23505'], true)) {
+                return [
+                    'error' => [
+                        'code' => 'DUPLICATE_NTPN',
+                        'message' => 'Nomor NTPN sudah digunakan pada baris setoran pajak lain.',
+                        'status' => 422,
+                    ],
+                ];
+            }
+
+            throw $e;
         } catch (Throwable $e) {
             foreach ($newlyStoredPaths as $path) {
                 Storage::disk('local')->delete($path);
