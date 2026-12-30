@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
 import { Plus, Info, Trash2, CheckCircle2, FolderKanban } from 'lucide-vue-next';
 import axios from 'axios';
@@ -809,7 +809,7 @@ async function handleDeleteBundleDoc(bundle, doc) {
             @close="showCreateModal = false"
         >
             <div class="space-y-4 text-xs">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                         <label for="bundle-jenis" class="block font-bold text-ink mb-1">
                             {{ isKelurahanBpp ? 'Jenis Pertanggungjawaban *' : 'Jenis Pengajuan SPP *' }}
@@ -822,6 +822,19 @@ async function handleDeleteBundleDoc(bundle, doc) {
                                 <option value="SPP_LS">SPP-LS (Langsung)</option>
                             </template>
                         </select>
+                    </div>
+                    <div>
+                        <label for="bundle-tahun-anggaran" class="block font-bold text-ink mb-1">
+                            Tahun Anggaran *
+                        </label>
+                        <input
+                            id="bundle-tahun-anggaran"
+                            v-model.number="newBundleForm.tahun_anggaran"
+                            type="number"
+                            min="2020"
+                            max="2100"
+                            class="w-full text-xs rounded-lg border-hairline py-2 px-3 tabular-nums"
+                        />
                     </div>
                     <div>
                         <label for="bundle-nomor-spp" class="block font-bold text-ink mb-1">

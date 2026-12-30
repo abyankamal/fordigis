@@ -223,6 +223,11 @@ class BpVerificationFlowTest extends TestCase
         $bppReceipt->update(['status' => 'MENUNGGU_VERIFIKASI']);
 
         $this->actingAs($this->bp)
+            ->getJson("/api/v1/receipts/{$bppReceipt->id}")
+            ->assertOk()
+            ->assertJsonPath('data.unit_kerja.tipe', 'KELURAHAN');
+
+        $this->actingAs($this->bp)
             ->postJson("/api/v1/verification/{$bppReceipt->id}/action", [
                 'action' => 'VERIFIED',
                 'notes' => 'Diverifikasi BP',

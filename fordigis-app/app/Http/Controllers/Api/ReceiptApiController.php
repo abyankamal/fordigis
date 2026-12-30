@@ -247,6 +247,7 @@ class ReceiptApiController extends Controller
     public function show(Request $request, int|string $id): JsonResponse
     {
         $kuitansi = Kuitansi::resolveByIdOrNumber($id, [
+            'unitKerja',
             'rekening.unitKerja',
             'items',
             'pajak',
