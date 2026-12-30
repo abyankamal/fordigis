@@ -102,7 +102,6 @@ class BudgetApiTest extends TestCase
                 'data' => [
                     'selected_month' => 2,
                     'is_future_month' => false,
-                    'status_lock' => 'OPEN',
                 ],
             ]);
 
@@ -114,7 +113,6 @@ class BudgetApiTest extends TestCase
                 'success' => true,
                 'data' => [
                     'selected_month' => 12,
-                    'status_lock' => 'OPEN',
                 ],
             ]);
     }

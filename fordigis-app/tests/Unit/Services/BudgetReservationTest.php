@@ -76,18 +76,16 @@ class BudgetReservationTest extends TestCase
         $this->assertEquals(2, $data['active_system_month']);
         $this->assertFalse($data['is_future_month']);
         $this->assertGreaterThan(0, $data['pagu_murni_bulan']);
-        $this->assertGreaterThanOrEqual(0, $data['carry_over_lalu']);
         $this->assertEquals(
-            $data['pagu_murni_bulan'] + $data['carry_over_lalu'],
+            $data['pagu_murni_bulan'],
             $data['total_tersedia'],
-            'Total tersedia harus sama dengan pagu murni bulan berjalan + akumulasi carry-over'
+            'Total tersedia harus sama dengan sisa pagu tahunan rekening'
         );
         $this->assertEquals(
             $data['total_tersedia'] - $data['terkunci_komitmen'],
             $data['sisa_dapat_digunakan'],
             'Sisa dapat digunakan harus sama dengan total tersedia - terkunci komitmen'
         );
-        $this->assertEquals('OPEN', $data['status_lock']);
     }
 
     /**
@@ -106,7 +104,6 @@ class BudgetReservationTest extends TestCase
         $data = $this->service->getPopupAllocationData($rekeningId, $bulanDipilih, $activeMonth);
 
         $this->assertTrue($data['is_future_month']);
-        $this->assertEquals('OPEN', $data['status_lock']);
         $this->assertEquals($data['pagu_murni_bulan'], $data['sisa_dapat_digunakan'], 'Bulan masa depan harus menampilkan sisa pagu aktual bulan tersebut');
     }
 
@@ -291,7 +288,6 @@ class BudgetReservationTest extends TestCase
 
         // 1. Validasi alokasi popup membaca sisa pagu tahunan rekening (tanpa pembatasan per bulan)
         $data = $this->service->getPopupAllocationData($rekeningId, 2, 2);
-        $this->assertEquals(0.0, $data['carry_over_lalu']);
         $this->assertEquals(114000000.00, $data['total_tersedia']);
         $this->assertEquals(114000000.00, $data['sisa_dapat_digunakan']);
 
@@ -407,7 +403,6 @@ class BudgetReservationTest extends TestCase
 
         // Sisa pagu tahunan rekening = 120 jt - 8 jt = 112 jt, tidak terblokir kuota bulan 3 (10 jt)
         $dataBulan3 = $this->service->getPopupAllocationData($rekeningId, 3, 3);
-        $this->assertEquals(0.0, $dataBulan3['carry_over_lalu']);
         $this->assertEquals(120000000.0, $dataBulan3['total_tersedia']);
         $this->assertEquals(112000000.0, $dataBulan3['sisa_dapat_digunakan']);
 
@@ -451,7 +446,6 @@ class BudgetReservationTest extends TestCase
         $this->service->reserveBudget($rekeningId, 3, 10000000.00, 3);
 
         $dataBulan2 = $this->service->getPopupAllocationData($rekeningId, 2, 3);
-        $this->assertEquals(0.0, $dataBulan2['carry_over_lalu']);
         $this->assertEquals($dataBulan2['pagu_murni_bulan'], $dataBulan2['total_tersedia']);
         $this->assertEquals(
             $dataBulan2['total_tersedia'] - $dataBulan2['terkunci_komitmen'],
@@ -461,7 +455,6 @@ class BudgetReservationTest extends TestCase
 
         // Bulan 4 tetap berstatus OPEN dengan sisa pagu tahunan 110 jt
         $dataBulan4 = $this->service->getPopupAllocationData($rekeningId, 4, 3);
-        $this->assertEquals('OPEN', $dataBulan4['status_lock']);
         $this->assertEquals(110000000.0, $dataBulan4['sisa_dapat_digunakan']);
     }
 
@@ -490,7 +483,6 @@ class BudgetReservationTest extends TestCase
         }
 
         $data = $this->service->getPopupAllocationData((string) $rekening->id, 12, 3);
-        $this->assertSame('OPEN', $data['status_lock']);
         $this->assertEquals(10000000.0, $data['sisa_dapat_digunakan']);
 
         $this->service->reserveBudget((string) $rekening->id, 12, 2500000.00, 3);

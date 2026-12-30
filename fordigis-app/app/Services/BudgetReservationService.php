@@ -39,7 +39,6 @@ class BudgetReservationService implements BudgetReservationServiceInterface
         $systemMonth = $activeMonth ?? (int) date('n');
         $isFutureMonth = $bulanDipilih > $systemMonth;
         $context = $this->calculateAnnualBudgetContext($rekening, $rows);
-        $statusLock = 'OPEN';
         $sisaDapatDigunakan = $context['sisa_dapat_digunakan'];
 
         return [
@@ -49,11 +48,9 @@ class BudgetReservationService implements BudgetReservationServiceInterface
             'active_system_month' => $systemMonth,
             'is_future_month' => $isFutureMonth,
             'pagu_murni_bulan' => $context['pagu_murni_bulan'],
-            'carry_over_lalu' => $context['carry_over_lalu'],
             'total_tersedia' => $context['total_tersedia'],
             'terkunci_komitmen' => $context['terkunci_komitmen'],
             'sisa_dapat_digunakan' => $sisaDapatDigunakan,
-            'status_lock' => $statusLock,
         ];
     }
 
@@ -183,7 +180,6 @@ class BudgetReservationService implements BudgetReservationServiceInterface
      * @param  Collection<int|string, AnggaranKasBulanan>  $rows
      * @return array{
      *     pagu_murni_bulan: float,
-     *     carry_over_lalu: float,
      *     total_tersedia: float,
      *     terkunci_komitmen: float,
      *     sisa_dapat_digunakan: float,
@@ -205,7 +201,6 @@ class BudgetReservationService implements BudgetReservationServiceInterface
 
         return [
             'pagu_murni_bulan' => round($totalTersediaCents / 100, 2),
-            'carry_over_lalu' => 0.0,
             'total_tersedia' => round($totalTersediaCents / 100, 2),
             'terkunci_komitmen' => round($terkunciCents / 100, 2),
             'sisa_dapat_digunakan' => round($sisaDapatDigunakanCents / 100, 2),

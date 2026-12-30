@@ -19,11 +19,9 @@ interface BudgetReservationServiceInterface
      *     active_system_month: int,
      *     is_future_month: bool,
      *     pagu_murni_bulan: float,
-     *     carry_over_lalu: float,
      *     total_tersedia: float,
      *     terkunci_komitmen: float,
-     *     sisa_dapat_digunakan: float,
-     *     status_lock: string
+     *     sisa_dapat_digunakan: float
      * }
      */
     public function getPopupAllocationData(string $anggaranRekeningId, int $bulanDipilih, ?int $activeMonth = null): array;
