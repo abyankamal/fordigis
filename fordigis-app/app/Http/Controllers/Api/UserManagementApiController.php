@@ -81,8 +81,15 @@ class UserManagementApiController extends Controller
             return $forbidden;
         }
 
-        $query = AnggaranRekening::select('unit_kerja_id', 'kode_sub_kegiatan', 'nama_sub_kegiatan')
-            ->distinct();
+        $query = AnggaranRekening::selectRaw('unit_kerja_id, kode_sub_kegiatan, MIN(nama_sub_kegiatan) as nama_sub_kegiatan')
+            ->groupBy('unit_kerja_id', 'kode_sub_kegiatan');
+
+        if ($request->filled('tahun_anggaran')) {
+            $tahun = filter_var($request->input('tahun_anggaran'), FILTER_VALIDATE_INT);
+            $tahun !== false
+                ? $query->where('tahun_anggaran', $tahun)
+                : $query->whereRaw('1 = 0');
+        }
 
         if ($request->filled('unit_kerja_id')) {
             $unitId = filter_var($request->input('unit_kerja_id'), FILTER_VALIDATE_INT);

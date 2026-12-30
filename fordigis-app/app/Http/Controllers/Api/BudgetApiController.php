@@ -29,9 +29,13 @@ class BudgetApiController extends Controller
      */
     public function summary(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'tahun_anggaran' => ['nullable', 'integer', 'between:2020,2100'],
+        ]);
+
         $user = $request->user();
-        $tahunAnggaran = $request->filled('tahun_anggaran')
-            ? (int) $request->input('tahun_anggaran')
+        $tahunAnggaran = isset($validated['tahun_anggaran'])
+            ? (int) $validated['tahun_anggaran']
             : (int) date('Y');
         $isScopedToOwnUnit = $user && ! $user->isSkpdWide();
         $targetUnitId = $isScopedToOwnUnit ? $user->unit_kerja_id : null;

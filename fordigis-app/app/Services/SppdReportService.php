@@ -161,11 +161,15 @@ class SppdReportService
      *
      * @return array<int, array{unit_kerja_id: int, kode_sub_kegiatan: string, nama_sub_kegiatan: string}>
      */
-    public function getSubKegiatanOptions(User $user): array
+    public function getSubKegiatanOptions(User $user, ?int $tahunAnggaran = null): array
     {
         $query = AnggaranRekening::query()
             ->select('unit_kerja_id', 'kode_sub_kegiatan', DB::raw('MIN(nama_sub_kegiatan) as nama_sub_kegiatan'))
             ->sppd();
+
+        if ($tahunAnggaran !== null) {
+            $query->where('tahun_anggaran', $tahunAnggaran);
+        }
 
         if (! $user->isSkpdWide()) {
             if ($user->unit_kerja_id === null) {
